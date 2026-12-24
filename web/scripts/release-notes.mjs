@@ -46,16 +46,11 @@ function log(from) {
     );
 }
 
-const fresh = log(previous ?? start);
-const all = log(start);
+const changes = log(previous ?? start);
 const parts = [
   'Upload `web.zip` in Patchwork Dev Login.',
   `## What's new${previous ? ` since ${previous}` : ''}`,
-  fresh.length ? fresh.join('\n\n') : 'No changes to the app.',
+  changes.length ? changes.join('\n\n') : 'No changes to the app.',
 ];
-if (all.length > fresh.length)
-  parts.push(
-    `<details>\n<summary>Full dev log ${lastFull ? `since ${lastFull}` : 'so far'} (${all.length} changes)</summary>\n\n${all.join('\n\n')}\n\n</details>`,
-  );
 if (previous) parts.push(`[Compare the code](${repo}/compare/${previous}...${tag})`);
 console.log(parts.join('\n\n'));
