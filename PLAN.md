@@ -216,7 +216,7 @@ These come from the SDK docs, "Social" and "Multiplayer":
 - **Generation:** on first use, PacCrypt generates an **identity key pair** for the signed-in Patchwork account: X25519 for encryption and Ed25519 for signatures.
 - **Storage:** the private keys live in that account's encrypted `vault` save slot. They are encrypted with the master passphrase, so they follow the account to every device. Patchwork never sees them unencrypted.
 - **Binding to the account:** the public key is published as a **key card**, a chat message the app sends from the player's account:
-  - Format: `🔑pck1.` followed by base64url of `ver ‖ x25519_pub ‖ ed25519_pub ‖ created ‖ sig`, about 180 characters.
+  - Format: `PCKEY1.` followed by base64url of `ver ‖ x25519_pub ‖ ed25519_pub ‖ created ‖ sig`, about 190 characters.
   - `sig` is an Ed25519 signature over `"paccrypt-keycard-v1" ‖ username ‖ keys ‖ created`.
   - Patchwork authenticates `from.username` on every message, so the card is bound to that account.
   - The recipient's app pins it (trust on first use) in their own vault's **contacts**.
@@ -232,19 +232,19 @@ These come from the SDK docs, "Social" and "Multiplayer":
   - The content key is wrapped for the **recipient and the sender**, so the sender can read their own history. This works the same way for group conversations.
   - Wrapping key: X25519(eph, recipient) → HKDF-SHA256 (`info = "paccrypt-chat-v1"`, salt = both public keys).
   - AAD binds the sender and recipient usernames, so a message replayed into another conversation fails.
-- **Chunking:** each chunk is one chat message, `🔒pc1.<msg_id>.<i>/<n>.<base64url>`. The header is about 25 characters, which leaves ~350 bytes per chunk. A one-chunk message holds about 200 bytes of compressed text. The default cap is 8 chunks (~2.5 KB compressed), set by the `chatMaxChunks` setting.
+- **Chunking:** each chunk is one chat message, `PCMSG1.<msg_id>.<i>/<n>.<base64url>`. The header is about 28 characters, which leaves ~350 bytes per chunk. A one-chunk message holds about 200 bytes of compressed text. The default cap is 8 chunks (~2.5 KB compressed), set by the `chatMaxChunks` setting.
 - **Inbox:**
   - New messages arrive through `pw.chat.onMessage`; older ones come from `pw.chat.history`.
-  - PacCrypt collects the `🔒pc1`, `🔑pck1` and `📦pcf1` lines, puts the chunks back together, checks the signature, decrypts, and removes duplicates by `msg_id`.
+  - PacCrypt collects the `PCMSG1` and `PCKEY1` lines, puts the chunks back together, checks the signature, decrypts, and removes duplicates by `msg_id`.
   - Decrypted text is always shown **as text, never as HTML**.
-  - In the Patchwork chat dock, these messages appear as their raw `🔒pc1…` lines.
+  - In the Patchwork chat dock, these messages appear as their raw `PCMSG1…` lines.
 
 ### 6.4 Encrypted files
 
 | Path | When | How |
 |---|---|---|
 | **Inline** | The file fits the chunk cap (≤ ~2.5 KB) | The same envelope as text with `type = file`, plus the filename and MIME in the encrypted meta |
-| **Live transfer** | Both players are online | 1. The sender opens a private 2-player `relay` room with `pw.mp.create({ private: true, max: 2 })`.<br>2. The sender posts an encrypted **file offer** in chat: a normal `🔒pc1` envelope of kind `offer` carrying the name, size, room code, a transfer id and a fresh 32-byte transfer key. A `pw.invites.send` nudge (no secrets in it) tells the recipient to look.<br>3. The recipient accepts and joins with `pw.mp.join`. An offer older than 10 minutes is shown as expired.<br>4. The file streams as XChaCha20-Poly1305 segments (8 KiB plaintext, ~11 KB base64, under the 16 KB limit). The nonce binds the transfer id, the index and a last-segment flag, and the AAD is the transfer id. A window of 4 unacknowledged segments, because `send` drops messages over the limits without reporting it.<br>5. **Resume is not built yet:** a dropped room fails the transfer and it is sent again.<br>Size cap: the `liveTransferMaxMB` setting |
+| **Live transfer** | Both players are online | 1. The sender opens a private 2-player `relay` room with `pw.mp.create({ private: true, max: 2 })`.<br>2. The sender posts an encrypted **file offer** in chat: a normal `PCMSG1` envelope of kind `offer` carrying the name, size, room code, a transfer id and a fresh 32-byte transfer key. A `pw.invites.send` nudge (no secrets in it) tells the recipient to look.<br>3. The recipient accepts and joins with `pw.mp.join`. An offer older than 10 minutes is shown as expired.<br>4. The file streams as XChaCha20-Poly1305 segments (8 KiB plaintext, ~11 KB base64, under the 16 KB limit). The nonce binds the transfer id, the index and a last-segment flag, and the AAD is the transfer id. A window of 4 unacknowledged segments, because `send` drops messages over the limits without reporting it.<br>5. **Resume is not built yet:** a dropped room fails the transfer and it is sent again.<br>Size cap: the `liveTransferMaxMB` setting |
 | **Offline** | The recipient isn't online | A **recipient-targeted `.pacmsg`** package (`PCMSG1` + the same signed envelope as chat), wrapped to the recipient's and the sender's identity keys instead of passwords. It is shared outside Patchwork and opened from Share → Open. It currently carries text; files go by live transfer or a password PacShare |
 
 ### 6.5 Security notes
@@ -493,7 +493,7 @@ Candidate crates (RustCrypto first):
 - **Account deletion and transfer:** if the Patchwork account is deleted, its saves go with it. The encrypted `.pacbackup` and the recovery code are the only way out, so onboarding must push users to make them.
 - **E2EE in Patchwork chat:**
   - Confirm with Patchwork that encrypted payloads in DMs are allowed, since moderators can't read them, and that the social features (`friends`, `dm`, `invites`, `multiplayer`) will be turned on for PacCrypt.
-  - Ask whether a `pw.chat.share` card type for app payloads, or a higher character limit, is possible. Either would make messages friendlier than raw `🔒pc1…` lines in the dock.
+  - Ask whether a `pw.chat.share` card type for app payloads, or a higher character limit, is possible. Either would make messages friendlier than raw `PCMSG1…` lines in the dock.
 - **PacShare without a server:** the **release code** (default) is enforced cryptographically. The optional **authenticator code** is only checked in the browser, so label it that way (§7.2). Expiry is advisory, revoke works only before the code is released, and there is no one-time download.
 - **Release code availability:** the recipient depends on the sender being reachable. If the sender loses their vault (passphrase and recovery code both gone), unreleased shares can never be opened. Say so when creating a share.
 - **PacShare link size:** URLs carrying ~6 KB of fragment are fine in browsers, but some chat apps and email clients cut long links. Offer **Copy link**, a **QR** (small items only) and **Download .pacshare** side by side.

@@ -188,22 +188,22 @@ test('a hostile chat peer cannot forge, replay or crash the inbox', async ({ bro
   await b.locator('#chatSend').click();
   const bubbles = a.locator('#bubbles .bub.in');
   await expect(bubbles).toHaveCount(1);
-  const real = (await history(b, conv)).filter((t) => t.startsWith('🔒pc1.')).at(-1)!;
-  const cards = (await history(b, conv)).filter((t) => t.startsWith('🔑pck1.'));
+  const real = (await history(b, conv)).filter((t) => t.startsWith('PCMSG1.')).at(-1)!;
+  const cards = (await history(b, conv)).filter((t) => t.startsWith('PCKEY1.'));
 
   // Replay: the same envelope again is shown once.
   await rawSend(b, conv, real);
   // Tampered under a fresh id: shown as a warning, never as text.
-  const [id, pos, part] = real.slice('🔒pc1.'.length).split('.') as [string, string, string];
+  const [id, pos, part] = real.slice('PCMSG1.'.length).split('.') as [string, string, string];
   const newId = id.replace(/^./, (c) => (c === '0' ? '1' : '0'));
-  await rawSend(b, conv, `🔒pc1.${newId}.${pos}.${part.slice(0, -4)}AAAA`);
+  await rawSend(b, conv, `PCMSG1.${newId}.${pos}.${part.slice(0, -4)}AAAA`);
   // pixelfox's own key card sent back by ghostbyte must not replace ghostbyte's key.
   for (const c of cards) await rawSend(b, conv, c);
   await expect(a.locator('#bubbles .bub.in', { has: a.locator('[data-icon="warn"]') })).toHaveCount(1, {
     timeout: 15_000,
   });
   await a.waitForTimeout(12_500); // the platform allows 6 messages per 12 s
-  for (const junk of ['🔒pc1.', '🔒pc1.x.1/99999.AA', '🔒pc1.x.0/0.AA', '🔒pc1.y.-1/2.AA', '🔑pck1.AAAA'])
+  for (const junk of ['PCMSG1.', 'PCMSG1.x.1/99999.AA', 'PCMSG1.x.0/0.AA', 'PCMSG1.y.-1/2.AA', 'PCKEY1.AAAA'])
     await rawSend(b, conv, junk);
   await a.waitForTimeout(500);
   await expect(bubbles).toHaveCount(2);

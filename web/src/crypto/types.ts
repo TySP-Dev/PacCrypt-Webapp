@@ -145,7 +145,7 @@ export interface PublicIdentity {
 }
 
 export interface ChatIdentity extends PublicIdentity {
-  /** `🔑pck1.…` key card to post in chat */
+  /** `PCKEY1.…` key card to post in chat */
   card: string;
 }
 

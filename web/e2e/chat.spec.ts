@@ -31,7 +31,7 @@ test.describe('Secure Chat Share', () => {
     const raw = await a.evaluate(() =>
       JSON.stringify(Object.entries(localStorage).filter(([k]) => k.includes('chat:'))),
     );
-    expect(raw).toContain('🔒pc1.');
+    expect(raw).toContain('PCMSG1.');
     expect(raw).not.toContain('jam server');
 
     // Safety numbers agree on both sides.

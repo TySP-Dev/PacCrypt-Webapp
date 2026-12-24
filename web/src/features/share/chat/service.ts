@@ -16,6 +16,10 @@ import { useSettings } from '../../../state/settings';
 import { toast } from '../../../state/toasts';
 import { handleOffer } from './transfer';
 
+/** How PacCrypt spots its own lines in Patchwork chat. Must match `chat.rs`. */
+const KEYCARD_PREFIX = 'PCKEY1.';
+const CHUNK_PREFIX = 'PCMSG1.';
+
 export interface ChatMsg {
   /** msg_id from the envelope (de-duplicates chunks seen twice) */
   id: string;
@@ -194,12 +198,12 @@ async function processLine(peer: string, m: PwChatMessage) {
   if (seenLine.has(m.id)) return;
   seenLine.add(m.id);
   const text = m.text.trim();
-  if (text.startsWith('🔑pck1.')) {
+  if (text.startsWith(KEYCARD_PREFIX)) {
     if (!m.mine) await pinCard(m.from.username, text);
     return;
   }
-  if (!text.startsWith('🔒pc1.')) return;
-  const head = text.slice('🔒pc1.'.length);
+  if (!text.startsWith(CHUNK_PREFIX)) return;
+  const head = text.slice(CHUNK_PREFIX.length);
   const [id, pos] = head.split('.', 2) as [string, string];
   const [i, n] = (pos ?? '').split('/').map(Number) as [number, number];
   if (!id || !Number.isInteger(i) || !Number.isInteger(n) || i < 1 || n < 1 || i > n || n > 64) return;
@@ -260,7 +264,7 @@ export async function startChat() {
 
 function notify(peer: string, m: PwChatMessage) {
   if (m.mine || useChat.getState().active === peer) return;
-  if (m.text.startsWith('🔒pc1.')) toast(`New encrypted message from @${peer}`, { title: 'Chat Share' });
+  if (m.text.startsWith(CHUNK_PREFIX)) toast(`New encrypted message from @${peer}`, { title: 'Chat Share' });
 }
 
 /** Opens a conversation: loads and decrypts its history, and sends our key card once. */

@@ -24,8 +24,10 @@ use sha2::{Digest, Sha256, Sha512};
 use x25519_dalek::{PublicKey, StaticSecret};
 use zeroize::Zeroizing;
 
-pub const KEYCARD_PREFIX: &str = "🔑pck1.";
-pub const CHUNK_PREFIX: &str = "🔒pc1.";
+/// Marks PacCrypt's own lines in Patchwork chat (must match `chat/service.ts`). Kept short:
+/// every character here comes out of the 500 a message may have.
+pub const KEYCARD_PREFIX: &str = "PCKEY1.";
+pub const CHUNK_PREFIX: &str = "PCMSG1.";
 /// Patchwork chat messages are at most 500 characters.
 pub const MAX_MESSAGE: usize = 500;
 
@@ -77,7 +79,7 @@ impl Identity {
         }
     }
 
-    /// `🔑pck1.` + b64url(ver ‖ x_pub ‖ ed_pub ‖ created(u64) ‖ sig): about 190 characters.
+    /// `PCKEY1.` + b64url(ver ‖ x_pub ‖ ed_pub ‖ created(u64) ‖ sig): about 190 characters.
     pub fn keycard(&self, username: &str, created: u64) -> String {
         let x = PublicKey::from(&self.x);
         let ed = self.ed.verifying_key();
@@ -309,7 +311,7 @@ pub fn open(me: &Identity, from: &str, to: &str, sender: &PublicIdentity, data: 
     serde_json::from_slice(&json).map_err(|_| bad())
 }
 
-/// Splits an envelope into chat messages: `🔒pc1.<msg_id>.<i>/<n>.<part>`, each ≤ 500 chars.
+/// Splits an envelope into chat messages: `PCMSG1.<msg_id>.<i>/<n>.<part>`, each ≤ 500 chars.
 pub fn chunk(msg_id: &str, bytes: &[u8], max_chunks: usize) -> Result<Vec<String>> {
     let text = b64url(bytes);
     let head = CHUNK_PREFIX.chars().count() + msg_id.len() + 8;

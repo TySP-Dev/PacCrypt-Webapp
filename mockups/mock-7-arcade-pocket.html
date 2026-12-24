@@ -950,7 +950,7 @@
         <div class="sechead"><h2 data-px="SHARE"></h2><p>Send encrypted text and files to friends in Patchwork chat, or to anyone with a link.</p></div>
         <div class="disabled-wrap">
           <div class="glass card m">
-            <div class="hdr"><h3 style="color:var(--magenta)">Secure Chat Share</h3><button class="pill" data-sdk='pw.chat.send(dm, "🔑pck1.…") · key card sent'>Share my key</button></div>
+            <div class="hdr"><h3 style="color:var(--magenta)">Secure Chat Share</h3><button class="pill" data-sdk='pw.chat.send(dm, "PCKEY1.…") · key card sent'>Share my key</button></div>
             <div class="chattop">
               <!-- Reverse UI: Radar (re-implemented) — friends who are in PacCrypt right now -->
               <div class="radar" data-rui="Radar" role="img" aria-label="Radar: @nullbyte and @salted_hash online, @ciphermonk away">
@@ -974,14 +974,14 @@
                 <div class="bub in">Can you send me the jam server login?<div class="meta">🔒 decrypted on this device · 9:12</div></div>
                 <div class="bub out">Sure, sending it now. Delete after you copy it<div class="meta">🔒 sent as 1 chat message · 9:13</div></div>
                 <div class="bub in">Got it, thanks! Sending you the sprite pack now.<div class="meta">🔒 signature ok · 9:15</div></div>
-                <div class="bub raw">What Patchwork chat sees: 🔒pc1.7f2a91c0.1/1.Qm9vb3oxS2…</div>
+                <div class="bub raw">What Patchwork chat sees: PCMSG1.7f2a91c0.1/1.Qm9vb3oxS2…</div>
               </div>
             </div>
 
             <textarea class="field" id="compose" style="margin-top:14px" aria-label="Message">Here are the server creds for the jam: user deploy, the password is in the vault note "Game jam server". Ping me if the TOTP fails.</textarea>
             <div class="meter" id="chunkMeter"><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><span id="chunkTxt">Sends as 2 chat messages · max 8</span></div>
             <div class="row wrap">
-              <button class="btn m shiny" data-sdk='2 × pw.chat.send(dm, "🔒pc1.…") · rate 6/12 s'>🔒 Send encrypted</button>
+              <button class="btn m shiny" data-sdk='2 × pw.chat.send(dm, "PCMSG1.…") · rate 6/12 s'>🔒 Send encrypted</button>
               <button class="btn ghost" data-sdk='pw.saves.save("profile") · encrypted draft'>Save draft</button>
             </div>
           </div>
@@ -1633,7 +1633,7 @@ $('#vseg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 let autoMins=15,lockAt=0;
 $$('.seg').forEach(s=>{if(['vseg','psSeg','psOut','encSeg','logFilter'].includes(s.id))return;s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...s.children].forEach(x=>x.classList.toggle('on',x===b));if(s.id==='autolock'){autoMins=+b.textContent;resetAutolock();toast('pw.saves.save("profile") · auto-lock '+b.textContent+' min')}})});
 $('#algos').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b))});
-$('#friends').addEventListener('click',e=>{const b=e.target.closest('.friend');if(!b)return;$$('.friend').forEach(x=>x.classList.toggle('on',x===b));if(b.querySelector('.x'))toast('No key yet → pw.chat.send(dm, "🔑pck1.…") first')});
+$('#friends').addEventListener('click',e=>{const b=e.target.closest('.friend');if(!b)return;$$('.friend').forEach(x=>x.classList.toggle('on',x===b));if(b.querySelector('.x'))toast('No key yet → pw.chat.send(dm, "PCKEY1.…") first')});
 
 /* SDK toasts */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sdk]');if(b)toast(b.dataset.sdk)});
@@ -1980,7 +1980,7 @@ const PIXART={"box":["............","..########..",".#+++##+++#.","############"
 const FACEART={"🦊":["O..........O","OO........OO","OPO......OPO","OOOOOOOOOOOO","OOOOOOOOOOOO","OOKOOOOOOKOO","OOKOOOOOOKOO","WWOOOOOOOOWW","WWWOOOOOOWWW",".WWWWKKWWWW.","..WWWKKWWW..","....WWWW...."],"👾":["GGG.GGGGGG..","GGG.GGGGGGG.","GGG.GGGGGGG.","....GGGGGGG.","GGGGWWWWGGGG","GGGGWWWWGGGG","GGGGWKKWGGGG","GGGGWKKWGGGG","GGGGGGG.....","GGGGGGG.GGG.","GGGGGGG.GGG.",".GGGGGG.GGG."],"🍒":[".......LLLL.","......LLLL..",".....LL.....","....L..L....","...L....L...","..RR....L...",".RRRR..RRRR.","RWRRRRRWRRRR","RRRRRRRRRRRR","RRRRRRRRRRRR",".RRRR.RRRRR.",".......RRR.."],"👻":["..WWWWWWWW..",".WWWWWWWWWW.","WWWWWWWWWWWW","WWWWWWWWWWWW","WKKKWWWWKKKW","WKMKWWWWKMKW","WKKKWWWWKKKW","WWWWWKKWWWWW",".WWWWWWWWWW.","..WWWWWWWW..","..WKWKKWKW..","..WKWKKWKW.."],"🐙":["...MMMMMM...","..MMMMMMMM..",".MMMMMMMMMM.",".MMMMMMMMMM.",".MWWMMMMWWM.",".MWKMMMMKWM.",".MMMMMMMMMM.",".MMMMKKMMMM.","MMMMMMMMMMMM","M.MM.MM.MM.M","M.M..MM..M.M",".MM.MM.M.MM."],"🛸":["............","....CCCC....","...CWCCCC...","...CCCCCC...","..CCCCCCCC..",".SSSSSSSSSS.","SSSSSSSSSSSS","SYYSSYYSSYYS",".SSSSSSSSSS.","...SSSSSS...","...Y.YY.Y...","..Y..YY..Y.."]};
 const FACECOL={"O":"#ff8a3d","P":"#ff3ea5","W":"#f4f7ff","K":"#05060f","G":"#39ff88","R":"#ff4d5e","L":"#39d27a","M":"#ff3ea5","C":"#22f3ff","S":"#8f9bd0","Y":"#ffd400"};
 const PIXOF={"🔒":"lock","🔐":"lock","🔓":"unlock","🔑":"key","🗝":"key","⏱":"clock","⏲":"clock","💬":"chat","✨":"spark","🗂":"files","✎":"note","💾":"disk","📦":"box","✉":"mail","💻":"laptop","📱":"phone","📟":"tablet","🏠":"home","🏦":"vault","🧰":"tools","👤":"user","🐞":"bug","🔗":"link","🏆":"trophy","🖼":"image","🎵":"music","📄":"doc","🎨":"palette","🔢":"digits","🧾":"receipt","📜":"scroll","🧹":"broom","🗑":"trash","📅":"calendar","✅":"check","✓":"check","🌐":"globe","🧭":"globe","🗺":"globe","📌":"pin","📎":"clip","⬇":"down","⬆":"up","◀":"left","▶":"right","●":"dot","⚠":"warn"};
-const PIXRE=new RegExp('('+[...Object.keys(FACEART),...Object.keys(PIXOF)].join('|')+')\\uFE0F?(?!pck1|pc1)','u');
+const PIXRE=new RegExp('('+[...Object.keys(FACEART),...Object.keys(PIXOF)].join('|')+')\\uFE0F?','u');
 function pixSvg(e){
   const face=FACEART[e],rows=face||PIXART[PIXOF[e]],d={};
   rows.forEach((r,y)=>{for(const m of r.matchAll(/([^.])\1*/g))d[m[1]]=(d[m[1]]||'')+`M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`});

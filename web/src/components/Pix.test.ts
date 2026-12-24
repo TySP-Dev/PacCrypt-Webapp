@@ -18,12 +18,11 @@ describe('pixel icons', () => {
 
   it('no screen uses an emoji', () => {
     const src = join(process.cwd(), 'src');
-    // The two chat prefixes are part of the message format; the saved avatar names live in pix-art.ts.
+    // The saved avatar names live in pix-art.ts.
     const found = readdirSync(src, { recursive: true, encoding: 'utf8' })
       .filter((f) => /\.tsx?$/.test(f) && !/\.test\.|pix-art|[\\/]pkg[\\/]/.test(f))
       .flatMap((f) =>
         readFileSync(join(src, f), 'utf8')
-          .replaceAll(/🔑pck1\.|🔒pc1\./gu, '')
           .split('\n')
           .filter((l) => /\p{Extended_Pictographic}|[✕✎◀▶▲▼●]/u.test(l))
           .map((l) => `${f}: ${l.trim()}`),

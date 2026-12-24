@@ -161,9 +161,9 @@ The phased build checklist for the v2 rewrite: a React front end over a Rust/WAS
 
 - [ ] ⛔ `friends`, `dm`, `invites` and `multiplayer` turned on, and Patchwork confirms E2EE messages are within policy
 - [x] Identity keys (X25519 + Ed25519) generated per account and stored in the vault (`crates/paccrypt-core/src/chat.rs`, `crates/paccrypt-wasm/src/chat.rs`). Two devices that each made one settle on the oldest
-- [x] Key cards (`🔑pck1`, signed and bound to the username), contacts with trust on first use, safety numbers (12×5 digits), key-change warnings that pause sending, rotation (hold for a new chat key)
+- [x] Key cards (`PCKEY1`, signed and bound to the username), contacts with trust on first use, safety numbers (12×5 digits), key-change warnings that pause sending, rotation (hold for a new chat key)
 - [x] Text envelope with per-recipient wrapped keys (including self), signatures and usernames bound into the AAD (§6.3)
-- [x] Chunking (`🔒pc1`, up to `chatMaxChunks`) and a send queue that respects 6 messages per 12 s
+- [x] Chunking (`PCMSG1`, up to `chatMaxChunks`) and a send queue that respects 6 messages per 12 s
 - [x] Inbox: `onMessage` and `history`, reassembly, de-duplication, signature checks; "Keep" re-encrypts into the `inbox` slot
 - [x] Inline small files (too big for `chatMaxChunks` → offered as a live transfer)
 - [x] Live transfer: private `pw.mp` relay room, encrypted offer (in chat, plus an `invites` nudge), chunked stream with acknowledgements. **Resume is not built:** a dropped transfer is sent again (PLAN §6.4)
