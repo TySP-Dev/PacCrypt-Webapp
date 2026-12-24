@@ -308,3 +308,34 @@ test('reduced motion stops animation', async ({ page }) => {
   );
   expect(running).toBe(0);
 });
+
+test('nothing jitters when the pointer rests on its edge', async ({ page }) => {
+  await openApp(page);
+  for (const tab of ['home', 'tools'] as const) {
+    await openTab(page, tab);
+    await page.waitForTimeout(500);
+    const tiles = page.locator('#main .tile');
+    for (let i = 0; i < (await tiles.count()); i++) {
+      const box = (await tiles.nth(i).boundingBox())!;
+      for (const y of [box.y + 1, box.y + box.height - 1]) {
+        await page.mouse.move(box.x + box.width / 2, y);
+        // A page still settling may shift once; jitter never stops.
+        const spots = () =>
+          tiles.nth(i).evaluate(
+            (e) =>
+              new Promise<number>((done) => {
+                const seen = new Set<number>();
+                let n = 0;
+                const look = () => {
+                  seen.add(e.getBoundingClientRect().y);
+                  if (++n < 20) requestAnimationFrame(look);
+                  else done(seen.size);
+                };
+                look();
+              }),
+          );
+        await expect.poll(spots, { message: `${tab} tile ${i}`, timeout: 4000 }).toBe(1);
+      }
+    }
+  }
+});

@@ -346,3 +346,9 @@ input[type='range'] {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* No lift on hover: with the pointer on a tile's bottom edge, moving the tile away from the pointer
+   and back made it jitter without end. The glow stays. */
+.tile:hover {
+  transform: none;
+}
