@@ -123,7 +123,7 @@ pnpm test:smoke | test:features | test:cyber | test:security | test:ui   # one s
 
 ## Git
 
-- One branch, `main`. `origin` is Gitea (`git.tysstech.com/TySS-Dev/PacCrypt-Webapp`), mirrored **publicly** to GitHub.
+- One branch, `main`. `origin` is Gitea (`git.tysstech.com/Patchwork_Labs/PacCrypt-Webapp`), mirrored **publicly** to GitHub.
 - [.gitignore](.gitignore) excludes:
   - `reverse-ui/`
   - secrets: `.env*`, `*.key`, `*.pem`

@@ -61,6 +61,9 @@ jobs:
       - name: Build WASM
         run: wasm-pack build crates/paccrypt-wasm --release --target web --out-dir ../../web/src/crypto/pkg
 
+      - name: WASM tests
+        run: wasm-pack test --node --release crates/paccrypt-wasm
+
       - name: Web checks and build
         working-directory: web
         run: |
@@ -75,11 +78,43 @@ jobs:
         working-directory: web
         run: pnpm guard
 
-      - name: End-to-end tests
+      - name: Install browser
+        id: browser
         working-directory: web
-        run: |
-          pnpm exec playwright install --with-deps chromium
-          pnpm e2e --project=desktop --project=phone
+        run: pnpm exec playwright install --with-deps chromium
+
+      # One step per suite, so a failure shows where it is. Each runs even if an earlier suite
+      # failed; the job still fails. "Other" takes every spec not named above, so a new spec file
+      # is never skipped.
+      - name: Smoke tests
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        working-directory: web
+        run: pnpm e2e smoke-all --project=desktop --project=phone
+
+      - name: Feature tests
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        working-directory: web
+        run: pnpm e2e features --project=desktop --project=phone
+
+      - name: Cyber tests
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        working-directory: web
+        run: pnpm e2e cyber --project=desktop --project=phone
+
+      - name: Security tests
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        working-directory: web
+        run: pnpm e2e security --project=desktop --project=phone
+
+      - name: UI and accessibility audit
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        working-directory: web
+        run: pnpm e2e ui-audit a11y --project=desktop --project=phone
+
+      - name: Other end-to-end tests
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        working-directory: web
+        run: pnpm e2e --project=desktop --project=phone --grep-invert '(smoke-all|features|cyber|security|ui-audit|a11y)\.spec\.ts'
 
       - name: Zip
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
