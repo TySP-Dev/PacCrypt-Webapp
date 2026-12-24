@@ -477,7 +477,7 @@ Candidate crates (RustCrypto first):
      - validate `patchwork.json` as JSON
      - report the bundle size and fail above a budget, starting at 3 MB gzipped
   8. Run `cd web/dist && zip -r ../../web.zip .`. `index.html` must sit at the root of the zip.
-  9. Upload `web.zip` as a workflow artifact. On `main`, publish it as a pre-release `v1.0.0-beta.N`, where N is the run number and the rest is the version in `web/package.json`. On tags such as `v1.0.0`, attach it to a full Gitea release.
+  9. Upload `web.zip` as a workflow artifact. On `main`, publish it as a pre-release `v1.0.0-beta.N`, where N is the run number and the rest is the version in `web/package.json`. On tags such as `v1.0.0`, attach it to a full Gitea release. Release notes are a dev log made from the commit messages by `web/scripts/release-notes.mjs`, so write those for readers.
 - **Upload:** upload `web.zip` manually through Patchwork Dev Login.
 
 ## 11. Risks and open questions

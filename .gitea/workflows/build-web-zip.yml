@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the dev log needs the history and tags
 
       # Reverse UI stays in its own private repo (CLAUDE.md, blocker B5). It is only checked out
       # when the read-only token exists; nothing from it is committed here or shipped as source.
@@ -153,13 +155,19 @@ jobs:
           case "$version" in *-beta) ;; *) echo "web/package.json must be x.y.z-beta on main, not $version"; exit 1 ;; esac
           echo "tag=v$version.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
+      - name: Write the dev log
+        if: github.event_name == 'push'
+        run: |
+          node web/scripts/release-notes.mjs "${{ steps.version.outputs.tag || github.ref_name }}" "${{ github.server_url }}/${{ github.repository }}" > release-notes.md
+          cat release-notes.md
+
       - name: Publish build
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: akkuman/gitea-release-action@v1
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: PacCrypt ${{ steps.version.outputs.tag }}
-          body: Automatic build of ${{ github.sha }}. Upload web.zip in Patchwork Dev Login.
+          body_path: release-notes.md
           target_commitish: ${{ github.sha }}
           prerelease: true
           files: web.zip
@@ -168,4 +176,5 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: akkuman/gitea-release-action@v1
         with:
+          body_path: release-notes.md
           files: web.zip
