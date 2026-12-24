@@ -83,40 +83,48 @@ jobs:
         run: pnpm guard
 
       - name: Install browser
-        id: browser
         working-directory: web
         run: pnpm exec playwright install --with-deps chromium
+
+      # Every suite below shares this server (playwright.config.ts reuses it). Letting each step start
+      # its own fails: Vite sees the previous step's process and refuses to start.
+      - name: Start preview server
+        id: server
+        working-directory: web
+        run: |
+          nohup pnpm exec vite preview --port 4199 --strictPort > /tmp/preview.log 2>&1 &
+          timeout 30 bash -c 'until curl -sf http://localhost:4199/ > /dev/null; do sleep 0.5; done' || { cat /tmp/preview.log; exit 1; }
 
       # One step per suite, so a failure shows where it is. Each runs even if an earlier suite
       # failed; the job still fails. "Other" takes every spec not named above, so a new spec file
       # is never skipped.
       - name: Smoke tests
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.server.outcome == 'success' }}
         working-directory: web
         run: pnpm e2e smoke-all --project=desktop --project=phone
 
       - name: Feature tests
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.server.outcome == 'success' }}
         working-directory: web
         run: pnpm e2e features --project=desktop --project=phone
 
       - name: Cyber tests
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.server.outcome == 'success' }}
         working-directory: web
         run: pnpm e2e cyber --project=desktop --project=phone
 
       - name: Security tests
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.server.outcome == 'success' }}
         working-directory: web
         run: pnpm e2e security --project=desktop --project=phone
 
       - name: UI and accessibility audit
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.server.outcome == 'success' }}
         working-directory: web
         run: pnpm e2e ui-audit a11y --project=desktop --project=phone
 
       - name: Other end-to-end tests
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.server.outcome == 'success' }}
         working-directory: web
         run: pnpm e2e --project=desktop --project=phone --grep-invert '(smoke-all|features|cyber|security|ui-audit|a11y)\.spec\.ts'
 
