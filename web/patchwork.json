@@ -37,6 +37,35 @@
         "ct": {
           "type": "string",
           "maxLength": 3000000
+        },
+        "packed": {
+          "type": "object",
+          "required": ["at", "parts"],
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "parts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "required": ["at", "env"],
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "env": {
+                    "type": "object",
+                    "required": ["v", "kind", "ct"]
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

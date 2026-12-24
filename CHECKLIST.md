@@ -84,7 +84,7 @@ The phased build checklist for the v2 rewrite: a React front end over a Rust/WAS
 
 ## Phase 4: Accounts, profile and saves (M3)
 
-- [ ] ⛔ Dev sets the game's saves to **8 slots × 2 MB**
+- [ ] ⛔ Dev sets the game's saves to **8 slots × 2 MB** (recommended, no longer required: with fewer slots, sections share one)
 - [x] Key hierarchy: account key (AK) in `keyring`, Argon2id(passphrase), bound to `username` and `memberSince`, PMK, data key (DK), per-slot sub-keys (§5.2)
 - [x] Slot envelope `{ v, kind, rev, nonce, ct }`, plus the save schema in `patchwork.json`
 - [x] The 8 slots: `keyring`, `profile`, `vault`, `notes`, `contacts`, `history`, `inbox`, `staging` (§5.4)

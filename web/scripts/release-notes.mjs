@@ -48,7 +48,6 @@ function log(from) {
 
 const changes = log(previous ?? start);
 const parts = [
-  'Upload `web.zip` in Patchwork Dev Login.',
   `## What's new${previous ? ` since ${previous}` : ''}`,
   changes.length ? changes.join('\n\n') : 'No changes to the app.',
 ];

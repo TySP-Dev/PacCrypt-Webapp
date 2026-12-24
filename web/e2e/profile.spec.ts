@@ -1,4 +1,5 @@
 import { test, expect, openApp, openTab, createProfile, PASS } from './fixtures';
+import { addNote, addTotp, pane, readSlots, synced, unlock } from './helpers';
 
 test.describe('encrypted profile', () => {
   test('create, lock, unlock with passphrase; wrong passphrase is refused', async ({ page }) => {
@@ -19,6 +20,26 @@ test.describe('encrypted profile', () => {
     await page.locator('#pass').fill(PASS);
     await page.keyboard.press('Enter');
     await expect(page.locator('#dock')).toBeVisible();
+  });
+
+  test('nothing is lost when Patchwork gives the game only 3 save slots', async ({ page }) => {
+    await openApp(page, '?pw=framed&slots=3');
+    await openTab(page, 'vault');
+    await pane(page, 'codes');
+    await addTotp(page, 'JBSWY3DPEHPK3PXP', 'GitHub', 'pixelfox');
+    await pane(page, 'notes');
+    await addNote(page, 'Jam server', 'port 2222');
+    await synced(page);
+    expect(Object.keys(await readSlots(page))).toHaveLength(3);
+
+    // What an update does: the app starts again from the saves.
+    await page.reload();
+    await unlock(page, PASS);
+    await openTab(page, 'vault');
+    await pane(page, 'codes');
+    await expect(page.locator('#totp .acct', { hasText: 'GitHub' })).toBeVisible();
+    await pane(page, 'notes');
+    await expect(page.locator('#notes .note', { hasText: 'Jam server' })).toBeVisible();
   });
 
   test('weak passphrase is refused', async ({ page }) => {

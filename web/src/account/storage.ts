@@ -22,27 +22,159 @@ export interface Backend {
   remove(slot: string): Promise<void>;
 }
 
+type Envelope = Record<string, unknown>;
+/** Sections stored inside another section's slot, each still its own encrypted envelope. */
+interface Packed {
+  /** Changes whenever the slot's own section does (its `updatedAt` also moves with the guests). */
+  at: string;
+  parts: Record<string, { at: string; env: Envelope }>;
+}
+type Doc = Envelope & { packed?: Packed };
+
+const stamp = () => `${new Date().toISOString()}-${window.crypto.getRandomValues(new Uint32Array(1))[0]}`;
+const codeOf = (e: unknown) => (e as { code?: string }).code;
+
+/**
+ * Patchwork cloud saves. A game gets 3 slots unless a dev raises it, and PacCrypt has 7 sections,
+ * so sections that don't get a slot travel inside one that did (`packed`). A slot of its own
+ * always wins over a packed copy, and a section moves out as soon as there is room.
+ */
 export class CloudBackend implements Backend {
   kind = 'cloud' as const;
+  private limits = { slots: 0, slotBytes: 0 };
+  /** Every real slot except the keyring, as last seen. */
+  private docs = new Map<string, { updatedAt: string; doc: Doc }>();
   constructor(public owner: string) {}
-  async list() {
-    return pw((s) => s.saves.list());
+
+  /** Lists the real slots and loads the ones that changed. */
+  private async refresh(): Promise<SlotInfo[]> {
+    const { saves, slots, slotBytes } = await pw((s) => s.saves.list());
+    this.limits = { slots, slotBytes };
+    for (const slot of [...this.docs.keys()]) if (!saves.some((s) => s.slot === slot)) this.docs.delete(slot);
+    for (const { slot, updatedAt } of saves) {
+      if (slot === 'keyring' || this.docs.get(slot)?.updatedAt === updatedAt) continue;
+      const v = await pw((s) => s.saves.load<Doc | string>(slot));
+      if (v) this.docs.set(slot, { updatedAt, doc: typeof v === 'string' ? (JSON.parse(v) as Doc) : v });
+    }
+    return saves;
   }
-  async load(slot: string) {
-    const v = await pw((s) => s.saves.load<unknown>(slot));
-    if (v === null || v === undefined) return null;
-    const json = typeof v === 'string' ? v : JSON.stringify(v);
-    void idb.set(`cache:${this.owner}:${slot}`, json).catch(() => undefined);
-    return json;
+
+  /** The newest packed copy of a section that has no slot of its own. */
+  private part(slot: string) {
+    let best: { host: string; at: string; env: Envelope } | null = null;
+    if (!this.docs.has(slot))
+      for (const [host, { doc }] of this.docs) {
+        const p = doc.packed?.parts[slot];
+        if (p && (!best || p.at > best.at)) best = { host, ...p };
+      }
+    return best;
   }
-  async save(slot: string, json: string) {
-    // Saved as an object so the save schema in patchwork.json can check its shape.
-    const r = await pw((s) => s.saves.save(slot, JSON.parse(json)));
-    void idb.set(`cache:${this.owner}:${slot}`, json).catch(() => undefined);
+
+  private async write(slot: string, doc: Doc) {
+    const r = await pw((s) => s.saves.save(slot, doc));
+    this.docs.set(slot, { updatedAt: r.updatedAt, doc });
     return r;
   }
+
+  /** Clears packed copies that are no longer used. They are ignored anyway, so failing is fine. */
+  private async unpack(slot: string, except?: string) {
+    for (const [host, { doc }] of [...this.docs]) {
+      if (host === except || !doc.packed?.parts[slot]) continue;
+      const parts = { ...doc.packed.parts };
+      delete parts[slot];
+      await this.write(host, { ...doc, packed: { ...doc.packed, parts } }).catch(() => undefined);
+    }
+  }
+
+  private keep(slot: string, json: string) {
+    void idb.set(`cache:${this.owner}:${slot}`, json).catch(() => undefined);
+  }
+
+  private own(doc: Doc): string {
+    const env = { ...doc };
+    delete env.packed;
+    return JSON.stringify(env);
+  }
+
+  async list() {
+    const real = await this.refresh();
+    const saves = real.map((s) => {
+      const doc = this.docs.get(s.slot)?.doc;
+      return doc?.packed ? { ...s, updatedAt: doc.packed.at, bytes: this.own(doc).length } : s;
+    });
+    const guests = new Set([...this.docs.values()].flatMap((d) => Object.keys(d.doc.packed?.parts ?? {})));
+    for (const slot of guests) {
+      const p = this.part(slot);
+      if (p) saves.push({ slot, updatedAt: p.at, bytes: JSON.stringify(p.env).length });
+    }
+    return { ...this.limits, saves };
+  }
+
+  async load(slot: string) {
+    let json: string | null;
+    if (slot === 'keyring') {
+      const v = await pw((s) => s.saves.load<unknown>(slot));
+      json = v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v);
+    } else {
+      if (!this.limits.slots) await this.refresh();
+      const doc = this.docs.get(slot)?.doc;
+      const p = this.part(slot);
+      json = doc ? this.own(doc) : p ? JSON.stringify(p.env) : null;
+    }
+    if (json !== null) this.keep(slot, json);
+    return json;
+  }
+
+  async save(slot: string, json: string) {
+    const r = await this.put(slot, JSON.parse(json) as Envelope, json.length);
+    this.keep(slot, json);
+    return r;
+  }
+
+  // Saved as an object so the save schema in patchwork.json can check its shape.
+  private async put(slot: string, env: Envelope, bytes: number): Promise<SlotInfo> {
+    if (slot === 'keyring') return pw((s) => s.saves.save(slot, env));
+    // Fresh first: another device may have packed something into the slot we are about to write.
+    const real = await this.refresh();
+    const packed = this.docs.get(slot)?.doc.packed;
+    if (packed) {
+      const at = stamp();
+      await this.write(slot, { ...env, packed: { at, parts: packed.parts } });
+      return { slot, updatedAt: at, bytes };
+    }
+    let full: unknown = Object.assign(new Error('too_many_slots'), { code: 'too_many_slots' });
+    if (this.docs.has(slot) || real.length < this.limits.slots) {
+      try {
+        const r = await this.write(slot, env);
+        await this.unpack(slot);
+        return r;
+      } catch (e) {
+        if (codeOf(e) !== 'too_many_slots') throw e;
+        full = e;
+      }
+    }
+    // No slot left. Stay where it is if it was packed before, else prefer the emptiest slot.
+    const home = this.part(slot)?.host;
+    const size = (h: string) => (h === home ? -1 : JSON.stringify(this.docs.get(h)!.doc).length);
+    for (const host of [...this.docs.keys()].sort((a, b) => size(a) - size(b))) {
+      const { doc, updatedAt } = this.docs.get(host)!;
+      const at = stamp();
+      const parts = { ...doc.packed?.parts, [slot]: { at, env } };
+      try {
+        await this.write(host, { ...doc, packed: { at: doc.packed?.at ?? updatedAt, parts } });
+        await this.unpack(slot, host);
+        return { slot, updatedAt: at, bytes };
+      } catch (e) {
+        if (codeOf(e) !== 'too_large') throw e;
+        full = e;
+      }
+    }
+    throw full;
+  }
+
   async remove(slot: string) {
     await pw((s) => s.saves.delete(slot));
+    this.docs.delete(slot);
     await idb.del(`cache:${this.owner}:${slot}`).catch(() => undefined);
   }
   /** Offline copy, used when Patchwork can't be reached. */

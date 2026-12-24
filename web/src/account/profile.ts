@@ -451,6 +451,7 @@ function takeWriteToken(): boolean {
 }
 
 let flushing: Promise<void> | null = null;
+let warnedUnsaved = false;
 
 /** Seals and writes every dirty slot (and the keyring if it changed). */
 export function flush(): Promise<void> {
@@ -492,6 +493,7 @@ async function doFlush() {
         keyringDirty = false;
       }
     }
+    warnedUnsaved = false;
     // Something was edited while this ran: it isn't saved yet.
     if (await hasUnsaved()) return scheduleFlush();
     useSync.getState().set({
@@ -508,7 +510,17 @@ async function doFlush() {
       .set({ state: 'error', label: err.code === 'too_large' ? 'Save is full' : 'Not saved yet' });
     if (err.code === 'too_large') toast(describePwError('too_large'), { kind: 'error' });
     else if (err.code === 'not_verified') toast(describePwError('not_verified'), { kind: 'warn' });
-    else scheduleFlush(20_000, true);
+    else {
+      // Waiting won't fix these, so say it out loud once instead of only on the sync chip.
+      if (['too_many_slots', 'refused', 'invalid', 'not_signed_in'].includes(err.code) && !warnedUnsaved) {
+        warnedUnsaved = true;
+        toast(
+          `Your last changes are NOT saved. ${describePwError(err.code)} Keep this page open and export a backup in Me.`,
+          { kind: 'error' },
+        );
+      }
+      scheduleFlush(20_000, true);
+    }
   }
 }
 

@@ -39,7 +39,7 @@ There is no `window.open`, no popup and no external URL.
 
 | Feature | Used for |
 |---|---|
-| `saves` | The encrypted profile, split across 8 private slots: keyring, profile, vault, notes, contacts, history, inbox, staging. Every slot is an AEAD envelope (`{v, kind, rev, nonce, ct}`), and the save schema in `patchwork.json` enforces that shape. |
+| `saves` | The encrypted profile, split across 8 private slots: keyring, profile, vault, notes, contacts, history, inbox, staging. Every slot is an AEAD envelope (`{v, kind, rev, nonce, ct}`), and the save schema in `patchwork.json` enforces that shape. If the game has fewer slots, the extra envelopes travel inside another slot (`packed`). |
 | `leaderboards`, `achievements`, `stats` | The arcade game (Bit Heist) posts to the `open` board `pacman-high-score`. Feature milestones unlock 11 achievements. Two counters (`items_encrypted`, `totp_codes_copied`) are batched well under the rate limits. |
 | `support` | "Report a bug" sends the app version and the current tab. It never sends any player data. |
 | `friends`, `dm`, `invites`, `multiplayer` | **Secure Chat Share**, end-to-end encrypted sharing with friends (see below). |

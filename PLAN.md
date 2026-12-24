@@ -173,6 +173,8 @@ The game needs more than the default 3 slots × 1 MB. **Ask a dev for 8 slots ×
 | `inbox` | ✔ | Chat Share items kept for later, re-encrypted under the user's own key |
 | `staging` | ✔ | Write-ahead copy that makes keyring and DK rotations atomic: write staging, then swap, then clear |
 
+**Fewer slots than sections:** PacCrypt must not lose data when the game has fewer slots (the default is 3). A section that gets no slot is stored inside another section's slot, as its own encrypted envelope under `packed.parts`. A slot of its own always wins, and sections move out on their next save once there is room (`CloudBackend` in `web/src/account/storage.ts`). 8 slots is still better: more space, and fewer rewrites.
+
 Every slot uses the same envelope: `{ v, kind, rev, nonce, ct }`. That lets `patchwork.json` declare one **save schema**, which rejects malformed writes.
 
 ### 5.5 Sync across devices
