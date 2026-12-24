@@ -1110,6 +1110,7 @@ body.locked .dock {
 }
 .brand .ver {
   font-size: 10px;
+  white-space: nowrap;
 }
 .pwstrip {
   display: flex;

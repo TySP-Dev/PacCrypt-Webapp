@@ -6,6 +6,10 @@ import { CloudSyncing, GradientBadge } from '../components/rui/effects';
 import { Icon } from './Sprite';
 import { reportBug } from './support';
 import { useSync } from '../state/sync';
+import { version } from '../../package.json';
+
+/** The release version, e.g. "v1.0.0 beta". */
+const VERSION = `v${version.replace('-', ' ')}`;
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -28,7 +32,7 @@ export function TopBar() {
               <span className="sr">PacCrypt</span>
             </div>
             <div className="row" style={{ gap: 6, marginTop: 5 }}>
-              <GradientBadge className="ver">V2</GradientBadge>
+              <GradientBadge className="ver">{VERSION}</GradientBadge>
               <span className="tiny dim tag">End-to-end encrypted</span>
             </div>
           </div>
