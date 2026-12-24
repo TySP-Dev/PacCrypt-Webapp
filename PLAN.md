@@ -461,7 +461,7 @@ Candidate crates (RustCrypto first):
 
 `.gitea/workflows/build-web-zip.yml`:
 
-- **Triggers:** `push` to tags `v*`, and `workflow_dispatch`. Pull requests run tests only.
+- **Triggers:** `push` to `main` and to tags `v*`, and `workflow_dispatch`. Pull requests run tests only.
 - **Steps:**
   1. Check out the repo, and check out the private `reverse-ui` repo next to `web/` using the `REVERSE_UI_TOKEN` secret (read-only deploy key).
   2. Install the Rust stable toolchain, the `wasm32-unknown-unknown` target and a pinned `wasm-pack`. Install Node 20 and pnpm. Cache `~/.cargo`, `target/` and the pnpm store.
@@ -477,7 +477,7 @@ Candidate crates (RustCrypto first):
      - validate `patchwork.json` as JSON
      - report the bundle size and fail above a budget, starting at 3 MB gzipped
   8. Run `cd web/dist && zip -r ../../web.zip .`. `index.html` must sit at the root of the zip.
-  9. Upload `web.zip` as a workflow artifact. On tags, attach it to the Gitea release.
+  9. Upload `web.zip` as a workflow artifact. On `main`, publish it as a pre-release `build-N`. On `v*` tags, attach it to the Gitea release.
 - **Upload:** upload `web.zip` manually through Patchwork Dev Login.
 
 ## 11. Risks and open questions

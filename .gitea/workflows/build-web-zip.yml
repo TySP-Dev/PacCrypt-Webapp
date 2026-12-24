@@ -1,5 +1,6 @@
 # Builds web.zip for Patchwork Dev Login (PLAN §10).
-# Tags v* and manual runs produce the zip; pull requests and pushes to main run the checks only.
+# Pushes to main publish a pre-release (build-N) with web.zip, tags v* a full release. Manual runs
+# only upload the artifact, and pull requests run the checks only.
 name: build-web-zip
 
 on:
@@ -12,6 +13,9 @@ on:
 env:
   CARGO_TERM_COLOR: always
   WASM_PACK_VERSION: 0.15.2
+
+permissions:
+  contents: write # to publish releases
 
 jobs:
   build:
@@ -116,18 +120,34 @@ jobs:
         working-directory: web
         run: pnpm e2e --project=desktop --project=phone --grep-invert '(smoke-all|features|cyber|security|ui-audit|a11y)\.spec\.ts'
 
+      # Everything below runs only when every check above passed.
       - name: Zip
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         working-directory: web
         run: |
+          { command -v zip && command -v unzip; } || { apt-get update && apt-get install -y zip unzip; }
           pnpm zip
-          unzip -l ../web.zip | grep -q ' index.html$'
+          unzip -l ../web.zip | grep ' index.html$'
 
+      # Gitea zips artifacts itself, so this uploads the folder: the download is a ready web.zip.
       - uses: actions/upload-artifact@v3
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         with:
-          name: web.zip
-          path: web.zip
+          name: web
+          path: web/dist/
+
+      # main: a pre-release per build. It is tagged build-N, which doesn't match v*, so it can't
+      # start another run.
+      - name: Publish build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: akkuman/gitea-release-action@v1
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          body: Automatic build of ${{ github.sha }}. Upload web.zip in Patchwork Dev Login.
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          files: web.zip
 
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
