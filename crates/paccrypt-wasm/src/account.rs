@@ -101,16 +101,22 @@ pub fn profile_unlock_recovery(
     mem_mib: u32,
     device_id: &str,
     now: f64,
-) -> JsResult<String> {
+) -> JsResult<JsValue> {
     let b = Binding::new(username, member_since);
     let kr = Keyring::parse(keyring).map_err(js_err)?;
     let keys = kr.unlock_recovery(&b, code).map_err(js_err)?;
     let mut p = Profile::new(b, kr, keys, device_id);
-    p.set_passphrase(new_passphrase, params(mem_mib), now as u64)
+    // A used recovery code may have leaked: setting the new passphrase re-keys everything
+    // and issues a new code, which the UI shows once.
+    let code = p
+        .set_passphrase(new_passphrase, params(mem_mib), now as u64)
         .map_err(js_err)?;
-    let json = p.keyring.to_json();
+    let out = NewCode {
+        keyring: p.keyring.to_json(),
+        recovery_code: code.to_string(),
+    };
     set(p);
-    Ok(json)
+    to_js(&out)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -243,6 +249,14 @@ pub fn profile_view(slot: &str) -> JsResult<JsValue> {
 #[wasm_bindgen]
 pub fn profile_put(slot: &str, item: JsValue, now: f64) -> JsResult<String> {
     let v: Value = from_js(item)?;
+    // The chat identity is made inside WASM only; JS can't plant a key it knows.
+    if v.get("type").and_then(Value::as_str) == Some("identity")
+        || NEVER_REVEALED
+            .iter()
+            .any(|f| v.get(*f).is_some_and(|x| x.get("$secret").is_none()))
+    {
+        return Err(js_err(Error::invalid("identity keys can't be set from outside")));
+    }
     with_profile(|p| p.put_item(slot, v, now as u64))
 }
 
@@ -257,17 +271,30 @@ pub fn profile_set_field(key: &str, value: JsValue, now: f64) -> JsResult<()> {
     with_profile(|p| p.set_field(key, v, now as u64))
 }
 
+/// Secret fields only WASM uses (the chat identity's private keys).
+const NEVER_REVEALED: &[&str] = &["identitySecret", "cardKey"];
+
 #[wasm_bindgen]
 pub fn profile_reveal(slot: &str, id: &str, field: &str) -> JsResult<String> {
+    // Key material used inside WASM never crosses to JS, even on request.
+    if NEVER_REVEALED.contains(&field) {
+        return Err(js_err(paccrypt_core::Error::invalid(
+            "this field is never revealed",
+        )));
+    }
     with_profile(|p| p.reveal(slot, id, field).map(|z| z.to_string()))
 }
 
 #[wasm_bindgen]
-pub fn profile_set_passphrase(new_passphrase: &str, mem_mib: u32, now: f64) -> JsResult<String> {
-    with_profile(|p| {
-        p.set_passphrase(new_passphrase, params(mem_mib), now as u64)?;
-        Ok(p.keyring.to_json())
-    })
+pub fn profile_set_passphrase(new_passphrase: &str, mem_mib: u32, now: f64) -> JsResult<JsValue> {
+    let out = with_profile(|p| {
+        let code = p.set_passphrase(new_passphrase, params(mem_mib), now as u64)?;
+        Ok(NewCode {
+            keyring: p.keyring.to_json(),
+            recovery_code: code.to_string(),
+        })
+    })?;
+    to_js(&out)
 }
 
 #[derive(Serialize)]
@@ -280,7 +307,7 @@ struct NewCode {
 #[wasm_bindgen]
 pub fn profile_new_recovery(now: f64) -> JsResult<JsValue> {
     let out = with_profile(|p| {
-        let code = p.new_recovery(now as u64)?;
+        let code = p.rekey(now as u64)?;
         Ok(NewCode {
             keyring: p.keyring.to_json(),
             recovery_code: code.to_string(),
@@ -289,13 +316,10 @@ pub fn profile_new_recovery(now: f64) -> JsResult<JsValue> {
     to_js(&out)
 }
 
-/// "Revoke all other devices". Returns the new keyring; every slot is now dirty.
+/// "Revoke all devices": a full re-key, like a new recovery code. Every slot is now dirty.
 #[wasm_bindgen]
-pub fn profile_rotate(now: f64) -> JsResult<String> {
-    with_profile(|p| {
-        p.rotate(now as u64)?;
-        Ok(p.keyring.to_json())
-    })
+pub fn profile_rotate(now: f64) -> JsResult<JsValue> {
+    profile_new_recovery(now)
 }
 
 #[derive(Serialize)]

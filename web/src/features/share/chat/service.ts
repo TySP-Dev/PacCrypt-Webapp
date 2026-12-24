@@ -147,6 +147,10 @@ async function pinCard(from: string, text: string) {
     return;
   }
   if (c.xPub === card.xPub && c.edPub === card.edPub) return;
+  // An older card replayed from history is not a key change.
+  if (card.created < Number(c.created ?? 0)) return;
+  const pend = c.pending as PublicIdentity | null | undefined;
+  if (pend && card.created < pend.created) return;
   if (c.pending && (c.pending as PublicIdentity).xPub === card.xPub) return;
   // A different key for someone we already pinned: hold it until the player accepts it.
   await putItem('contacts', { ...c, pending: card });
@@ -156,10 +160,10 @@ async function pinCard(from: string, text: string) {
   });
 }
 
-async function decryptMsg(peer: string, id: string) {
-  const p = partial.get(id);
+async function decryptMsg(peer: string, key: string, id: string) {
+  const p = partial.get(key);
   if (!p) return;
-  partial.delete(id);
+  partial.delete(key);
   const joined = Array.from({ length: p.total }, (_, i) => p.parts.get(i + 1) ?? '').join('');
   const myName = me();
   const to = p.mine ? peer : myName;
@@ -175,9 +179,11 @@ async function decryptMsg(peer: string, id: string) {
   }
   try {
     const content = await crypto.chatOpen(p.from, to, sender, joined);
-    seenMsg.add(id);
+    seenMsg.add(`${p.from}:${id}`);
     addMsg(peer, { ...base, content });
-    if (!p.mine && content.kind === 'offer') handleOffer(peer, content);
+    // Only an incoming, valid, new offer keeps its transfer key; drop every other handle.
+    const kept = !p.mine && content.kind === 'offer' && handleOffer(peer, content);
+    if (content.keyHandle != null && !kept) void crypto.keyDrop(content.keyHandle).catch(() => undefined);
   } catch (e) {
     addMsg(peer, { ...base, error: describeError(e) });
   }
@@ -196,10 +202,12 @@ async function processLine(peer: string, m: PwChatMessage) {
   const head = text.slice('🔒pc1.'.length);
   const [id, pos] = head.split('.', 2) as [string, string];
   const [i, n] = (pos ?? '').split('/').map(Number) as [number, number];
-  if (!id || !i || !n || n > 64) return;
-  if (seenMsg.has(id)) return;
+  if (!id || !Number.isInteger(i) || !Number.isInteger(n) || i < 1 || n < 1 || i > n || n > 64) return;
+  // Keyed by sender too, so someone else's chunks can't collide with a message.
+  const key = `${m.from.username}:${id}`;
+  if (seenMsg.has(key)) return;
   const part = head.slice(id.length + pos.length + 2);
-  const p = partial.get(id) ?? {
+  const p = partial.get(key) ?? {
     total: n,
     parts: new Map(),
     from: m.from.username,
@@ -207,9 +215,10 @@ async function processLine(peer: string, m: PwChatMessage) {
     mine: m.mine,
     conv: peer,
   };
+  if (p.total !== n) return;
   p.parts.set(i, part);
-  partial.set(id, p);
-  if (p.parts.size === p.total) await decryptMsg(peer, id);
+  partial.set(key, p);
+  if (p.parts.size === p.total) await decryptMsg(peer, key, id);
 }
 
 // ---------------------------------------------------------------- lifecycle
@@ -309,7 +318,7 @@ export async function sendContent(peer: string, content: Omit<ChatContent, 'sent
   const max = useSettings.getState().settings.chatMaxChunks;
   const sealed = await crypto.chatSeal(me(), peer, pub, { ...content, sent: Date.now() }, max);
   // Show it straight away; the queue paces the actual sends.
-  seenMsg.add(sealed.msgId);
+  seenMsg.add(`${me()}:${sealed.msgId}`);
   addMsg(peer, {
     id: sealed.msgId,
     from: me(),

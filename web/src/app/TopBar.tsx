@@ -62,7 +62,7 @@ export function TopBar() {
           <Icon id="lock" />
         </button>
       </header>
-      <div className="pwstrip">
+      <div className="pwstrip" tabIndex={0} role="region" aria-label="Patchwork status">
         <span className="chip" id="playerChip">
           <Avatar size="sm" />
           {member ? <span>@{name}</span> : <span>Guest</span>}

@@ -206,6 +206,9 @@ async function afterUnlock(prepare?: () => Promise<void>) {
   startSync();
 }
 
+/** Slots that failed to open on this device: never sealed, never edited. */
+const blocked = new Set<string>();
+
 /** Loads every data slot, falling back to the offline cache for members. */
 async function loadAll() {
   const b = backend!;
@@ -231,12 +234,15 @@ async function loadAll() {
     }
     try {
       await crypto.profileLoad(slot, env);
+      blocked.delete(slot);
     } catch (e) {
+      // Never start it empty: the next edit would seal that over the stored copy. It stays
+      // read-only (and is retried on every sync) until it opens.
+      blocked.add(slot);
       toast(
-        `Your ${slot} data couldn't be opened (${e instanceof Error ? e.message : 'error'}). It was left untouched.`,
+        `Your ${slot} data couldn't be opened (${e instanceof Error ? e.message : 'error'}). It's read-only here and was left untouched.`,
         { kind: 'error' },
       );
-      await crypto.profileLoad(slot, null);
     }
   }
   const kr = list?.saves.find((x) => x.slot === 'keyring');
@@ -343,7 +349,7 @@ export async function unlockWithPin(pin: string): Promise<void> {
 
 export async function recoverProfile(code: string, newPassphrase: string) {
   if (!keyringJson) throw new CryptoError('invalid', 'no profile yet');
-  keyringJson = await crypto.profileUnlockRecovery(
+  const r = await crypto.profileUnlockRecovery(
     keyringJson,
     binding.username,
     binding.memberSince,
@@ -353,10 +359,13 @@ export async function recoverProfile(code: string, newPassphrase: string) {
     deviceId(),
     now(),
   );
+  keyringJson = r.keyring;
   keyringDirty = true;
   await forgetQuick(backend!.owner);
-  useProfile.setState({ quick: false });
+  // The used code is spent: everything was re-keyed and a new code is shown once.
+  useProfile.setState({ quick: false, pendingRecovery: r.recoveryCode });
   await afterUnlock();
+  await setField('recoveryConfirmed', false);
   await flush();
   logActivity('security', 'Passphrase reset with the recovery code');
 }
@@ -374,6 +383,7 @@ export async function lockNow(reason = 'Locked. Keys were wiped from memory.') {
 /** Locks at once without writing (account switched: never write with the old keys). */
 export function hardLock(reason: string) {
   stopSync();
+  blocked.clear();
   useProfile.setState({
     phase: keyringJson ? 'locked' : useProfile.getState().phase,
     fields: {},
@@ -423,7 +433,7 @@ async function doFlush() {
   const dirty = await crypto.profileDirty();
   const jobs: [string, () => Promise<string>][] = [];
   if (keyringDirty) jobs.push(['keyring', () => crypto.profileKeyring()]);
-  for (const slot of dirty) jobs.push([slot, () => crypto.profileSeal(slot, now())]);
+  for (const slot of dirty) if (!blocked.has(slot)) jobs.push([slot, () => crypto.profileSeal(slot, now())]);
   try {
     for (const [slot, make] of jobs) {
       if (!takeWriteToken()) {
@@ -457,6 +467,11 @@ async function doFlush() {
 
 /** Runs a change made inside WASM, then refreshes the view and schedules a save. */
 export async function mutate<T>(slot: DataSlot, fn: () => Promise<T>): Promise<T> {
+  if (blocked.has(slot))
+    throw new CryptoError(
+      'locked',
+      `Your ${slot} data couldn't be opened on this device, so it can't be changed here.`,
+    );
   const r = await fn();
   await refresh(slot);
   scheduleFlush();
@@ -532,6 +547,16 @@ export async function pull(): Promise<boolean> {
       }
       keyringJson = json;
       await refreshStatus();
+    } else if (blocked.has(info.slot)) {
+      // Another device may have re-sealed it under keys we hold now.
+      try {
+        await crypto.profileLoad(info.slot, json);
+        blocked.delete(info.slot);
+        await refresh(info.slot as DataSlot);
+        changed = true;
+      } catch {
+        /* still unreadable here */
+      }
     } else if ((DATA_SLOTS as readonly string[]).includes(info.slot)) {
       if (await crypto.profileMerge(info.slot, json)) {
         await refresh(info.slot as DataSlot);
@@ -546,21 +571,25 @@ export async function pull(): Promise<boolean> {
 
 // ---------------------------------------------------------------- security
 
-export async function changePassphrase(next: string) {
-  keyringJson = await crypto.profileSetPassphrase(next, mem(), now());
-  keyringDirty = true;
-  await flush();
-  logActivity('security', 'Passphrase changed');
-}
-
-export async function newRecoveryCode(): Promise<string> {
-  const r = await crypto.profileNewRecovery(now());
-  // (shown by the caller, not via pendingRecovery: the app stays open)
+/** Re-keys everything (PLAN §5): earlier keyrings, codes and devices stop working. */
+async function afterRekey(r: { keyring: string; recoveryCode: string }) {
   keyringJson = r.keyring;
   keyringDirty = true;
+  await forgetQuick(backend!.owner);
+  useProfile.setState({ quick: false, pendingRecovery: r.recoveryCode });
   await setField('recoveryConfirmed', false);
+  await refreshStatus();
   await flush();
-  return r.recoveryCode;
+}
+
+export async function changePassphrase(next: string) {
+  await afterRekey(await crypto.profileSetPassphrase(next, mem(), now()));
+  logActivity('security', 'Passphrase changed and keys renewed');
+}
+
+export async function newRecoveryCode() {
+  await afterRekey(await crypto.profileNewRecovery(now()));
+  logActivity('security', 'New recovery code; keys renewed');
 }
 
 export async function confirmRecovery() {
@@ -588,15 +617,10 @@ export async function disableQuickUnlock() {
   await flush();
 }
 
-/** Rotates DK: every other device's quick unlock stops working, and every slot is re-sealed. */
+/** Re-keys everything: every other device, old keyring copy and old code is shut out. */
 export async function revokeOtherDevices() {
-  keyringJson = await crypto.profileRotate(now());
-  keyringDirty = true;
-  await forgetQuick(backend!.owner);
-  useProfile.setState({ quick: false });
-  await refreshStatus();
-  await flush();
-  logActivity('security', 'Revoked all other devices');
+  await afterRekey(await crypto.profileRotate(now()));
+  logActivity('security', 'Revoked all devices; keys renewed');
 }
 
 // ---------------------------------------------------------------- backup and privacy

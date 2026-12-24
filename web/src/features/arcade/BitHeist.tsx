@@ -195,7 +195,8 @@ export default function BitHeist({ onOver }: { onOver: (score: number, level: nu
         onKeyDown={onKey}
         aria-label="Bit Heist. Arrow keys or WASD to move, P to pause."
         role="application"
-        style={{ outline: 'none', display: 'grid', placeItems: 'center', touchAction: 'none' }}
+        className="arcwrap"
+        style={{ display: 'grid', placeItems: 'center', touchAction: 'none' }}
       >
         <canvas
           ref={canvas}

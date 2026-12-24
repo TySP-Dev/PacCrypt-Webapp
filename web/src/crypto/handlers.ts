@@ -23,6 +23,12 @@ import type {
 } from './types';
 import { shareHandlers } from './share';
 
+/** A full re-key (PLAN §5): the new keyring and the new recovery code to show once. */
+export interface Rekeyed {
+  keyring: string;
+  recoveryCode: string;
+}
+
 export const handlers = {
   hello: (_: Ctx, name: string) => wasm.hello(name),
   version: (_: Ctx) => wasm.version(),
@@ -66,7 +72,7 @@ export const handlers = {
     mib: number,
     dev: string,
     now: number,
-  ) => wasm.profile_unlock_recovery(keyring, u, since, code, newPass, mib, dev, now),
+  ) => wasm.profile_unlock_recovery(keyring, u, since, code, newPass, mib, dev, now) as Rekeyed,
   profileUnlockDevice: (
     _: Ctx,
     keyring: string,
@@ -100,10 +106,9 @@ export const handlers = {
     wasm.profile_set_field(key, value, now),
   profileReveal: (_: Ctx, slot: string, id: string, field: string) => wasm.profile_reveal(slot, id, field),
   profileSetPassphrase: (_: Ctx, pass: string, mib: number, now: number) =>
-    wasm.profile_set_passphrase(pass, mib, now),
-  profileNewRecovery: (_: Ctx, now: number) =>
-    wasm.profile_new_recovery(now) as { keyring: string; recoveryCode: string },
-  profileRotate: (_: Ctx, now: number) => wasm.profile_rotate(now),
+    wasm.profile_set_passphrase(pass, mib, now) as Rekeyed,
+  profileNewRecovery: (_: Ctx, now: number) => wasm.profile_new_recovery(now) as Rekeyed,
+  profileRotate: (_: Ctx, now: number) => wasm.profile_rotate(now) as Rekeyed,
   profileEnrollDevice: (_: Ctx, name: string, pin: string, mib: number, now: number, days: number) =>
     wasm.profile_enroll_device(name, pin, mib, now, days) as {
       secret: string;

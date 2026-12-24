@@ -25,6 +25,9 @@ pub struct Argon2Params {
     pub p: u32,
 }
 
+/// The most memory PacCrypt will spend on one Argon2id call (and the most it ever asks for).
+pub const MAX_MIB: u32 = 256;
+
 impl Argon2Params {
     /// Profile and vault default: 64 MiB, t=3, p=1 (PLAN §5.1).
     pub const PROFILE: Argon2Params = Argon2Params {
@@ -47,18 +50,19 @@ impl Argon2Params {
 
     pub fn with_memory_mib(mib: u32) -> Self {
         Argon2Params {
-            m_kib: mib.clamp(8, 1024) * 1024,
+            m_kib: mib.clamp(8, MAX_MIB) * 1024,
             t: 3,
             p: 1,
         }
     }
 
     fn check(&self) -> Result<()> {
-        // Refuse parameters from untrusted envelopes that would hang or exhaust a browser.
+        // Refuse parameters from untrusted headers (a crafted PacShare link or file) that would
+        // hang or exhaust a phone browser. PacCrypt itself never makes anything above these.
         if self.m_kib < 8
-            || self.m_kib > 1024 * 1024
+            || self.m_kib > MAX_MIB * 1024
             || self.t == 0
-            || self.t > 20
+            || self.t > 8
             || self.p == 0
             || self.p > 4
         {
@@ -125,5 +129,9 @@ mod tests {
             p: 1,
         };
         assert_eq!(argon2id(b"x", b"saltsalt", p).unwrap_err().code(), "invalid");
+        for (m_kib, t) in [(512 * 1024, 3), (64 * 1024, 20)] {
+            let p = Argon2Params { m_kib, t, p: 1 };
+            assert_eq!(argon2id(b"x", b"saltsalt", p).unwrap_err().code(), "invalid");
+        }
     }
 }

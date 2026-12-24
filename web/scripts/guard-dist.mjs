@@ -84,8 +84,11 @@ for (const f of files) {
       for (const m of text.matchAll(/url\(\s*["']?\//g)) fail(`absolute url() in ${rel}: ${m[0]}`);
     if (ext === '.js') {
       if (/["'`]\/assets\//.test(text)) fail(`absolute /assets/ path in ${rel}`);
-      if (/\bwindow\.open\s*\(|\btop\.location\b|\bdocument\.cookie\b|serviceWorker\.register/.test(text))
-        warnings.push(`scanner-flagged API used in ${rel} (window.open/top.location/cookie/serviceWorker)`);
+      // Things the Patchwork frame blocks or the scanner flags (REVIEWER-NOTES.md promises none ship).
+      const banned = text.match(
+        /\b(?:window\.)?(?:alert|confirm|prompt)\s*\(|\bwindow\.open\s*\(|\btop\.location\b|\bdocument\.cookie\b|serviceWorker\.register|\beval\s*\(|\bnew Function\s*\(/,
+      );
+      if (banned) fail(`blocked or scanner-flagged API in ${rel}: ${banned[0]}`);
     }
   }
 }

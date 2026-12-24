@@ -56,7 +56,7 @@ export function PasswordTool({ onSave }: { onSave?: (password: string) => void }
         </span>
       </div>
       <ScrambleText id="pwOut" className="pw" text={pw || '········'} duration={550} />
-      <div className="strength" aria-label={`Strength ${lvl} of 4`}>
+      <div className="strength" role="img" aria-label={`Strength ${lvl} of 4`}>
         {[0, 1, 2, 3].map((k) => (
           <i key={k} className={k < lvl ? 'f' : ''} />
         ))}

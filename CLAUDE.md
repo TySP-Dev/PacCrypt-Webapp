@@ -11,8 +11,9 @@ PacCrypt encrypts text and files, generates passwords and TOTP codes, and shares
 
 ## Current state (update as phases land)
 
-- **Phases 0–8 are done:** plan and scaffold, core crypto with the v1 vectors, the Arcade Pocket shell, and the encrypted profile (keyring, slot envelopes, sync, lock screen, PIN quick unlock, recovery, backup, guest mode), the vault (TOTP, logins, notes, RSA keys), and files plus PacShare v2 (`crates/paccrypt-core/src/pacshare.rs`, pickup mode in `web/src/features/share/`), and Secure Chat Share (`crates/paccrypt-core/src/chat.rs`, `web/src/features/share/chat/`: key cards, TOFU contacts, chunked envelopes, live transfer over `pw.mp`), and the arcade (`web/src/features/arcade/`: Bit Heist, posting to the `pacman-high-score` board).
+- **Phases 0–8 are done, and Phase 9 is done apart from the steps outside the code:** plan and scaffold, core crypto with the v1 vectors, the Arcade Pocket shell, and the encrypted profile (keyring, slot envelopes, sync, lock screen, PIN quick unlock, recovery, backup, guest mode), the vault (TOTP, logins, notes, RSA keys), and files plus PacShare v2 (`crates/paccrypt-core/src/pacshare.rs`, pickup mode in `web/src/features/share/`), and Secure Chat Share (`crates/paccrypt-core/src/chat.rs`, `web/src/features/share/chat/`: key cards, TOFU contacts, chunked envelopes, live transfer over `pw.mp`), and the arcade (`web/src/features/arcade/`: Bit Heist, posting to the `pacman-high-score` board).
 - The profile lives in WASM (`crates/paccrypt-wasm/src/account.rs`). JS drives it through `web/src/account/profile.ts`, which only moves ciphertext and redacted views. Read secret fields with `reveal`.
+- Re-keying (passphrase change, new recovery code, revoke) makes a new MK, DK and recovery code. Earlier DKs are kept in `prev_dk`. Unreadable slots are read-only in JS (`blocked` in `profile.ts`). See SECURITY.md for the review and its open items.
 - Progress is tracked in [CHECKLIST.md](CHECKLIST.md). Items marked **You:** or ⛔ need someone outside the code (Patchwork Dev Login, blockers B1–B6).
 - **Design direction: mock 7, Arcade Pocket** (`mockups/mock-7-arcade-pocket.html`). It is the visual spec for the v2 UI. Tokens and the 24-component Reverse UI map are in PLAN §9.
 
@@ -33,10 +34,10 @@ When editing PLAN.md:
 ## Repo map
 
 ```
-PLAN.md, CHECKLIST.md, README.md, SECURITY.md
+PLAN.md, CHECKLIST.md, README.md (v2), SECURITY.md (v2), REVIEWER-NOTES.md (for Patchwork review)
 PatchworkDOCS/        Patchwork SDK docs + OpenAPI (reference only)
 mockups/              mock 7, Arcade Pocket: the chosen v2 design (mocks 1–6 were explored and removed)
-v1/                   legacy Flask app (app.py, paccrypt_algos/, templates/, static/, application_data/)
+v1/                   legacy Flask app (app.py, paccrypt_algos/, templates/, static/, application_data/) and its archived README.md, SECURITY.md, API.md
 reverse-ui/           PRIVATE licensed component library: a separate git repo. Never commit it (see below)
 ```
 

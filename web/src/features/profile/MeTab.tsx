@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PixelText } from '../../theme/PixelText';
 import { Avatar } from '../../app/TopBar';
 import { HoldButton } from '../../components/HoldButton';
-import { copyText } from '../../app/clipboard';
 import { ago, fmtBytes, pickFile, saveBlob } from '../../app/download';
 import { describeError } from '../../crypto/rpc';
 import { crypto } from '../../crypto/client';
@@ -11,7 +10,6 @@ import { StrengthMeter } from '../../account/LockFlow';
 import { deviceId } from '../../account/device';
 import {
   changePassphrase,
-  confirmRecovery,
   DATA_SLOTS,
   deleteAllData,
   disableQuickUnlock,
@@ -185,7 +183,6 @@ function Security() {
   const [open, setOpen] = useState<'pass' | 'pin' | 'rec' | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [newCode, setNewCode] = useState<string | null>(null);
   const p1 = useRef<HTMLInputElement | null>(null);
   const p2 = useRef<HTMLInputElement | null>(null);
   const [strength, check, setStrength] = useLiveStrength();
@@ -213,7 +210,7 @@ function Security() {
       take(p2);
       setStrength(null);
       await changePassphrase(v);
-    }, 'Passphrase changed. Your other devices use it from their next unlock.');
+    }, 'Passphrase changed and keys renewed. Your other devices need the new passphrase. Save the new recovery code.');
 
   const savePin = () =>
     run(async () => {
@@ -314,7 +311,10 @@ function Security() {
         <span className="e">🔢</span>
         <div className="grow">
           <b>Quick unlock with PIN</b>
-          <span>This device only · 6 digits · 5 tries · expires after 30 days</span>
+          <span>
+            A convenience for a device only you use: 6 digits, 5 tries, 30 days. Someone with this device and
+            your Patchwork session could guess a PIN offline, so use your passphrase on shared devices.
+          </span>
         </div>
         <label className="sw">
           <input
@@ -372,47 +372,22 @@ function Security() {
         <span className="e">🧾</span>
         <div className="grow">
           <b>Recovery code</b>
-          <span>Resets a forgotten passphrase. Making a new one cancels the old one</span>
+          <span>Resets a forgotten passphrase. A new one cancels the old one and renews your keys</span>
         </div>
         <button
           className="btn sm ghost"
           id="recNew"
           disabled={busy}
           onClick={() =>
-            void run(async () => setNewCode(await newRecoveryCode()), 'New recovery code made. Save it now.')
+            void run(
+              () => newRecoveryCode(),
+              'New recovery code made, and your keys were renewed. Save the code now.',
+            )
           }
         >
           New code
         </button>
       </div>
-      {newCode && (
-        <Inline>
-          <div className="rc" id="recNewCode">
-            {newCode.split('-').map((g, i) => (
-              <code key={i} className="field" style={{ textAlign: 'center' }}>
-                {g}
-              </code>
-            ))}
-          </div>
-          <div className="row">
-            <button
-              className="btn sm"
-              onClick={() => void copyText(newCode, { label: 'Recovery code copied', clearAfterMs: 60_000 })}
-            >
-              Copy
-            </button>
-            <button
-              className="btn pri sm"
-              onClick={() => {
-                setNewCode(null);
-                void confirmRecovery();
-              }}
-            >
-              I saved it
-            </button>
-          </div>
-        </Inline>
-      )}
 
       <div className="set">
         <span className="e">🔑</span>
@@ -493,7 +468,10 @@ function Devices() {
               setBusy(true);
               void revokeOtherDevices()
                 .then(() =>
-                  toast('Other devices were revoked. They need the passphrase again.', { kind: 'ok' }),
+                  toast(
+                    'Keys renewed: every other device needs the passphrase again. Save the new recovery code.',
+                    { kind: 'ok' },
+                  ),
                 )
                 .catch((e: unknown) => toast(describeError(e), { kind: 'error' }))
                 .finally(() => setBusy(false));

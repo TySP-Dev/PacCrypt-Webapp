@@ -188,14 +188,14 @@ The phased build checklist for the v2 rewrite: a React front end over a Rust/WAS
 
 ## Phase 9: Ship (M7)
 
-- [ ] Accessibility pass: keyboard, screen reader, contrast, reduced motion
-- [ ] Mobile and low-end device pass, especially Argon2id at 64 MiB
-- [ ] Security review of the key handling, envelopes and the PacShare and chat formats
-- [ ] Reviewer notes for Patchwork: password fields, clipboard use, E2EE chat
-- [ ] Final `patchwork.json` with settings, boards, achievements and save schema
-- [ ] Submit to Patchwork, then publish
-- [ ] Decide what happens to `v1/`: archive, sunset notice for old PacShare links, or removal
-- [ ] Rewrite the README for v2 and archive the v1 docs
+- [x] Accessibility pass: keyboard, screen reader, contrast, reduced motion. `e2e/a11y.spec.ts` runs axe (WCAG 2.1 A/AA) on every tab, the create, unlock and lock screens and guest mode, on phone and desktop. Fixes: the strength meter role, a focusable Patchwork strip, and the game's focus ring. **You:** a manual pass with VoiceOver or TalkBack
+- [ ] Mobile and low-end device pass, especially Argon2id at 64 MiB. The phone layout is covered by every e2e test (Pixel 7). Profile creation (64 MiB Argon2id plus keys) takes 0.4 s on the dev machine; CPU throttling doesn't reach the worker, so it says nothing about slow phones. **You:** time it on a real low-end Android phone and lower `argon2MemoryMiB` if it takes over about 5 s
+- [x] Security review of the key handling, envelopes and the PacShare and chat formats. An independent review found 9 issues; the fixes are listed in [SECURITY.md](SECURITY.md). Re-keying on passphrase change, new code and revoke; previous DKs kept for interrupted re-keys; read-only unreadable slots; permanent vault and contacts tombstones; the transfer race; offer validation; replayed key cards; reveal and put guards; KDF caps. Still open: a per-slot rollback high-water mark
+- [x] Reviewer notes for Patchwork: password fields, clipboard use, E2EE chat ([REVIEWER-NOTES.md](REVIEWER-NOTES.md)). The dist guard now fails on `alert`/`confirm`/`prompt`/`window.open`/`eval`/`new Function`/`document.cookie`
+- [x] Final `patchwork.json` with settings, boards, achievements and save schema, validated against the SDK 2.6 rules by `web/scripts/manifest.mjs` on every build
+- [ ] **You:** submit to Patchwork (upload `web.zip` in Dev Login, pick the SDK features, attach REVIEWER-NOTES.md), then publish
+- [ ] **You:** decide what happens to `v1/`: archive, a sunset notice for old PacShare links, or removal. Also settle the license: `v1/LICENSE` is AGPL-3.0, the old README said MIT, and the v2 crates declare none
+- [x] Rewrite the README for v2 and archive the v1 docs (`v1/README.md`, `v1/SECURITY.md`)
 
 **Done when:** v2 is live on Patchwork and the v1 decision is carried out.
 

@@ -1,0 +1,87 @@
+# PacCrypt: notes for Patchwork reviewers
+
+PacCrypt is a privacy toolkit with a small arcade game. All cryptography runs in your browser, in a WebAssembly module inside a web worker. PacCrypt has **no server of its own** and makes **no network requests** beyond its own files and the Patchwork SDK.
+
+This page explains each scanner flag you will see, what data goes where, and how to test the build in about 10 minutes.
+
+## Scanner flags, and why each one is there
+
+### Password fields
+
+PacCrypt has password inputs in six places:
+
+| Where | What the password is for |
+|---|---|
+| Lock screen (create, unlock, recovery) | The player's **PacCrypt passphrase**. It derives the key (Argon2id) that encrypts their profile. |
+| Encrypt / Decrypt and Files | The password that encrypts **this text or file**. |
+| Share → PacShare | The **pickup and encryption passwords** of a share. |
+| Share → Open | The same two passwords, typed by the recipient. |
+| Vault → Logins | An entry in the player's own **password vault**, stored encrypted. |
+| Me → Backup | The password of an **encrypted backup file**. |
+
+None of these passwords is sent anywhere. None is a Patchwork password, and nothing asks for one: PacCrypt never shows "log in" or "verify your account" prompts. A password typed into PacCrypt goes straight to the WebAssembly worker, and the input field is cleared.
+
+What leaves the browser is only ciphertext, in the player's own private Patchwork saves. Without the passphrase, those saves can't be read by Patchwork, by us, or by anyone else.
+
+### Clipboard access
+
+The **Copy** buttons (TOTP codes, generated passwords, PacShare links, ciphertext) write to the clipboard.
+
+For secrets, PacCrypt clears the clipboard after 30 seconds, and only if it still holds what PacCrypt wrote. It reads the clipboard once for that comparison. If the browser denies the read, nothing is cleared, and nothing else happens. PacCrypt never reads the clipboard at any other time.
+
+### File downloads
+
+Encrypted files, decrypted files, PacShare packages and backups are saved with a normal `<a download>` link. Downloads are always served as `application/octet-stream`, so a decrypted file is never shown inside the page.
+
+There is no `window.open`, no popup and no external URL.
+
+## SDK features used
+
+| Feature | Used for |
+|---|---|
+| `saves` | The encrypted profile, split across 8 private slots: keyring, profile, vault, notes, contacts, history, inbox, staging. Every slot is an AEAD envelope (`{v, kind, rev, nonce, ct}`), and the save schema in `patchwork.json` enforces that shape. |
+| `leaderboards`, `achievements`, `stats` | The arcade game (Bit Heist) posts to the `open` board `pacman-high-score`. Feature milestones unlock 11 achievements. Two counters (`items_encrypted`, `totp_codes_copied`) are batched well under the rate limits. |
+| `support` | "Report a bug" sends the app version and the current tab. It never sends any player data. |
+| `friends`, `dm`, `invites`, `multiplayer` | **Secure Chat Share**, end-to-end encrypted sharing with friends (see below). |
+| `direct` | Lets someone without a Patchwork account open a PacShare link and pick it up. In direct-play mode, PacCrypt shows only the pickup screen. |
+
+`patchwork.json` holds only tuning values: KDF defaults, chat chunk limits, the transfer size cap, the accent colour and the arcade switch. Settings reach every player, so **none of them is secret**.
+
+## End-to-end encrypted chat (Secure Chat Share)
+
+Players can send each other encrypted text and files over Patchwork chat. Here is what crosses Patchwork's chat and relay rooms:
+
+- **Key cards** (`🔑pck1.…`): a player's public keys (X25519 for encryption, Ed25519 for signing), signed and bound to their Patchwork username. A key card is posted once per conversation.
+- **Messages** (`🔒pc1.<id>.<i>/<n>.…`): ciphertext only. Each chat line stays within the 500-character limit, and sending stays within 6 messages per 12 seconds.
+- **Live file transfers**: a private two-person `pw.mp` relay room carries encrypted segments of about 11 KB. The offer, including the transfer key, travels inside an encrypted chat message. The invite nudge contains no secrets.
+
+What this means for moderation:
+
+- Patchwork sees ciphertext and metadata (who talked to whom, when, and how big).
+- The recipient sees the plaintext, inside PacCrypt only. If a player reports a conversation, the report contains the ciphertext lines.
+- PacCrypt has no access to plaintext either: there is no server and no escrow key.
+
+The first friends or chat call shows Patchwork's consent prompt. If the player refuses, PacCrypt explains why the feature needs it and offers "Ask again". Guests (not signed in) don't get Chat Share at all.
+
+## How to test (about 10 minutes, as `@patchwork_tester`)
+
+1. **Create a profile:** open the game. Type a passphrase of four or more words, twice, then press **Create**. Note the recovery code, type its last four characters, and press **Done**.
+2. **Encrypt:** on Tools → Encrypt, type some text and a password, then press **Encrypt**. Copy the ciphertext, switch to **Decrypt**, paste it, and decrypt it with the same password.
+3. **Authenticator:** on Vault → Authenticator → **Add**, paste the secret `JBSWY3DPEHPK3PXP` and press **Add**. A 6-digit code appears and refreshes every 30 s.
+4. **PacShare:** on Share → Send, type some text, set the two passwords, and press **Build**. Copy the link. Open it in a private window, or with Share → Open, and enter the passwords and the release code shown in "My shares".
+5. **Lock:** press the lock button (or press Esc three times quickly). Unlock with the passphrase.
+6. **Arcade:** on Tools → Arcade, press **Play**. Use the arrow keys, swipe, or the on-screen pad. Press **End run** to post a score.
+7. **Chat Share** needs two accounts that are friends. It can be skipped in a single-account review.
+
+## Checks we run on every build
+
+- `scripts/guard-dist.mjs` fails the build if any of these show up:
+  - an external URL
+  - `<form>`
+  - `alert`, `confirm`, `prompt` or `window.open`
+  - `eval` or `new Function`
+  - a source map
+  - the dev SDK mock
+  - an invalid `patchwork.json`, checked against the SDK 2.6 rules
+- Automated accessibility checks (axe, WCAG 2.1 A/AA) run on every tab, on phone and desktop.
+- Security invariants are listed in [SECURITY.md](SECURITY.md).

@@ -40,8 +40,23 @@ test.describe('encrypted profile', () => {
     await page.locator('#recPass2').fill('new tangerine cobalt saddle 77');
     await page.locator('#vRec .tiny', { hasText: 'bits' }).waitFor();
     await page.locator('#recBtn').click();
-    await expect(page.locator('#dock')).toBeVisible({ timeout: 30_000 });
+    // The used code is spent: everything is re-keyed and a new code is shown once.
+    await page.locator('#recCode').waitFor({ timeout: 30_000 });
+    const fresh = (await page.locator('#recCode code').allTextContents()).join('-');
+    expect(fresh).not.toBe(code);
+    await page.locator('#recConfirm').fill(fresh.slice(-4));
+    await page.locator('#recDone').click();
+    await expect(page.locator('#dock')).toBeVisible();
     await page.locator('#lockBtn').click();
+    // The old code no longer opens anything.
+    await page.getByRole('button', { name: /Recovery code/ }).click();
+    await page.getByLabel('Group 1').fill(code);
+    await page.locator('#recPass').fill('another sturdy walnut kettle 19');
+    await page.locator('#recPass2').fill('another sturdy walnut kettle 19');
+    await page.locator('#vRec .tiny', { hasText: 'bits' }).waitFor();
+    await page.locator('#recBtn').click();
+    await expect(page.locator('#vRec [role=alert]')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Back to passphrase' }).click();
     await page.locator('#pass').fill('new tangerine cobalt saddle 77');
     await page.locator('#unlockBtn').click();
     await expect(page.locator('#dock')).toBeVisible();

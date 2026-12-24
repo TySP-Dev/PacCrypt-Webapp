@@ -170,15 +170,30 @@ function finish(xfer: string, state: Transfer['state']) {
   if (t) void crypto.keyDrop(t.keyHandle).catch(() => {});
 }
 
-/** Called by the inbox when an offer arrives from `peer`. */
-export function handleOffer(peer: string, c: ChatOpened) {
+const SEG_MAX = 8 * 1024;
+
+/** Called by the inbox when an offer arrives from `peer`. Returns false if it was ignored
+ * (the caller then drops its key handle). */
+export function handleOffer(peer: string, c: ChatOpened): boolean {
   let meta: { room: string; xfer: string; size: number; mime: string; segs: number };
   try {
     meta = JSON.parse(c.text);
   } catch {
-    return;
+    return false;
   }
-  if (!c.keyHandle || get(meta.xfer)) return;
+  const maxBytes = useSettings.getState().settings.liveTransferMaxMB * 1024 * 1024;
+  const sane =
+    typeof meta.room === 'string' &&
+    meta.room.length <= 64 &&
+    typeof meta.xfer === 'string' &&
+    /^[0-9a-f]{16}$/.test(meta.xfer) &&
+    Number.isInteger(meta.size) &&
+    meta.size >= 0 &&
+    meta.size <= maxBytes &&
+    Number.isInteger(meta.segs) &&
+    meta.segs === Math.max(1, Math.ceil(meta.size / SEG_MAX)) &&
+    typeof meta.mime === 'string';
+  if (!c.keyHandle || !sane || get(meta.xfer)) return false;
   const stale = Date.now() - c.sent > OFFER_TTL;
   useTransfers.setState((s) => ({
     list: [
@@ -200,6 +215,7 @@ export function handleOffer(peer: string, c: ChatOpened) {
     ],
   }));
   if (!stale) toast(`@${peer} wants to send you ${c.name}`, { title: 'Live transfer' });
+  return true;
 }
 
 export async function acceptOffer(xfer: string) {
@@ -207,18 +223,24 @@ export async function acceptOffer(xfer: string) {
   if (!t || t.state !== 'offered' || !t.room) return;
   wire();
   const parts: Uint8Array[] = new Array(t.segs);
+  // Claimed before the (async) decrypt, so a segment delivered twice is only counted once.
+  const claimed = new Set<number>();
   let got = 0;
   handlers.set(xfer, (w) => {
     if (w.t === 'seg') {
-      if (w.i < 0 || w.i >= t.segs || parts[w.i]) return;
+      if (!Number.isInteger(w.i) || w.i < 0 || w.i >= t.segs || claimed.has(w.i)) return;
+      claimed.add(w.i);
+      // Our own idea of "last", never the relay's: it is bound into the nonce.
       void crypto
-        .xferOpen(t.keyHandle, xfer, w.i, w.last, unb64(w.d))
+        .xferOpen(t.keyHandle, xfer, w.i, w.i === t.segs - 1, unb64(w.d))
         .then(async (plain) => {
+          if (parts[w.i]) return;
           parts[w.i] = plain;
           got++;
           patch(xfer, { done: got });
           await pw((s) => s.mp.send({ t: 'ack', xfer, i: contiguous(parts) } satisfies Wire));
           if (got === t.segs) {
+            if (parts.some((x) => !x) || parts.length !== t.segs) throw new Error('a segment is missing');
             patch(xfer, {
               blob: new Blob(parts as BlobPart[], { type: t.mime || 'application/octet-stream' }),
             });

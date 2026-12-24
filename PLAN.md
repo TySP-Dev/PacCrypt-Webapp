@@ -133,7 +133,8 @@ DK ─ HKDF ─▶ k_profile, k_vault, k_notes, k_contacts, k_history, k_inbox  
 - **Changing the passphrase** re-wraps DK only. Nothing else is re-encrypted.
 - **Every slot** is encrypted with XChaCha20-Poly1305 under its own sub-key. The AAD is `slot ‖ username ‖ schema version ‖ rev`.
 - **Recovery code:** 128 bits shown as 8 groups of words or characters when the profile is created. Together with the account, it resets a forgotten passphrase.
-- **Revoking other devices** rotates DK. Every slot is re-encrypted, and the old device wraps stop working.
+- **Revoking devices, changing the passphrase, and making a new recovery code all re-key the account:** a new MK, a new DK and a new recovery code (shown once). Every slot is re-sealed, and every device wrap is dropped. So an old copy of the keyring plus a leaked passphrase, recovery code or device secret opens nothing written afterwards. Up to 3 earlier DKs stay wrapped under the new MK, so a re-key that stops partway loses nothing: slots still sealed under an old DK open and are re-sealed. A slot that won't open on a device is read-only there and is never sealed over.
+- **Tombstones** in `vault` and `contacts` are kept for good, so an old backup or a stale device can't bring back a revoked share's release code or an old contact key. Other slots drop tombstones after 90 days.
 - **Keys in memory** are `zeroize`d on lock, on sign-out, and on `pw.player.onChange` to a different account.
 
 **What it protects against:**

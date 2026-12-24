@@ -108,6 +108,22 @@ impl Profile {
         keys::slot_key(&self.keys.dk, slot)
     }
 
+    /// Opens an envelope with the current DK, or an earlier one after a re-key that hasn't
+    /// re-sealed every slot yet. The bool says an earlier key was needed (re-seal it).
+    fn open_any(&self, slot: &str, e: &Envelope) -> Result<(Value, bool)> {
+        match envelope::open(&self.key(slot), slot, &self.binding, e) {
+            Ok(d) => Ok((d, false)),
+            Err(first) => {
+                for (_, dk) in &self.keys.prev {
+                    if let Ok(d) = envelope::open(&keys::slot_key(dk, slot), slot, &self.binding, e) {
+                        return Ok((d, true));
+                    }
+                }
+                Err(first)
+            }
+        }
+    }
+
     /// Loads a slot from its stored envelope (or starts it empty).
     pub fn load(&mut self, slot: &str, env: Option<&Envelope>) -> Result<()> {
         Self::check_slot(slot)?;
@@ -117,9 +133,13 @@ impl Profile {
                 self.revs.insert(slot.into(), 0);
             }
             Some(e) => {
-                let d = envelope::open(&self.key(slot), slot, &self.binding, e)?;
+                let (d, old_key) = self.open_any(slot, e)?;
                 self.docs.insert(slot.into(), d);
                 self.revs.insert(slot.into(), e.rev);
+                if old_key {
+                    self.dirty.insert(slot.into());
+                    return Ok(());
+                }
             }
         }
         self.dirty.remove(slot);
@@ -129,7 +149,10 @@ impl Profile {
     /// Merges another device's envelope. Returns true if anything changed locally.
     pub fn merge_remote(&mut self, slot: &str, env: &Envelope) -> Result<bool> {
         Self::check_slot(slot)?;
-        let remote = envelope::open(&self.key(slot), slot, &self.binding, env)?;
+        let (remote, old_key) = self.open_any(slot, env)?;
+        if old_key {
+            self.dirty.insert(slot.into());
+        }
         let local = self.docs.entry(slot.into()).or_insert_with(|| doc::empty(slot));
         let changed = doc::merge(local, &remote);
         let rev = self.revs.entry(slot.into()).or_insert(0);
@@ -298,24 +321,33 @@ impl Profile {
         Ok(changed)
     }
 
-    pub fn set_passphrase(&mut self, new_pass: &str, params: Argon2Params, now: u64) -> Result<()> {
-        self.keyring
-            .set_passphrase(&self.keys, &self.binding, new_pass, params, now)
-    }
-
-    pub fn new_recovery(&mut self, now: u64) -> Result<Zeroizing<String>> {
-        self.keyring.new_recovery(&self.keys, &self.binding, now)
-    }
-
-    /// "Revoke all other devices": new DK, every slot marked for re-sealing under it.
-    pub fn rotate(&mut self, now: u64) -> Result<()> {
-        // Every device wrap, this one's included, holds the old DK, so all are dropped;
-        // the user can turn quick unlock on again here.
-        self.keys = self.keyring.rotate_dk(&self.keys, &self.binding, None, now)?;
+    fn after_rekey(&mut self, keys: Unlocked) {
+        self.keys = keys;
         for s in DATA_SLOTS {
             self.dirty.insert(s.into());
         }
-        Ok(())
+    }
+
+    /// New passphrase: re-keys everything and returns the new recovery code.
+    pub fn set_passphrase(
+        &mut self,
+        new_pass: &str,
+        params: Argon2Params,
+        now: u64,
+    ) -> Result<Zeroizing<String>> {
+        let (keys, code) = self
+            .keyring
+            .set_passphrase(&self.keys, &self.binding, new_pass, params, now)?;
+        self.after_rekey(keys);
+        Ok(code)
+    }
+
+    /// New recovery code, or "revoke all devices": re-keys everything (new MK, DK and
+    /// recovery code), drops every device wrap and marks every slot for re-sealing.
+    pub fn rekey(&mut self, now: u64) -> Result<Zeroizing<String>> {
+        let (keys, code) = self.keyring.rekey_all(&self.keys, &self.binding, now)?;
+        self.after_rekey(keys);
+        Ok(code)
     }
 
     pub fn enroll_device(
@@ -421,13 +453,23 @@ mod tests {
         p.put_item("vault", json!({"secret": "JBSWY3DPEHPK3PXP", "type": "totp"}), 1)
             .unwrap();
         let old = p.seal("vault", 1).unwrap();
-        p.rotate(2).unwrap();
+        p.rekey(2).unwrap();
         assert!(p.dirty().len() == DATA_SLOTS.len());
         let new = p.seal("vault", 3).unwrap();
-        assert!(
-            p.load("vault", Some(&old)).is_err(),
-            "old DK ciphertext no longer opens"
-        );
+        // A slot still sealed under the old DK (re-key stopped partway) opens and is queued
+        // for re-sealing rather than lost.
+        p.load("vault", Some(&old)).unwrap();
+        assert!(p.dirty().contains(&"vault".to_string()));
+        assert_eq!(p.view("vault").unwrap().as_array().unwrap().len(), 1);
+        // A profile that only holds the new keys (PIN unlock) can't open the old one.
+        let (secret, w) = p.enroll_device("Mac", "123456", P, 4, 30).unwrap();
+        let q = p
+            .keyring
+            .unlock_device(&p.binding, &w, &secret, "123456", 5)
+            .unwrap();
+        let mut pq = Profile::new(p.binding.clone(), p.keyring.clone(), q, "A");
+        assert!(pq.load("vault", Some(&old)).is_err());
+        pq.load("vault", Some(&new)).unwrap();
         p.load("vault", Some(&new)).unwrap();
         let docs = p.export_docs();
         let (mut q, _) = new_profile("Q");
@@ -446,6 +488,6 @@ mod tests {
         let mut pq = Profile::new(p.binding.clone(), p.keyring.clone(), q, "A");
         assert!(!pq.can_manage_keys());
         assert_eq!(pq.set_passphrase("x", P, 3).unwrap_err().code(), "locked");
-        assert_eq!(pq.rotate(3).unwrap_err().code(), "locked");
+        assert_eq!(pq.rekey(3).unwrap_err().code(), "locked");
     }
 }

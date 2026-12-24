@@ -90,7 +90,7 @@ export function StrengthMeter({ value }: { value: Strength | null }) {
   const lvl = value?.score ?? 0;
   return (
     <div aria-live="polite">
-      <div className="strength" aria-label={`Strength ${lvl} of 4`}>
+      <div className="strength" role="img" aria-label={`Strength ${lvl} of 4`}>
         {[1, 2, 3, 4].map((i) => (
           <i key={i} className={i <= lvl ? 'f' : ''} />
         ))}

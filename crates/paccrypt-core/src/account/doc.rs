@@ -59,13 +59,18 @@ pub fn merge(local: &mut Value, remote: &Value) -> bool {
     false
 }
 
+/// Slots whose tombstones are kept for good. A deleted vault item (a revoked share's release
+/// code, a login) or contact key must never come back from an old backup or a stale device.
+const KEEP_TOMBSTONES: &[&str] = &["vault", "contacts"];
+
 /// Housekeeping before sealing: drops old tombstones and caps history.
 pub fn compact(slot: &str, doc: &mut Value, now: u64) {
     let Some(items) = doc.get_mut("items").and_then(Value::as_object_mut) else {
         return;
     };
+    let keep = KEEP_TOMBSTONES.contains(&slot);
     items.retain(|_, v| {
-        !(v.get("deleted").and_then(Value::as_bool).unwrap_or(false)
+        keep || !(v.get("deleted").and_then(Value::as_bool).unwrap_or(false)
             && now.saturating_sub(ts(v, "updatedAt")) > TOMBSTONE_TTL_MS)
     });
     if slot == "history" && items.len() > HISTORY_CAP {
@@ -126,5 +131,11 @@ mod tests {
         assert_eq!(items.len(), HISTORY_CAP);
         assert!(!items.contains_key("old-tomb"));
         assert!(!items.contains_key("e0"));
+        // Vault tombstones stay, so a deleted secret can't be resurrected by an old copy.
+        let mut v = json!({"items": {"gone": {"deleted": true, "updatedAt": 5}}});
+        compact("vault", &mut v, TOMBSTONE_TTL_MS * 10);
+        let mut stale = json!({"items": {"gone": {"releaseCode": "AAAAA-BBBBB", "updatedAt": 0}}});
+        merge(&mut stale, &v);
+        assert_eq!(stale["items"]["gone"]["deleted"], true);
     }
 }

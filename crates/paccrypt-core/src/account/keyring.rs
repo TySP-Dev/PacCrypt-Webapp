@@ -55,6 +55,10 @@ pub struct Keyring {
     /// DK under MK.
     pub wrap_dk: Wrapped,
     pub dk_id: String,
+    /// Earlier DKs, wrapped under the current MK, so slots still sealed under them can be
+    /// opened and re-sealed after a re-key that stopped partway (at most `MAX_PREV`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prev_dk: Vec<PrevDk>,
     pub devices: Vec<DeviceRecord>,
     /// Chat identity public keys (PLAN §6.2), filled in by the chat feature.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -63,12 +67,24 @@ pub struct Keyring {
     pub updated: u64,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PrevDk {
+    pub id: String,
+    pub wrap: Wrapped,
+}
+
+pub const MAX_PREV: usize = 3;
+
 /// Keys held in memory while unlocked. `mk` is only present after a passphrase or recovery
 /// unlock; a PIN unlock yields DK alone, so it can't change the passphrase or rotate keys.
+/// `pmk` is only present after a passphrase unlock (or a new passphrase): re-keying needs it.
 pub struct Unlocked {
     pub ak: Key32,
     pub mk: Option<Key32>,
+    pub pmk: Option<Key32>,
     pub dk: Key32,
+    /// Earlier DKs (id, key), newest first.
+    pub prev: Vec<(String, Key32)>,
 }
 
 impl std::fmt::Debug for Unlocked {
@@ -124,12 +140,23 @@ impl Keyring {
             wrap_rec: keys::wrap(&rk, mk.as_ref(), &aad("mk/rec", b)),
             wrap_dk: keys::wrap(&mk, dk.as_ref(), &aad("dk/mk", b)),
             dk_id: keys::key_id(&dk),
+            prev_dk: vec![],
             devices: vec![],
             identity: None,
             created: now,
             updated: now,
         };
-        Ok((kr, Unlocked { ak, mk: Some(mk), dk }, code_text))
+        Ok((
+            kr,
+            Unlocked {
+                ak,
+                mk: Some(mk),
+                pmk: Some(pmk),
+                dk,
+                prev: vec![],
+            },
+            code_text,
+        ))
     }
 
     pub fn parse(json: &str) -> Result<Keyring> {
@@ -158,13 +185,31 @@ impl Keyring {
             .map_err(|_| Error::invalid("the keyring is damaged"))
     }
 
+    fn open_prev(&self, mk: &Key32, b: &Binding) -> Vec<(String, Key32)> {
+        self.prev_dk
+            .iter()
+            .filter_map(|p| {
+                keys::unwrap32(mk, &p.wrap, &aad(&format!("dk-prev/{}/mk", p.id), b))
+                    .ok()
+                    .map(|k| (p.id.clone(), k))
+            })
+            .collect()
+    }
+
     pub fn unlock_passphrase(&self, b: &Binding, passphrase: &str) -> Result<Unlocked> {
         let ak = self.ak()?;
         let pk = keys::pass_key(passphrase, &unb64url(&self.kdf.salt)?, self.kdf.params()?)?;
         let pmk = keys::pmk(&ak, &pk, b);
         let mk = keys::unwrap32(&pmk, &self.wrap_pmk, &aad("mk/pmk", b))?;
         let dk = self.open_dk(&mk, b)?;
-        Ok(Unlocked { ak, mk: Some(mk), dk })
+        let prev = self.open_prev(&mk, b);
+        Ok(Unlocked {
+            ak,
+            mk: Some(mk),
+            pmk: Some(pmk),
+            dk,
+            prev,
+        })
     }
 
     pub fn unlock_recovery(&self, b: &Binding, code: &str) -> Result<Unlocked> {
@@ -172,7 +217,14 @@ impl Keyring {
         let rk = keys::recovery_key(&keys::parse_recovery_code(code)?, &ak, b);
         let mk = keys::unwrap32(&rk, &self.wrap_rec, &aad("mk/rec", b))?;
         let dk = self.open_dk(&mk, b)?;
-        Ok(Unlocked { ak, mk: Some(mk), dk })
+        let prev = self.open_prev(&mk, b);
+        Ok(Unlocked {
+            ak,
+            mk: Some(mk),
+            pmk: None,
+            dk,
+            prev,
+        })
     }
 
     fn need_mk(u: &Unlocked) -> Result<&Key32> {
@@ -180,7 +232,61 @@ impl Keyring {
             .ok_or_else(|| Error::Locked("enter your passphrase to do this".into()))
     }
 
-    /// Re-wraps MK under a new passphrase. Nothing else is re-encrypted.
+    /// Re-keys the whole account: new MK, new DK and a new recovery code, with MK wrapped
+    /// under `pmk`. Anyone holding an older keyring plus an old passphrase, recovery code or
+    /// device secret can no longer read anything sealed afterwards. Every device wrap is
+    /// dropped (they all hold the old DK) and every slot must be re-sealed. The old DK is kept,
+    /// wrapped under the new MK, so slots not yet re-sealed still open.
+    fn rekey(
+        &mut self,
+        u: &Unlocked,
+        b: &Binding,
+        pmk: Key32,
+        now: u64,
+    ) -> Result<(Unlocked, Zeroizing<String>)> {
+        Self::need_mk(u)?;
+        let mk = keys::random_key();
+        let dk = keys::random_key();
+        let (code_bytes, code_text) = keys::new_recovery_code();
+        let rk = keys::recovery_key(&code_bytes, &u.ak, b);
+        let mut prev = vec![(self.dk_id.clone(), u.dk.clone())];
+        for p in &u.prev {
+            if prev.len() < MAX_PREV && !prev.iter().any(|(id, _)| *id == p.0) {
+                prev.push(p.clone());
+            }
+        }
+        self.wrap_pmk = keys::wrap(&pmk, mk.as_ref(), &aad("mk/pmk", b));
+        self.wrap_rec = keys::wrap(&rk, mk.as_ref(), &aad("mk/rec", b));
+        self.wrap_dk = keys::wrap(&mk, dk.as_ref(), &aad("dk/mk", b));
+        self.dk_id = keys::key_id(&dk);
+        self.prev_dk = prev
+            .iter()
+            .map(|(id, k)| PrevDk {
+                id: id.clone(),
+                wrap: keys::wrap(&mk, k.as_ref(), &aad(&format!("dk-prev/{id}/mk"), b)),
+            })
+            .collect();
+        self.devices.clear();
+        self.touch(now);
+        Ok((
+            Unlocked {
+                ak: u.ak.clone(),
+                mk: Some(mk),
+                pmk: Some(pmk),
+                dk,
+                prev,
+            },
+            code_text,
+        ))
+    }
+
+    fn need_pmk(u: &Unlocked) -> Result<Key32> {
+        u.pmk
+            .clone()
+            .ok_or_else(|| Error::Locked("lock and unlock with your passphrase to do this".into()))
+    }
+
+    /// New passphrase. Re-keys everything (see `rekey`) and returns a new recovery code.
     pub fn set_passphrase(
         &mut self,
         u: &Unlocked,
@@ -188,8 +294,8 @@ impl Keyring {
         new_pass: &str,
         params: Argon2Params,
         now: u64,
-    ) -> Result<()> {
-        let mk = Self::need_mk(u)?;
+    ) -> Result<(Unlocked, Zeroizing<String>)> {
+        Self::need_mk(u)?;
         let salt = random_bytes::<16>();
         let pk = keys::pass_key(new_pass, &salt, params)?;
         let pmk = keys::pmk(&u.ak, &pk, b);
@@ -200,41 +306,18 @@ impl Keyring {
             p: params.p,
             salt: b64url(&salt),
         };
-        self.wrap_pmk = keys::wrap(&pmk, mk.as_ref(), &aad("mk/pmk", b));
-        self.touch(now);
-        Ok(())
+        self.rekey(u, b, pmk, now)
     }
 
-    /// Replaces the recovery code. Returns the new one (show it once).
-    pub fn new_recovery(&mut self, u: &Unlocked, b: &Binding, now: u64) -> Result<Zeroizing<String>> {
-        let mk = Self::need_mk(u)?;
-        let (bytes, text) = keys::new_recovery_code();
-        let rk = keys::recovery_key(&bytes, &u.ak, b);
-        self.wrap_rec = keys::wrap(&rk, mk.as_ref(), &aad("mk/rec", b));
-        self.touch(now);
-        Ok(text)
-    }
-
-    /// New DK under the same MK. Every slot must be re-sealed afterwards, and every other
-    /// device's quick unlock stops working. Returns the new keys.
-    pub fn rotate_dk(
+    /// New recovery code, and "revoke every device": both re-key everything (see `rekey`).
+    pub fn rekey_all(
         &mut self,
         u: &Unlocked,
         b: &Binding,
-        keep_device: Option<&str>,
         now: u64,
-    ) -> Result<Unlocked> {
-        let mk = Self::need_mk(u)?;
-        let dk = keys::random_key();
-        self.wrap_dk = keys::wrap(mk, dk.as_ref(), &aad("dk/mk", b));
-        self.dk_id = keys::key_id(&dk);
-        self.devices.retain(|d| Some(d.id.as_str()) == keep_device);
-        self.touch(now);
-        Ok(Unlocked {
-            ak: u.ak.clone(),
-            mk: Some(mk.clone()),
-            dk,
-        })
+    ) -> Result<(Unlocked, Zeroizing<String>)> {
+        let pmk = Self::need_pmk(u)?;
+        self.rekey(u, b, pmk, now)
     }
 
     /// Trusts this device for quick unlock with a PIN. Returns the device secret (to be held by
@@ -304,9 +387,18 @@ impl Keyring {
         let pin_key = keys::pass_key(pin, &unb64url(&w.kdf.salt)?, w.kdf.params()?)?;
         let dkey = keys::device_key(secret, &pin_key, &ak, b, &w.device_id);
         let dk = keys::unwrap32(&dkey, &w.wrap, &aad(&format!("dk/dev/{}", w.device_id), b))?;
-        Ok(Unlocked { ak, mk: None, dk })
+        Ok(Unlocked {
+            ak,
+            mk: None,
+            pmk: None,
+            dk,
+            prev: vec![],
+        })
     }
 
+    /// Removes a device from the trusted list. This is bookkeeping, not cryptography: a device
+    /// that kept its secret and PIN could still derive DK. "Revoke all" (`rekey_all`) is the
+    /// cryptographic version.
     pub fn forget_device(&mut self, device_id: &str, now: u64) {
         self.devices.retain(|d| d.id != device_id);
         self.touch(now);
@@ -352,18 +444,56 @@ mod tests {
     }
 
     #[test]
-    fn passphrase_change_and_recovery() {
+    fn passphrase_change_and_recovery_rekey() {
         let (mut kr, u, code) = Keyring::create(&b(), "old pass", P, 1).unwrap();
-        kr.set_passphrase(&u, &b(), "new pass", P, 2).unwrap();
+        let (u2, code2) = kr.set_passphrase(&u, &b(), "new pass", P, 2).unwrap();
+        assert_ne!(*u2.dk, *u.dk, "a passphrase change re-keys");
         assert!(kr.unlock_passphrase(&b(), "old pass").is_err());
-        assert_eq!(*kr.unlock_passphrase(&b(), "new pass").unwrap().dk, *u.dk);
+        assert!(
+            kr.unlock_recovery(&b(), &code).is_err(),
+            "the old recovery code is replaced"
+        );
+        let n = kr.unlock_passphrase(&b(), "new pass").unwrap();
+        assert_eq!(*n.dk, *u2.dk);
+        // The old DK is still reachable for slots not yet re-sealed.
+        assert_eq!(n.prev.len(), 1);
+        assert_eq!(*n.prev[0].1, *u.dk);
         // Forgot it: recovery code, then set another.
-        let r = kr.unlock_recovery(&b(), &code).unwrap();
-        kr.set_passphrase(&r, &b(), "third", P, 3).unwrap();
+        let r = kr.unlock_recovery(&b(), &code2).unwrap();
+        assert!(r.pmk.is_none());
+        assert!(
+            kr.clone().rekey_all(&r, &b(), 3).is_err(),
+            "rekey needs the passphrase key"
+        );
+        let (r2, code3) = kr.set_passphrase(&r, &b(), "third", P, 3).unwrap();
         assert!(kr.unlock_passphrase(&b(), "third").is_ok());
-        let fresh = kr.new_recovery(&r, &b(), 4).unwrap();
-        assert!(kr.unlock_recovery(&b(), &code).is_err());
+        let (_, fresh) = kr.rekey_all(&r2, &b(), 4).unwrap();
+        assert!(kr.unlock_recovery(&b(), &code3).is_err());
         assert!(kr.unlock_recovery(&b(), &fresh).is_ok());
+        assert!(kr.prev_dk.len() <= MAX_PREV);
+    }
+
+    #[test]
+    fn a_stolen_old_keyring_is_useless_after_rekey() {
+        let (mut kr, u, code) = Keyring::create(&b(), "leaked pass", P, 1).unwrap();
+        let stolen = kr.clone();
+        let (_, _) = kr.rekey_all(&u, &b(), 2).unwrap();
+        let now = kr.unlock_passphrase(&b(), "leaked pass").unwrap();
+        // The attacker opens the old copy with the leaked passphrase or recovery code...
+        for old in [
+            stolen.unlock_passphrase(&b(), "leaked pass").unwrap(),
+            stolen.unlock_recovery(&b(), &code).unwrap(),
+        ] {
+            let old_mk = old.mk.unwrap();
+            // ...but the old MK opens neither the current DK nor the kept previous ones.
+            assert!(keys::unwrap32(&old_mk, &kr.wrap_dk, &aad("dk/mk", &b())).is_err());
+            for p in &kr.prev_dk {
+                assert!(
+                    keys::unwrap32(&old_mk, &p.wrap, &aad(&format!("dk-prev/{}/mk", p.id), &b())).is_err()
+                );
+            }
+            assert_ne!(*old.dk, *now.dk);
+        }
     }
 
     #[test]
@@ -388,24 +518,18 @@ mod tests {
                 .code(),
             "locked"
         );
-        // A PIN unlock can't rotate keys.
-        assert!(kr.clone().rotate_dk(&q, &b(), None, 3000).is_err());
-        // Revoke all others from device A.
-        let r = kr.rotate_dk(&u, &b(), Some("dev-a"), 3000).unwrap();
+        // A PIN unlock can't re-key.
+        assert!(kr.clone().rekey_all(&q, &b(), 3000).is_err());
+        // Revoke every device.
+        let (r, _) = kr.rekey_all(&u, &b(), 3000).unwrap();
         assert_ne!(*r.dk, *u.dk);
-        assert_eq!(
-            kr.unlock_device(&b(), &wb, &secret_b, "654321", 3001)
-                .unwrap_err()
-                .code(),
-            "locked"
-        );
-        // Device A must re-enrol under the new DK too (its wrap holds the old DK).
-        assert_eq!(
-            kr.unlock_device(&b(), &w, &secret, "123456", 3001)
-                .unwrap_err()
-                .code(),
-            "locked"
-        );
+        assert!(kr.devices.is_empty());
+        for (wrap, sec, pin) in [(&wb, &secret_b, "654321"), (&w, &secret, "123456")] {
+            assert_eq!(
+                kr.unlock_device(&b(), wrap, sec, pin, 3001).unwrap_err().code(),
+                "locked"
+            );
+        }
         assert_eq!(*kr.unlock_passphrase(&b(), "pass").unwrap().dk, *r.dk);
         assert!(kr
             .enroll_device(&r, &b(), "dev-c", "x", "12345", P, 1, 1)
