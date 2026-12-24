@@ -1,8 +1,8 @@
-//! PacCrypt v2 core. Pure Rust with no web dependencies.
+//! PacCrypt core. Pure Rust with no web dependencies.
 //!
-//! - [`engine`]: AES-GCM, AES-CBC + HMAC and XChaCha20-Poly1305 in the v1 layouts (PBKDF2-SHA256).
-//! - [`rsa_hybrid`]: RSA-4096 OAEP hybrid text, v1 layout.
-//! - [`stream`]: the chunked v2 file format (PCF2, Argon2id).
+//! - [`engine`]: AES-GCM, AES-CBC + HMAC and XChaCha20-Poly1305 (PBKDF2-SHA256).
+//! - [`rsa_hybrid`]: RSA-4096 OAEP hybrid text.
+//! - [`stream`]: the chunked file format (PCF2, Argon2id).
 //! - [`kdf`], [`password`]: key derivation, password generator and strength estimate.
 
 pub mod account;

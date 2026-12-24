@@ -1,4 +1,4 @@
-//! Key derivation: PBKDF2-SHA256 (v1 compatibility), Argon2id (v2 secrets) and HKDF-SHA256.
+//! Key derivation: PBKDF2-SHA256 (text and simple files), Argon2id (everything else) and HKDF-SHA256.
 
 use crate::error::{Error, Result};
 use argon2::{Algorithm, Argon2, Params, Version};
@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
-/// v1 used 200,000 iterations of PBKDF2-HMAC-SHA256 everywhere.
-pub const V1_PBKDF2_ITERATIONS: u32 = 200_000;
+/// The default PBKDF2-HMAC-SHA256 count. Existing ciphertext depends on it: never change it.
+pub const BASE_PBKDF2_ITERATIONS: u32 = 200_000;
 
 pub type Key32 = Zeroizing<[u8; 32]>;
 

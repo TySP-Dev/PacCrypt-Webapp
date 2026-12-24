@@ -83,7 +83,7 @@ You're the key. Grab every bit, dodge the glitches, and use a decryptor to turn 
 
 | | |
 |---|---|
-| **Encrypt** | Text and files with AES-GCM, XChaCha20-Poly1305, AES-CBC + HMAC or RSA-4096 hybrid. Files from PacCrypt v1 still open |
+| **Encrypt** | Text and files with AES-GCM, XChaCha20-Poly1305, AES-CBC + HMAC or RSA-4096 hybrid. |
 | **Vault** | Authenticator codes (TOTP, with QR codes), logins, secure notes, RSA keys |
 | **PacShare** | A link or a `.pacshare` file, two passwords, a release code, and an optional authenticator code |
 | **Secure Chat Share** | Encrypted messages, small files in chat, live transfers for big ones, and `.pacmsg` packages for later |
@@ -114,7 +114,7 @@ PacCrypt is a React front end over the Rust core, hosted entirely by Patchwork, 
 You need Rust stable with the `wasm32-unknown-unknown` target (`rust-toolchain.toml` pins it), `wasm-pack`, Node 22+ and pnpm.
 
 ```bash
-cargo test --workspace --release        # crypto core, including the v1 test vectors
+cargo test --workspace --release        # crypto core, including fixed test vectors
 cd web
 pnpm install
 pnpm wasm                               # builds the Rust core into web/src/crypto/pkg
@@ -143,13 +143,12 @@ The Gitea workflow `.gitea/workflows/build-web-zip.yml` runs the same steps, the
 ## Repository layout
 
 ```
-crates/paccrypt-core/   Rust crypto: v1 formats, profile and keyring, TOTP, PacShare v2, chat envelopes
+crates/paccrypt-core/   Rust crypto: text and file formats, profile and keyring, TOTP, PacShare, chat envelopes
 crates/paccrypt-wasm/   wasm-bindgen bindings; secrets stay behind handles
 web/                    React app, Patchwork wrapper, dev SDK mock, Playwright tests, patchwork.json
 art/                    the cover, badges and screenshots, with the scripts that draw them
 mockups/                mock 7, Arcade Pocket: the visual spec
 PatchworkDOCS/          Patchwork SDK reference
-v1/                     the legacy Flask app and its docs (archived)
 ```
 
 Progress and the remaining outside steps are tracked in [CHECKLIST.md](CHECKLIST.md).
@@ -160,4 +159,4 @@ The padlock-skull mascot, the badges, the cover and Bit Heist are original to Pa
 
 ## License
 
-The license for the rewrite isn't settled yet. The legacy v1 ships with [v1/LICENSE](v1/LICENSE).
+The license isn't settled yet.

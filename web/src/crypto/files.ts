@@ -1,13 +1,13 @@
-/** File encryption inside the worker: chunked v2 (PCF2) streaming, or the v1 single-shot layout. */
+/** File encryption inside the worker: chunked (PCF2) streaming, or the simple one-piece layout. */
 import * as wasm from './pkg/paccrypt_wasm';
 import type { Ctx } from './ctx';
 import type { AlgId, FileEncryptOptions, FileResult } from './types';
 
 const CHUNK = 1024 * 1024;
-/** v1-format files are processed in one piece, so cap them. */
-export const V1_MAX_BYTES = 512 * 1024 * 1024;
-const V1_SUFFIX = /\.(aes_gcm|aes_cbc|xchacha)\.encrypted$/;
-const V2_SUFFIX = /\.paccrypt$/;
+/** Simple files are processed in one piece, so cap them. */
+export const SIMPLE_MAX_BYTES = 512 * 1024 * 1024;
+const SIMPLE_SUFFIX = /\.(aes_gcm|aes_cbc|xchacha)\.encrypted$/;
+const CHUNKED_SUFFIX = /\.paccrypt$/;
 
 async function read(blob: Blob, start: number, end: number): Promise<Uint8Array> {
   return new Uint8Array(await blob.slice(start, end).arrayBuffer());
@@ -19,12 +19,17 @@ export async function encryptFile(
   name: string,
   o: FileEncryptOptions,
 ): Promise<FileResult> {
-  const format = o.algorithm === 'aes_cbc' ? 'v1' : o.format;
-  if (format === 'v1') {
-    if (file.size > V1_MAX_BYTES)
-      throw new Error('invalid: v1-format files are limited to 512 MB; use the v2 format');
+  const format = o.algorithm === 'aes_cbc' ? 'simple' : 'chunked';
+  if (format === 'simple') {
+    if (file.size > SIMPLE_MAX_BYTES)
+      throw new Error('invalid: AES-CBC files are limited to 512 MB; use XChaCha20 or AES-GCM');
     ctx.progress(0.1);
-    const out = wasm.file_encrypt_v1(o.algorithm, await read(file, 0, file.size), o.password, o.iterations);
+    const out = wasm.file_encrypt_simple(
+      o.algorithm,
+      await read(file, 0, file.size),
+      o.password,
+      o.iterations,
+    );
     ctx.progress(1);
     return {
       blob: new Blob([out as BlobPart]),
@@ -51,8 +56,8 @@ export async function encryptFile(
 function plainName(name: string): string {
   return (
     name
-      .replace(V2_SUFFIX, '')
-      .replace(V1_SUFFIX, '')
+      .replace(CHUNKED_SUFFIX, '')
+      .replace(SIMPLE_SUFFIX, '')
       .replace(/\.encrypted$/, '') || 'decrypted'
   );
 }
@@ -66,7 +71,7 @@ export async function decryptFile(
   algorithm?: AlgId,
 ): Promise<FileResult> {
   const head = await read(file, 0, Math.min(file.size, 128));
-  if (wasm.file_is_v2(head)) {
+  if (wasm.file_is_chunked(head)) {
     const begin = wasm.stream_decrypt_begin(password, head) as {
       handle: number;
       headerLen: number;
@@ -83,13 +88,13 @@ export async function decryptFile(
         parts.push(wasm.stream_push(begin.handle, chunk, i === n - 1) as BlobPart);
         ctx.progress((i + 1) / n);
       }
-      return { blob: new Blob(parts), name: plainName(name), format: 'v2', algorithm: begin.algorithm };
+      return { blob: new Blob(parts), name: plainName(name), format: 'chunked', algorithm: begin.algorithm };
     } finally {
       wasm.stream_free(begin.handle);
     }
   }
-  if (file.size > V1_MAX_BYTES) throw new Error('invalid: file is too large for the v1 format');
-  const fromName = V1_SUFFIX.exec(name)?.[1] as AlgId | undefined;
+  if (file.size > SIMPLE_MAX_BYTES) throw new Error('invalid: this file is too large to open');
+  const fromName = SIMPLE_SUFFIX.exec(name)?.[1] as AlgId | undefined;
   const candidates: AlgId[] = algorithm
     ? [algorithm]
     : fromName
@@ -100,9 +105,9 @@ export async function decryptFile(
   for (const [i, alg] of candidates.entries()) {
     try {
       ctx.progress((i + 0.5) / candidates.length);
-      const out = wasm.file_decrypt_v1(alg, data, password, iterations);
+      const out = wasm.file_decrypt_simple(alg, data, password, iterations);
       ctx.progress(1);
-      return { blob: new Blob([out as BlobPart]), name: plainName(name), format: 'v1', algorithm: alg };
+      return { blob: new Blob([out as BlobPart]), name: plainName(name), format: 'simple', algorithm: alg };
     } catch (e) {
       last = e;
     }

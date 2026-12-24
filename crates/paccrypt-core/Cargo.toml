@@ -1,6 +1,6 @@
 [package]
 name = "paccrypt-core"
-description = "PacCrypt v2 crypto core: v1-compatible engines, KDFs, TOTP, vault, PacShare and chat envelopes"
+description = "PacCrypt crypto core: password engines, KDFs, TOTP, vault, PacShare and chat envelopes"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

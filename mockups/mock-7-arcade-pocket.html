@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>PacCrypt v2 · Mock 7 · Arcade Pocket</title>
+<title>PacCrypt · Mock 7 · Arcade Pocket</title>
 <!--
   Mock 7 · Arcade Pocket
   Look: mock 1 (Neo-Arcade). Layout + UX: mock 4 (Pocket).
@@ -1134,7 +1134,7 @@
           </div>
           <!-- Reverse UI: TextScrambleEffect (re-implemented) -->
           <div class="out scr" id="encOut" data-rui="TextScrambleEffect">kQ3s9vF1o2Xb8yZt+JmQ0c7AhRk1Wl3pNnq4YtB6Hz0r…aG9==</div>
-          <div class="row between tiny dim wrap" style="margin-top:8px"><span>Preset: Work (XChaCha20 + strong KDF)</span><span>v1 compatible</span></div>
+          <div class="row between tiny dim wrap" style="margin-top:8px"><span>Preset: Work (XChaCha20 + strong KDF)</span><span>Base64</span></div>
         </div>
 
         <div class="glass card" id="t-files">
@@ -1788,7 +1788,7 @@ $('#psOut').addEventListener('click',e=>{
   paintBuild();
 });
 $('#psOutBox').addEventListener('click',()=>$('#lpwrap').classList.toggle('pin'));
-$('#relSw').addEventListener('change',e=>toast(e.target.checked?'Release code on · stored only in pw.saves "vault"':'Release code off · two-password share (v1 behaviour)'));
+$('#relSw').addEventListener('change',e=>toast(e.target.checked?'Release code on · stored only in pw.saves "vault"':'Release code off · two-password share'));
 $('#otpSw').addEventListener('change',e=>{$('#qrBox').classList.toggle('hide',!e.target.checked);toast(e.target.checked?'Authenticator code on · browser-checked · secret → pw.saves.save("vault")':'Authenticator code off')});
 const CROCK='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const rand=(n,abc)=>{const r=new Uint32Array(n);crypto.getRandomValues(r);return [...r].map(x=>abc[x%abc.length]).join('')};
@@ -1986,7 +1986,7 @@ addEventListener('scroll',ruiQ,{passive:true});addEventListener('resize',ruiQ);
 document.addEventListener('click',()=>setTimeout(ruiQ,30));
 setInterval(ruiQ,700);
 
-/* ===== Friend radar: friends drift, the beam lights each one and decrypts its name (v2: web/src/features/share/chat/Radar.tsx) ===== */
+/* ===== Friend radar: friends drift, the beam lights each one and decrypts its name (web/src/features/share/chat/Radar.tsx) ===== */
 {
   const R=$('.radar'),TURN=5,still=matchMedia('(prefers-reduced-motion:reduce)').matches,echo=[...R.querySelectorAll('.echo')];
   const F=[...R.querySelectorAll('.blip')].map((el,i)=>({el,echo:echo[i],b:el.querySelector('b'),ring:el.querySelector('i'),name:el.querySelector('b').textContent,r:56,a:i*2.1+.8,w:(i%2?-1:1)*(el.classList.contains('away')?.03:.06),t:still?1:99}));

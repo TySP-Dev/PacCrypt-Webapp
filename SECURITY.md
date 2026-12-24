@@ -1,6 +1,6 @@
-# PacCrypt v2 security
+# PacCrypt security
 
-This page covers the v2 app, a React front end over a Rust/WebAssembly core running on Patchwork. The v1 Flask app's document is archived at [v1/SECURITY.md](v1/SECURITY.md). The full design is in [PLAN.md](PLAN.md): §5 covers accounts and the profile, §6 chat and §7 PacShare.
+PacCrypt is a React front end over a Rust/WebAssembly core, running on Patchwork. The full design is in [PLAN.md](PLAN.md): §5 covers accounts and the profile, §6 chat and §7 PacShare.
 
 ## Reporting a vulnerability
 

@@ -217,7 +217,7 @@ test('files: empty, unicode-named and AES-CBC files round-trip', async ({ page }
   const paths = ['empty.bin', 'naïve 🦊.txt'].map((n) => info.outputPath(n));
   writeFileSync(paths[0]!, '');
   writeFileSync(paths[1]!, 'héllo');
-  for (const alg of ['XChaCha20', 'AES-CBC (v1)']) {
+  for (const alg of ['XChaCha20', 'AES-CBC']) {
     await page.locator('#t-files').getByRole('tab', { name: 'Encrypt' }).click();
     await page.locator('#t-files').getByRole('radio', { name: alg }).click();
     const pick = page.waitForEvent('filechooser');

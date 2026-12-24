@@ -1,4 +1,4 @@
-//! AES-256-GCM in the v1 layout: `salt(16) ‖ iv(12) ‖ ct ‖ tag(16)`, key = PBKDF2-SHA256(password, salt).
+//! AES-256-GCM laid out as `salt(16) ‖ iv(12) ‖ ct ‖ tag(16)`, key = PBKDF2-SHA256(password, salt).
 
 use crate::error::{Error, Result};
 use crate::kdf::pbkdf2_sha256;

@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect, openApp, openTab, settledText, PASS } from './fixtures';
 
-const v1 = JSON.parse(
-  readFileSync(resolve(process.cwd(), '../crates/paccrypt-core/tests/vectors/v1.json'), 'utf8'),
+const known = JSON.parse(
+  readFileSync(resolve(process.cwd(), '../crates/paccrypt-core/tests/vectors/known.json'), 'utf8'),
 );
 
 /** Independent TOTP (RFC 6238) in Node, to check the WASM codes against. */
@@ -132,7 +132,7 @@ test('RSA key: save to the vault from Encrypt, then use it again', async ({ page
   await openApp(page);
   await openTab(page, 'tools');
   await page.locator('[data-alg="rsa_hybrid"]').click();
-  await page.fill('textarea[aria-label="PEM key"]', v1.rsa.private_pem);
+  await page.fill('textarea[aria-label="PEM key"]', known.rsa.private_pem);
   await page.getByRole('button', { name: 'Import PEM' }).click();
   await page.locator('#t-text').getByRole('button', { name: 'Save to vault' }).click();
   await expect(page.locator('#t-text').getByRole('button', { name: 'Save to vault' })).toBeHidden();
@@ -142,9 +142,9 @@ test('RSA key: save to the vault from Encrypt, then use it again', async ({ page
   await page.locator('#keys li').getByRole('button', { name: 'Use' }).click();
   await expect(page.locator('#t-text .keyline')).toContainText('Key pair');
   await page.locator('#t-text').getByRole('tab', { name: 'Decrypt' }).click();
-  await page.fill('#enc-input', v1.rsa.items[0].ciphertext);
+  await page.fill('#enc-input', known.rsa.items[0].ciphertext);
   await page.click('#enc-run');
-  await expect(page.locator('#enc-output')).toHaveText(v1.rsa.items[0].plaintext);
+  await expect(page.locator('#enc-output')).toHaveText(known.rsa.items[0].plaintext);
 });
 
 test('vault syncs to a second device', async ({ browser }) => {

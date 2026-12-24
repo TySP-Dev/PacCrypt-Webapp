@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { withProgress } from '../../crypto/client';
 import { describeError } from '../../crypto/rpc';
-import type { AlgId, FileFormat, FileResult } from '../../crypto/types';
+import type { AlgId, FileResult } from '../../crypto/types';
 import { fmtBytes, pickFiles, saveBlob } from '../../app/download';
 import { recordEncrypt } from '../../app/rewards';
 import { logActivity } from '../../account/profile';
@@ -34,7 +34,6 @@ export function FileTool() {
   const settings = useSettings((s) => s.settings);
   const [mode, setMode] = useState<'encrypt' | 'decrypt'>('encrypt');
   const [alg, setAlg] = useState<AlgId>('xchacha');
-  const [format, setFormat] = useState<FileFormat>('v2');
   const [jobs, setJobs] = useState<Job[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -68,7 +67,6 @@ export function FileTool() {
             ? await c.encryptFile(j.file, j.file.name, {
                 password,
                 algorithm: alg,
-                format: alg === 'aes_cbc' ? 'v1' : format,
                 iterations: settings.pbkdf2Iterations,
                 memoryMiB: settings.argon2MemoryMiB,
               })
@@ -112,7 +110,7 @@ export function FileTool() {
               [
                 ['xchacha', 'XChaCha20'],
                 ['aes_gcm', 'AES-GCM'],
-                ['aes_cbc', 'AES-CBC (v1)'],
+                ['aes_cbc', 'AES-CBC'],
               ] as const
             ).map(([a, l]) => (
               <button
@@ -126,26 +124,6 @@ export function FileTool() {
               </button>
             ))}
           </div>
-          {alg !== 'aes_cbc' && (
-            <div className="seg" role="radiogroup" aria-label="File format">
-              <button
-                role="radio"
-                aria-checked={format === 'v2'}
-                className={format === 'v2' ? 'on' : ''}
-                onClick={() => setFormat('v2')}
-              >
-                v2 · any size
-              </button>
-              <button
-                role="radio"
-                aria-checked={format === 'v1'}
-                className={format === 'v1' ? 'on' : ''}
-                onClick={() => setFormat('v1')}
-              >
-                v1 compatible
-              </button>
-            </div>
-          )}
         </div>
       )}
       <button
@@ -241,8 +219,8 @@ export function FileTool() {
       )}
       <p className="tiny dim" style={{ marginTop: 8 }}>
         {mode === 'encrypt'
-          ? 'Pick “v1 compatible” only if the other person still uses the old PacCrypt (files up to 512 MB).'
-          : 'Opens .paccrypt files and v1 .encrypted files. If no download appears, Patchwork may be blocking downloads: try Direct play.'}
+          ? 'XChaCha20 and AES-GCM take files of any size, AES-CBC up to 512 MB.'
+          : 'Opens .paccrypt and .encrypted files. If no download appears, Patchwork may be blocking downloads: try Direct play.'}
       </p>
     </div>
   );

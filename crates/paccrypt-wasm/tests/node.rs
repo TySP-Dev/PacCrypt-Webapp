@@ -49,7 +49,7 @@ fn stream_round_trip() {
     for (i, c) in chunks.iter().enumerate() {
         out.extend(stream_push(e, c, i + 1 == chunks.len()).unwrap());
     }
-    assert!(file_is_v2(&out));
+    assert!(file_is_chunked(&out));
     let begin = stream_decrypt_begin("pw", &out).unwrap();
     let get = |k: &str| js_sys::Reflect::get(&begin, &k.into()).unwrap().as_f64().unwrap() as usize;
     let (h, hl, cl) = (get("handle") as u32, get("headerLen"), get("chunkLen"));

@@ -1,4 +1,4 @@
-//! The password-based engines behind one enum, with v1-compatible text (base64) and byte layouts.
+//! The password-based engines behind one enum, with their text (base64) and byte layouts.
 
 use crate::error::{Error, Result};
 use crate::util::{b64, unb64};
@@ -17,7 +17,7 @@ pub enum Algorithm {
 impl Algorithm {
     pub const ALL: [Algorithm; 3] = [Algorithm::AesGcm, Algorithm::Xchacha, Algorithm::AesCbc];
 
-    /// The id used by v1 (`aes_gcm`, `aes_cbc`, `xchacha`), in file names and RSA headers.
+    /// The id (`aes_gcm`, `aes_cbc`, `xchacha`), used in file names and RSA headers.
     pub fn id(self) -> &'static str {
         match self {
             Algorithm::AesGcm => "aes_gcm",
@@ -86,7 +86,7 @@ pub fn decrypt_bytes(
     }
 }
 
-/// v1 text format: base64 of the engine's byte layout.
+/// Text format: base64 of the engine's byte layout.
 pub fn encrypt_text(alg: Algorithm, plaintext: &str, password: &str, iterations: u32) -> Result<String> {
     Ok(b64(&encrypt_bytes(
         alg,
@@ -109,7 +109,7 @@ pub fn decrypt_text(
         .map_err(|_| Error::invalid("decrypted data is not text"))
 }
 
-/// Tries every engine whose layout fits, at each iteration count given (the configured one, then v1's).
+/// Tries every engine whose layout fits, at each iteration count given (the configured one, then the default).
 pub fn decrypt_text_auto(
     ciphertext: &str,
     password: &str,

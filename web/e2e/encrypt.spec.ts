@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect, openApp, openTab, settledText } from './fixtures';
 
-const v1 = JSON.parse(
-  readFileSync(resolve(process.cwd(), '../crates/paccrypt-core/tests/vectors/v1.json'), 'utf8'),
+const known = JSON.parse(
+  readFileSync(resolve(process.cwd(), '../crates/paccrypt-core/tests/vectors/known.json'), 'utf8'),
 );
 
 test.describe.configure({ mode: 'serial' });
@@ -30,11 +30,11 @@ for (const alg of ['aes_gcm', 'xchacha', 'aes_cbc']) {
   });
 }
 
-test('decrypts real v1 ciphertext in the browser', async ({ page }) => {
+test('decrypts fixed ciphertext in the browser', async ({ page }) => {
   await openApp(page);
   await openTab(page, 'tools');
   await page.locator('#t-text').getByRole('tab', { name: 'Decrypt' }).click();
-  for (const item of [v1.text[1], v1.text[7], v1.text[12]]) {
+  for (const item of [known.text[1], known.text[7], known.text[12]]) {
     await page.locator(`[data-alg="${item.alg}"]`).click();
     await page.fill('#enc-input', item.ciphertext);
     await page.fill('#enc-password', item.password);
@@ -43,11 +43,11 @@ test('decrypts real v1 ciphertext in the browser', async ({ page }) => {
   }
 });
 
-test('RSA hybrid: imports the v1 key, decrypts v1 output, round-trips', async ({ page }) => {
+test('RSA hybrid: imports a key, decrypts fixed ciphertext, round-trips', async ({ page }) => {
   await openApp(page);
   await openTab(page, 'tools');
   await page.locator('[data-alg="rsa_hybrid"]').click();
-  await page.fill('textarea[aria-label="PEM key"]', v1.rsa.private_pem);
+  await page.fill('textarea[aria-label="PEM key"]', known.rsa.private_pem);
   await page.getByRole('button', { name: 'Import PEM' }).click();
   await expect(page.locator('.keyline')).toContainText('Key pair');
   await expect(page.locator('textarea[aria-label="PEM key"]')).toHaveValue('');
@@ -57,7 +57,7 @@ test('RSA hybrid: imports the v1 key, decrypts v1 output, round-trips', async ({
   await page.locator('#t-text').getByRole('tab', { name: 'Decrypt' }).click();
   for (const [c, want] of [
     [ct, 'rsa round trip'],
-    [v1.rsa.items[0].ciphertext, v1.rsa.items[0].plaintext],
+    [known.rsa.items[0].ciphertext, known.rsa.items[0].plaintext],
   ]) {
     await page.fill('#enc-input', c);
     await page.click('#enc-run');
@@ -70,7 +70,7 @@ test('wrong password shows a friendly error', async ({ page }) => {
   await openTab(page, 'tools');
   await page.locator('#t-text').getByRole('tab', { name: 'Decrypt' }).click();
   await page.locator('[data-alg="aes_gcm"]').click();
-  await page.fill('#enc-input', v1.text[0].ciphertext);
+  await page.fill('#enc-input', known.text[0].ciphertext);
   await page.fill('#enc-password', 'nope');
   await page.click('#enc-run');
   await expect(page.locator('.status.error')).toContainText('Wrong password');

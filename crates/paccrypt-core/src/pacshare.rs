@@ -1,4 +1,4 @@
-//! PacShare v2 (PLAN §7): a self-contained share for people without a Patchwork account.
+//! PacShare (PLAN §7): a self-contained share for people without a Patchwork account.
 //!
 //! Layout (all integers big-endian):
 //! ```text
@@ -290,7 +290,7 @@ pub fn open_meta(data: &[u8], pickup_password: &str) -> Result<Opened> {
 }
 
 impl Opened {
-    /// Browser-checked authenticator code, ±1 window as in v1.
+    /// Browser-checked authenticator code, ±1 window.
     pub fn check_totp(&self, code: &str, unix: u64) -> bool {
         let Some(secret) = &self.meta.totp_secret else {
             return true;

@@ -117,9 +117,9 @@ fn every_flipped_byte_and_truncation_of_a_file_is_refused() {
 }
 
 #[test]
-fn v1_text_engines_refuse_tampering() {
+fn text_engines_refuse_tampering() {
     for alg in Algorithm::ALL {
-        let good = engine::encrypt_bytes(alg, b"legacy", "pw", 10).unwrap();
+        let good = engine::encrypt_bytes(alg, b"sample", "pw", 10).unwrap();
         for i in 0..good.len() {
             let mut bad = good.clone();
             bad[i] ^= 1;

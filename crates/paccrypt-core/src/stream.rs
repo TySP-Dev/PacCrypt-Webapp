@@ -1,4 +1,4 @@
-//! PacCrypt v2 file format "PCF2": chunked AEAD (the STREAM construction), so large files are
+//! PacCrypt file format "PCF2": chunked AEAD (the STREAM construction), so large files are
 //! encrypted and decrypted piece by piece in the worker without holding them twice in memory.
 //!
 //! Header (also the AAD of every chunk):
@@ -55,7 +55,7 @@ fn alg_byte(alg: Algorithm) -> Result<u8> {
     match alg {
         Algorithm::Xchacha => Ok(1),
         Algorithm::AesGcm => Ok(2),
-        Algorithm::AesCbc => Err(Error::Unsupported("AES-CBC files use the v1 format".into())),
+        Algorithm::AesCbc => Err(Error::Unsupported("AES-CBC files use the simple format".into())),
     }
 }
 
@@ -73,7 +73,7 @@ pub fn is_pcf2(data: &[u8]) -> bool {
 
 pub fn parse_header(data: &[u8]) -> Result<HeaderInfo> {
     if !is_pcf2(data) {
-        return Err(Error::invalid("not a PacCrypt v2 file"));
+        return Err(Error::invalid("not a chunked PacCrypt file"));
     }
     if data.len() < FIXED_LEN {
         return Err(Error::invalid("PCF2 header is truncated"));

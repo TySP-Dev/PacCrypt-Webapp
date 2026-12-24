@@ -1,8 +1,7 @@
-//! XChaCha20-Poly1305 in the v1 layout: `salt(16) ‖ nonce(24) ‖ ct ‖ tag(16)`.
+//! XChaCha20-Poly1305 laid out as `salt(16) ‖ nonce(24) ‖ ct ‖ tag(16)`.
 //!
-//! v1 quirk: the XChaCha engine used PyCryptodome's PBKDF2, which encodes `str` passwords as
-//! **Latin-1**, not UTF-8. [`password_bytes`] reproduces that, so v1 ciphertext with passwords
-//! such as "ünïcødé" still opens. Passwords outside Latin-1 never worked in v1; v2 uses UTF-8 for them.
+//! Quirk that existing ciphertext depends on: passwords that fit **Latin-1** (such as "ünïcødé")
+//! are encoded that way, not as UTF-8. Everything else uses UTF-8. See [`password_bytes`].
 
 use crate::error::{Error, Result};
 use crate::kdf::pbkdf2_sha256;
@@ -15,7 +14,7 @@ pub const SALT_LEN: usize = 16;
 pub const NONCE_LEN: usize = 24;
 pub const TAG_LEN: usize = 16;
 
-/// The bytes v1 fed to PBKDF2 for this password.
+/// The bytes PBKDF2 gets for this password.
 pub fn password_bytes(password: &str) -> Zeroizing<Vec<u8>> {
     if password.chars().all(|c| (c as u32) < 256) {
         Zeroizing::new(password.chars().map(|c| c as u8).collect())

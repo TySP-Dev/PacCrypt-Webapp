@@ -1,11 +1,8 @@
-# PacCrypt v2 Plan: React + Rust/WASM on Patchwork Studios
-
-> [!NOTE]
-> This file replaces `ROADMAP.md`. The v1 roadmap (Flask webapp, CLI, Linux/Android GUIs) is in git history.
+# PacCrypt Plan: React + Rust/WASM on Patchwork Studios
 
 ## 1. Goal
 
-Rebuild PacCrypt as a **React front end over a Rust core compiled to WebAssembly**. It runs entirely inside **Patchwork Studios** as a hosted build. All cryptography lives in Rust/WASM. React draws the UI, using animated components from the licensed **Reverse UI** library. It has no server, so v1's **REST API, admin portal and server-side PacShare storage are removed**. All encryption happens in the player's browser. Persistence, high scores, achievements, support and **end-to-end encrypted sharing in Patchwork chat** go through the **Patchwork SDK**.
+PacCrypt is a **React front end over a Rust core compiled to WebAssembly**. It runs entirely inside **Patchwork Studios** as a hosted build. All cryptography lives in Rust/WASM. React draws the UI, using animated components from the licensed **Reverse UI** library. It has no server. All encryption happens in the player's browser. Persistence, high scores, achievements, support and **end-to-end encrypted sharing in Patchwork chat** go through the **Patchwork SDK**.
 
 ## 2. Platform constraints
 
@@ -22,20 +19,20 @@ These come from [`PatchworkDOCS/api/`](PatchworkDOCS/api/) (SDK 2.7.1). Each one
 | **Direct play** (SDK 2.6.0): with `direct` listed in `features`, the app is also served at its own address in a normal tab. Without it, that address answers 403 | PacShare recipients without an account open links there (§7). In direct play the app is the top-level page, so downloads work |
 | Setting values **reach every player's browser** | Settings only tune defaults and never hold secrets |
 
-## 3. Feature list (v2)
+## 3. Feature list
 
-### Kept from v1 (rewritten in Rust)
+### Tools
 - **Text encryption and decryption** with AES-GCM, AES-CBC + HMAC-SHA256, XChaCha20-Poly1305 and RSA-4096 hybrid (OAEP + AES).
-  - **v1 compatibility:** v2 must decrypt anything v1 produced. That means PBKDF2-HMAC-SHA256 at 200,000 iterations, a 16-byte salt, and the same base64 layouts as `paccrypt_algos/*.py`:
+  - **Stable formats:** existing ciphertext must always open. That means PBKDF2-HMAC-SHA256 at 200,000 iterations by default, a 16-byte salt, and these base64 layouts:
     - AES-GCM: `salt‖iv(12)‖ct‖tag`
     - AES-CBC: `salt‖iv‖ct‖hmac(32)`
     - XChaCha: `salt‖nonce(24)‖ct‖tag`
 - **File encryption and decryption** in single and bulk modes, handled in a web worker, with drag & drop.
 - **Password generator** with length, character sets and exclusions.
 - **RSA key management:** generate, import and export PEM keys, and store them in the vault.
-- **Arcade: Bit Heist**, PacCrypt's own maze-chase game (a key collecting bits, glitches guarding the vault), now with a real leaderboard. It replaces v1's hidden Pac-Man game with an original maze and sprites, so v2 ships no copied game.
+- **Arcade: Bit Heist**, PacCrypt's own maze-chase game (a key collecting bits, glitches guarding the vault) with a leaderboard. The maze and sprites are original.
 
-### New in v2
+### Accounts, sharing and sync
 - **⏱️ TOTP generator**
   - RFC 6238 codes from a base32 secret or an `otpauth://` URI.
   - SHA1, SHA256 or SHA512; 6 or 8 digits; a 30 or 60 second period.
@@ -49,8 +46,8 @@ These come from [`PatchworkDOCS/api/`](PatchworkDOCS/api/) (SDK 2.7.1). Each one
 - **🔐 Encrypted vault**
   - TOTP accounts, RSA keys, chat identity keys and saved logins, plus **secure notes**, **contacts** and an opt-in **private activity history**, each in its own encrypted save slot (§5.4).
   - Patchwork only ever stores ciphertext.
-- **📦 PacShare v2: share with anyone, no Patchwork account needed**
-  - Keeps v1's **pickup password** and **encryption password**. Adds a **sender-held release code**, on by default: it is kept only in the sender's cloud saves, is part of the decryption key and can be revoked. An **authenticator code** stays available as an option.
+- **📦 PacShare: share with anyone, no Patchwork account needed**
+  - Two passwords: a **pickup password** and an **encryption password**. Plus a **sender-held release code**, on by default: it is kept only in the sender's cloud saves, is part of the decryption key and can be revoked. An **authenticator code** stays available as an option.
   - Delivered as a **PacShare link** (the encrypted payload sits in the URL fragment) or a **`.pacshare` file**.
   - Recipients open it through **direct play**, PacCrypt's own public address, in any browser, signed out.
   - Design in §7.
@@ -104,7 +101,7 @@ These come from [`PatchworkDOCS/api/`](PatchworkDOCS/api/) (SDK 2.7.1). Each one
 
 ## 5. Accounts, encrypted profile and saves
 
-v1 had no user accounts, only an admin login. v2 makes the **Patchwork account the user's PacCrypt identity**: every signed-in player gets a personal, encrypted PacCrypt profile that follows them to every device. Their tools, secrets, contacts and preferences live in it.
+The **Patchwork account is the user's PacCrypt identity**: every signed-in player gets a personal, encrypted PacCrypt profile that follows them to every device. Their tools, secrets, contacts and preferences live in it.
 
 ### 5.1 What "encrypted with something from the account" can mean
 
@@ -188,7 +185,7 @@ Every slot uses the same envelope: `{ v, kind, rev, nonce, ct }`. That lets `pat
 ### 5.6 User-focused features this unlocks
 
 - **Personal home:** "Welcome back, *displayName*" with the Patchwork avatar, pinned tools, recent activity, **continue where you left off** (encrypted drafts), and the sync state per device.
-- **Personal look:** v2 ships the **Arcade Pocket** design (mock 7). Accent colour, density and reduced motion are personal settings that sync. The profile already stores a theme id, so alternate themes can come later.
+- **Personal look:** PacCrypt ships the **Arcade Pocket** design (mock 7). Accent colour, density and reduced motion are personal settings that sync. The profile already stores a theme id, so alternate themes can come later.
 - **Secure notes and snippets**, plus **saved logins**: the password generator can save straight into the vault.
 - **Presets:** encryption presets (for example "Work: XChaCha20 + strong KDF") and password presets.
 - **Private activity and stats:** a personal dashboard that only the user can decrypt, next to the Patchwork achievements.
@@ -257,9 +254,9 @@ These come from the SDK docs, "Social" and "Multiplayer":
 - **Forward secrecy:** a fresh ephemeral key per message protects past messages if the **sender's** key leaks, but not if the **recipient's** identity key leaks. A ratchet (X3DH/Double Ratchet) is a possible later upgrade.
 - **Moderation:** Patchwork moderators can't read encrypted content. Usernames can still be reported (`pw.report`) and blocked (`pw.block`), and rate limits still apply. Confirm with Patchwork that E2EE payloads in chat are within policy (see §11).
 
-## 7. PacShare v2 with direct play: sharing with people who have no Patchwork account
+## 7. PacShare with direct play: sharing with people who have no Patchwork account
 
-Secure Chat Share (§6) only works between Patchwork players. **PacShare** covers everyone else, and the recipient needs **no Patchwork account**. It keeps v1's **two passwords**. In place of v1's server-checked OTP, it adds a **sender-held release code** by default, with an optional authenticator code. **Direct play** (SDK 2.6.0) is what lets people without an account open shares.
+Secure Chat Share (§6) only works between Patchwork players. **PacShare** covers everyone else, and the recipient needs **no Patchwork account**. It uses **two passwords** and a **sender-held release code** by default, with an optional authenticator code. **Direct play** (SDK 2.6.0) is what lets people without an account open shares.
 
 ### 7.1 How direct play makes it work
 
@@ -276,14 +273,14 @@ Secure Chat Share (§6) only works between Patchwork players. **PacShare** cover
 | **Pickup password** | always | The recipient, given by the sender | Encryption | Opens the metadata: file name, size, note, expiry and the **share ID** |
 | **Encryption password** | always | The recipient, given by the sender | Encryption | Half of the payload key |
 | **Release code** | **on** | **Only the sender's cloud saves** (encrypted `vault` slot) | **Encryption**: it is the other half of the payload key, so it can't be bypassed | The sender approves each pickup when asked, and can **revoke** a share before releasing the code |
-| **Authenticator code** (TOTP) | off | The sender's authenticator app, or PacCrypt's own TOTP tool | The recipient's browser only, so it **can be bypassed** by someone with both passwords and a modified client | A convenience check that rotates every 30 s, as in v1. The UI labels it as browser-checked |
+| **Authenticator code** (TOTP) | off | The sender's authenticator app, or PacCrypt's own TOTP tool | The recipient's browser only, so it **can be bypassed** by someone with both passwords and a modified client | A convenience check that rotates every 30 s. The UI labels it as browser-checked |
 
 **How the release code is built:**
 - PacCrypt draws 50 random bits and shows them as 10 **Crockford base32** characters, for example `K7P2Q-X9MDA`. Crockford leaves out I, L, O and U, and treats input case-insensitively, so codes are easy to read aloud and type.
 - Payload key = HKDF(Argon2id(encryption password, salt) ‖ Argon2id(release code, salt₂), info = "paccrypt/pacshare/v2" ‖ share ID).
 - The code is stored **only** in the sender's encrypted `vault` slot, keyed by share ID. It is **never** in the link or the package.
 - Without it, even both passwords open only the metadata. Guessing it means about 2⁵⁰ memory-hard Argon2id runs.
-- A sender can turn the release code off for a share, which gives v1's two-password behaviour.
+- A sender can turn the release code off for a share, which leaves the two passwords.
 
 ### 7.3 Sender flow (signed-in PacCrypt user)
 
@@ -304,7 +301,7 @@ The recipient never needs the sender's saves. Everything they need is in the lin
 1. Open the link, or open PacCrypt's address and drop in the `.pacshare` file.
 2. Enter the **pickup password**. The metadata shows the file name, size, note, expiry, and *"Ask Pixel Fox for the release code for share **PS-4F2A**."*
 3. The recipient asks the sender by any channel: message, call, in person.
-4. Enter the **release code**, plus the **authenticator code** if the sender turned it on. The authenticator code is checked with ±1 window, as in v1.
+4. Enter the **release code**, plus the **authenticator code** if the sender turned it on. The authenticator code is checked with ±1 window.
 5. Enter the **encryption password**, then decrypt and **download**.
 6. Nothing is saved. Closing the tab clears everything.
 
@@ -321,14 +318,12 @@ The expiry can't be extended: it is sealed inside the link or file that was alre
 
 Because it lives in cloud saves, the sender can release or revoke from any device: the player page, direct play, or their phone.
 
-### 7.6 What changes from v1 (be upfront about this in the UI)
+### 7.6 Limits (be upfront about these in the UI)
 
-| v1 (Flask server) | v2 (no server) |
-|---|---|
-| Files stored on the server and fetched from `/pickup/<id>` | Data travels **in the link or the package file**. Nobody hosts it |
-| The **server** checked the OTP, so it couldn't be skipped | The **release code** is part of the key, so it can't be skipped, and the sender can revoke a share before releasing it. The optional **authenticator code** is checked in the browser only |
-| Expiry and one-time download enforced by the server | Expiry is in the encrypted metadata and honoured by PacCrypt. Once a release code is given out, the sender can't take it back from someone who kept a copy. **Revoke works only before release**. "One-time" can't be offered |
-| 2FA secret shown to the uploader | Release codes and TOTP secrets are kept in the sender's synced vault under **My shares** |
+- **Nobody hosts the data:** it travels in the link or the package file.
+- **The release code** is part of the key, so it can't be skipped, and the sender can revoke a share before releasing it. The optional **authenticator code** is checked in the browser only.
+- **Expiry** is in the encrypted metadata and honoured by PacCrypt. Once a release code is given out, the sender can't take it back from someone who kept a copy. **Revoke works only before release**, and "one-time" can't be offered.
+- Release codes and TOTP secrets are kept in the sender's synced vault under **My shares**.
 
 To send to **another Patchwork player**, PacCrypt suggests **Secure Chat Share** instead (§6). It needs no passwords to hand over and is authenticated by account keys.
 
@@ -379,9 +374,9 @@ PacCrypt/
 │   ├── paccrypt-core/              # pure Rust, no web deps, fully unit-tested
 │   │   ├── src/{aes_gcm,aes_cbc,xchacha,rsa_hybrid,kdf,totp,vault,password}.rs
 │   │   ├── src/account/{keyring,keys,slots,sync,merge,backup,device}.rs   # profile and saves (§5)
-│   │   ├── src/pacshare/{envelope,link,release,otp}.rs                     # PacShare v2 + direct play (§7)
+│   │   ├── src/pacshare/{envelope,link,release,otp}.rs                     # PacShare + direct play (§7)
 │   │   ├── src/chat/{identity,keycard,envelope,chunk,stream}.rs           # Secure Chat Share (§6)
-│   │   └── tests/v1_vectors.rs     # ciphertexts produced by the Python v1 engines
+│   │   └── tests/known_vectors.rs  # fixed ciphertext that must always open
 │   └── paccrypt-wasm/              # wasm-bindgen bindings over paccrypt-core (built with wasm-pack --target web)
 │       └── src/lib.rs              # small, typed API: opaque handles for keys, no raw key bytes cross into JS
 ├── web/                            # React 18 + TypeScript + Vite
@@ -398,11 +393,10 @@ PacCrypt/
 │   └── dev/__pw/sdk/v1/patchwork.js  # local SDK copy for `vite dev` only, never in dist
 ├── web/patchwork.json              # manifest (copied into dist/)
 ├── mockups/                        # mock 7, Arcade Pocket: the chosen design reference
-├── .gitea/workflows/build-web-zip.yml
-└── v1/                             # v1 Flask app, until v2 reaches parity (see open questions)
+└── .gitea/workflows/build-web-zip.yml
 ```
 
-**Design direction: Arcade Pocket ([mock 7](mockups/mock-7-arcade-pocket.html)).** Mock 7 is the reference for the v2 UI. It puts the Neo-Arcade look on the mobile-first Pocket layout. Build to match it, and treat the mock as the visual spec.
+**Design direction: Arcade Pocket ([mock 7](mockups/mock-7-arcade-pocket.html)).** Mock 7 is the reference for the UI. It puts the Neo-Arcade look on the mobile-first Pocket layout. Build to match it, and treat the mock as the visual spec.
 
 - **Layout:**
   - The lock screen comes first, then the Home, Vault, Share, Tools and Me tabs.
@@ -423,7 +417,7 @@ PacCrypt/
 
 - **Surfaces and type:**
   - Surfaces are dark glass with neon edges (backdrop blur) over a faint maze grid, with a slow neon glow and scanlines behind.
-  - Display text uses a **5×7 pixel font** drawn as SVG: the logo, section titles, TOTP codes and release codes. In v2 this becomes a `<PixelText>` component covering A–Z and 0–9. It is not a font file, so nothing needs licensing or loading.
+  - Display text uses a **5×7 pixel font** drawn as SVG: the logo, section titles, TOTP codes and release codes. This is a `<PixelText>` component covering A–Z and 0–9. It is not a font file, so nothing needs licensing or loading.
   - The mascot is a padlock that is also a skull (`art/pixels.py`), with keys, bits and glitches as the motifs. Nothing borrows from Pac-Man: no wedge, ghosts or power pellets. A TOTP countdown is a key eating bits.
 - **Motion:** every animated effect turns off under `prefers-reduced-motion`.
 - **Reverse UI component map.** The mock re-implements these 24 components and tags each one with `data-rui`. All 24 are in the local `reverse-ui` copy.
@@ -455,7 +449,7 @@ PacCrypt/
 
 Candidate crates (RustCrypto first):
 - Ciphers: `aes-gcm`, `aes` + `cbc`, `hmac`, `sha1`/`sha2`, `chacha20poly1305` (XChaCha), `rsa`.
-- Key derivation: `pbkdf2` (v1 compatibility), `hkdf`, `argon2` (profile and vault KDF).
+- Key derivation: `pbkdf2` (text and AES-CBC files), `hkdf`, `argon2` (profile and vault KDF).
 - Serialisation: `ciborium` (CBOR), `serde`, `serde-wasm-bindgen`.
 - Chat identity: `x25519-dalek`, `ed25519-dalek`; `miniz_oxide` for deflate.
 - Utilities: `rand` + `getrandom` (feature `js`), `base64`, `data-encoding` (base32, Crockford), `qrcode`, `zeroize`.
@@ -506,7 +500,6 @@ Candidate crates (RustCrypto first):
 - **Reverse UI licensing:** confirm with Reverse UI (Maji Labs) that shipping compiled components in a publicly downloadable build is covered, and that keeping the source in a private repo is enough. Until then, never commit `reverse-ui/` or sourcemaps.
 - **Two runtimes:** React plus Framer Motion plus WASM makes a heavier bundle than a pure-Rust UI. Code-split per tab, lazy-load the arcade game and the heavy effects, honour `prefers-reduced-motion`, and keep the bundle budget in CI.
 - **Secrets crossing into JS:** keep keys inside WASM behind opaque handles. JS strings can't be zeroized, so passphrases are handed to WASM straight away and the input fields are cleared.
-- **Legacy:** the v1 Flask app now lives in `v1/`. Keep it until parity, or remove it at M7. Decide whether v1 PacShare pickup links get a sunset notice.
 - **Master passphrase recovery:** there is none by design. The UI must say so clearly and offer an encrypted export.
 
 ## 12. Milestones
@@ -514,11 +507,11 @@ Candidate crates (RustCrypto first):
 The detailed, phased checklist, including the outside blockers, is in [CHECKLIST.md](CHECKLIST.md).
 
 - [ ] **M0: Scaffold.** Cargo workspace (`paccrypt-core`, `paccrypt-wasm`), React + Vite app loading WASM in a worker, private `reverse-ui` wiring, `patchwork.json`, and a working Gitea Action that produces `web.zip` with all guards.
-- [ ] **M1: Core crypto.** Port the four engines and PBKDF2 to `paccrypt-core`, and pass the v1 test vectors generated from the Python engines.
+- [ ] **M1: Core crypto.** Port the four engines and PBKDF2 to `paccrypt-core`, and pass the fixed test vectors.
 - [ ] **M2: UI shell and SDK wrapper.** The Arcade Pocket layout from [mock 7](mockups/mock-7-arcade-pocket.html) with its 24 Reverse UI components (§9), the typed `web/src/patchwork/` wrapper, the framed/unframed fallback and the player chip.
 - [ ] **M3: Accounts and profile.** Key hierarchy (AK + Argon2id + binding, DK, sub-keys), the 8-slot layout and save schema, unlock, quick unlock, recovery code, devices, sync and merge, guest mode and upgrade, backup and restore, personal home.
 - [ ] **M3b: TOTP and vault.** TOTP engine checked against RFC 6238 test vectors, account list, QR generation, saved logins, secure notes.
-- [ ] **M4: Files and PacShare v2.** Worker-based file crypto, bulk mode, the `.pacshare` envelope (pickup and encryption passwords, release code, optional authenticator code, expiry), **My shares**, `#ps1` links and QR, **direct-play pickup mode** for signed-out visitors, and the download-path decision for the framed app.
+- [ ] **M4: Files and PacShare.** Worker-based file crypto, bulk mode, the `.pacshare` envelope (pickup and encryption passwords, release code, optional authenticator code, expiry), **My shares**, `#ps1` links and QR, **direct-play pickup mode** for signed-out visitors, and the download-path decision for the framed app.
 - [ ] **M5: Secure Chat Share.** Identity keys in the vault, key cards and contacts with safety numbers, the chunked text envelope, the inbox, inline files, live transfer over `pw.mp` with invites, and recipient-targeted `.pacmsg` packages. Includes cross-device tests with two accounts.
 - [ ] **M6: Arcade.** Bit Heist (canvas, original maze and sprites), the `pacman-high-score` board (id kept), achievements and stats.
-- [ ] **M7: Ship.** Support button, accessibility and mobile pass, review notes, Patchwork submission, decision on legacy code.
+- [ ] **M7: Ship.** Support button, accessibility and mobile pass, review notes, Patchwork submission.

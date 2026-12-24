@@ -5,7 +5,7 @@ export type TextAlg = AlgId | 'rsa_hybrid';
 export const ALGORITHMS: { id: TextAlg; label: string; note: string }[] = [
   { id: 'aes_gcm', label: 'AES-GCM', note: 'Fast, authenticated. The default.' },
   { id: 'xchacha', label: 'XChaCha20', note: 'Authenticated, long random nonces.' },
-  { id: 'aes_cbc', label: 'AES-CBC', note: 'With HMAC-SHA256, for v1 compatibility.' },
+  { id: 'aes_cbc', label: 'AES-CBC', note: 'The classic, with HMAC-SHA256.' },
   { id: 'rsa_hybrid', label: 'RSA Hybrid', note: 'Public key in, private key out.' },
 ];
 
@@ -38,13 +38,12 @@ export interface Strength {
   warning: string | null;
 }
 
-export type FileFormat = 'v2' | 'v1';
+/** chunked = PCF2 (Argon2id, any size). simple = one piece (AES-CBC, `.encrypted` files). */
+export type FileFormat = 'chunked' | 'simple';
 
 export interface FileEncryptOptions {
   password: string;
   algorithm: AlgId;
-  /** v2 = chunked PCF2 (Argon2id, any size). v1 = single-shot v1 layout (AES-CBC always uses it). */
-  format: FileFormat;
   iterations: number;
   memoryMiB: number;
 }

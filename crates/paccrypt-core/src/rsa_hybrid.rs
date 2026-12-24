@@ -1,13 +1,13 @@
-//! RSA-4096 hybrid in the v1 layout (text only, as in v1):
+//! RSA-4096 hybrid (text only):
 //!
 //! `base64( u16_be(len(rsa_ct)) ‖ rsa_ct ‖ {"alg": "<inner>"} ‖ 0x00 ‖ <inner engine base64 text> )`
 //!
-//! `rsa_ct` is RSA-OAEP(SHA-256, MGF1-SHA-256) over a random 32-byte key. v1 then used the
-//! **hex string of that key as the inner engine's password** (PBKDF2 at 200k), so v2 does too.
+//! `rsa_ct` is RSA-OAEP(SHA-256, MGF1-SHA-256) over a random 32-byte key. The
+//! **hex string of that key is the inner engine's password** (PBKDF2 at 200k).
 
 use crate::engine::{self, Algorithm};
 use crate::error::{Error, Result};
-use crate::kdf::V1_PBKDF2_ITERATIONS;
+use crate::kdf::BASE_PBKDF2_ITERATIONS;
 use crate::util::{b64, hex, random_bytes, unb64};
 use rsa::pkcs1::{DecodeRsaPrivateKey, DecodeRsaPublicKey, EncodeRsaPrivateKey};
 use rsa::pkcs8::{DecodePrivateKey, DecodePublicKey, EncodePublicKey, LineEnding};
@@ -25,13 +25,13 @@ pub fn generate(bits: usize) -> Result<RsaPrivateKey> {
     RsaPrivateKey::new(&mut rand::rngs::OsRng, bits).map_err(|e| Error::Crypto(e.to_string()))
 }
 
-/// PKCS#1 "RSA PRIVATE KEY" PEM, as v1 exported (TraditionalOpenSSL, unencrypted).
+/// PKCS#1 "RSA PRIVATE KEY" PEM (TraditionalOpenSSL, unencrypted).
 pub fn private_to_pem(key: &RsaPrivateKey) -> Result<Zeroizing<String>> {
     key.to_pkcs1_pem(LineEnding::LF)
         .map_err(|e| Error::Crypto(e.to_string()))
 }
 
-/// SubjectPublicKeyInfo "PUBLIC KEY" PEM, as v1 exported.
+/// SubjectPublicKeyInfo "PUBLIC KEY" PEM.
 pub fn public_to_pem(key: &RsaPublicKey) -> Result<String> {
     key.to_public_key_pem(LineEnding::LF)
         .map_err(|e| Error::Crypto(e.to_string()))
@@ -69,7 +69,7 @@ pub fn encrypt_text(plaintext: &str, public: &RsaPublicKey, inner: Algorithm) ->
         .encrypt(&mut rand::rngs::OsRng, Oaep::new::<Sha256>(), aes_key.as_ref())
         .map_err(|e| Error::Crypto(e.to_string()))?;
     let password = Zeroizing::new(hex(aes_key.as_ref()));
-    let inner_b64 = engine::encrypt_text(inner, plaintext, &password, V1_PBKDF2_ITERATIONS)?;
+    let inner_b64 = engine::encrypt_text(inner, plaintext, &password, BASE_PBKDF2_ITERATIONS)?;
     let header = format!("{{\"alg\": \"{}\"}}", inner.id());
     let mut payload = Vec::with_capacity(2 + enc_key.len() + header.len() + 1 + inner_b64.len());
     payload.extend_from_slice(&(enc_key.len() as u16).to_be_bytes());
@@ -111,7 +111,7 @@ pub fn decrypt_text(ciphertext: &str, private: &RsaPrivateKey) -> Result<(Algori
             .map_err(|_| Error::BadPassword)?,
     );
     let password = Zeroizing::new(hex(&aes_key));
-    let pt = engine::decrypt_text(inner, inner_b64, &password, V1_PBKDF2_ITERATIONS)?;
+    let pt = engine::decrypt_text(inner, inner_b64, &password, BASE_PBKDF2_ITERATIONS)?;
     Ok((inner, pt))
 }
 

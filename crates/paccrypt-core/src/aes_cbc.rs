@@ -1,4 +1,4 @@
-//! AES-256-CBC + HMAC-SHA256 in the v1 layout: `salt(16) ‖ iv(16) ‖ ct ‖ hmac(32)`.
+//! AES-256-CBC + HMAC-SHA256 laid out as `salt(16) ‖ iv(16) ‖ ct ‖ hmac(32)`.
 //! PBKDF2-SHA256 yields 64 bytes: the AES key, then the HMAC key. The HMAC covers
 //! `salt ‖ iv ‖ ct` and is checked (in constant time) before decrypting.
 

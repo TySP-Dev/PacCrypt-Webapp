@@ -286,7 +286,7 @@ export function EncryptTool({
           <ScrambleText id="enc-output" className={`out ${output === '' ? 'empty' : ''}`} text={output} />
           <div className="row between tiny dim wrap" style={{ marginTop: 8 }}>
             <span>
-              {mode === 'encrypt' ? 'v1 compatible · base64' : 'Shown as plain text, never as HTML'}
+              {mode === 'encrypt' ? 'Base64, safe to paste anywhere' : 'Shown as plain text, never as HTML'}
             </span>
             <button className="pill" onClick={() => void copyText(output)}>
               Copy

@@ -6,7 +6,7 @@
 //!
 //! Errors are thrown as `Error("code: message")`; the worker splits the code out for the UI.
 
-use paccrypt_core::kdf::{Argon2Params, V1_PBKDF2_ITERATIONS};
+use paccrypt_core::kdf::{Argon2Params, BASE_PBKDF2_ITERATIONS};
 use paccrypt_core::password::{self, PasswordOptions};
 use paccrypt_core::stream::{self, StreamDecryptor, StreamEncryptor};
 use paccrypt_core::{engine, rsa_hybrid, Algorithm, Error};
@@ -49,7 +49,7 @@ pub fn version() -> String {
     paccrypt_core::VERSION.to_string()
 }
 
-// ---------------------------------------------------------------- text, v1 formats
+// ---------------------------------------------------------------- text
 
 #[wasm_bindgen]
 pub fn encrypt_text(algorithm: &str, plaintext: &str, password: &str, iterations: u32) -> JsResult<String> {
@@ -62,12 +62,12 @@ struct Decrypted {
     text: String,
 }
 
-/// `algorithm` may be `"auto"`. Tries the configured iteration count, then v1's 200,000.
+/// `algorithm` may be `"auto"`. Tries the configured iteration count, then the default 200,000.
 #[wasm_bindgen]
 pub fn decrypt_text(algorithm: &str, ciphertext: &str, password: &str, iterations: u32) -> JsResult<JsValue> {
     let mut its = vec![iterations];
-    if iterations != V1_PBKDF2_ITERATIONS {
-        its.push(V1_PBKDF2_ITERATIONS);
+    if iterations != BASE_PBKDF2_ITERATIONS {
+        its.push(BASE_PBKDF2_ITERATIONS);
     }
     let (a, text) = if algorithm == "auto" {
         engine::decrypt_text_auto(ciphertext, password, &its).map_err(js_err)?
@@ -214,19 +214,29 @@ pub fn password_strength(pw: &str) -> JsResult<JsValue> {
 
 // ---------------------------------------------------------------- files
 
-/// v1 single-shot file layout (needed for AES-CBC and for files that v1 must open).
+/// Simple file layout, in one piece (AES-CBC, and `.encrypted` files).
 #[wasm_bindgen]
-pub fn file_encrypt_v1(algorithm: &str, data: &[u8], password: &str, iterations: u32) -> JsResult<Vec<u8>> {
+pub fn file_encrypt_simple(
+    algorithm: &str,
+    data: &[u8],
+    password: &str,
+    iterations: u32,
+) -> JsResult<Vec<u8>> {
     engine::encrypt_bytes(alg(algorithm)?, data, password, iterations).map_err(js_err)
 }
 
 #[wasm_bindgen]
-pub fn file_decrypt_v1(algorithm: &str, data: &[u8], password: &str, iterations: u32) -> JsResult<Vec<u8>> {
+pub fn file_decrypt_simple(
+    algorithm: &str,
+    data: &[u8],
+    password: &str,
+    iterations: u32,
+) -> JsResult<Vec<u8>> {
     let a = alg(algorithm)?;
     engine::decrypt_bytes(a, data, password, iterations)
         .or_else(|e| {
-            if iterations != V1_PBKDF2_ITERATIONS {
-                engine::decrypt_bytes(a, data, password, V1_PBKDF2_ITERATIONS)
+            if iterations != BASE_PBKDF2_ITERATIONS {
+                engine::decrypt_bytes(a, data, password, BASE_PBKDF2_ITERATIONS)
             } else {
                 Err(e)
             }
@@ -236,7 +246,7 @@ pub fn file_decrypt_v1(algorithm: &str, data: &[u8], password: &str, iterations:
 }
 
 #[wasm_bindgen]
-pub fn file_is_v2(head: &[u8]) -> bool {
+pub fn file_is_chunked(head: &[u8]) -> bool {
     stream::is_pcf2(head)
 }
 

@@ -3,8 +3,8 @@ import { resolve } from 'node:path';
 import { test, expect, openApp, openTab } from './fixtures';
 import type { Page } from '@playwright/test';
 
-const v1 = JSON.parse(
-  readFileSync(resolve(process.cwd(), '../crates/paccrypt-core/tests/vectors/v1.json'), 'utf8'),
+const known = JSON.parse(
+  readFileSync(resolve(process.cwd(), '../crates/paccrypt-core/tests/vectors/known.json'), 'utf8'),
 );
 
 async function addFiles(page: Page, paths: string[]) {
@@ -12,7 +12,7 @@ async function addFiles(page: Page, paths: string[]) {
   await chooser.setFiles(paths);
 }
 
-test('bulk encrypt (v2), then decrypt one back to the original bytes', async ({ page }, info) => {
+test('bulk encrypt, then decrypt one back to the original bytes', async ({ page }, info) => {
   const a = info.outputPath('level-03.png');
   const b = info.outputPath('theme.ogg');
   const dataA = Buffer.from(Array.from({ length: 2_500_000 }, (_, i) => (i * 31) % 251)); // > 2 chunks
@@ -54,11 +54,11 @@ test('bulk encrypt (v2), then decrypt one back to the original bytes', async ({ 
   expect(readFileSync(await out.path()).equals(dataA)).toBe(true);
 });
 
-test('decrypts real v1 files', async ({ page }, info) => {
+test('decrypts .encrypted files', async ({ page }, info) => {
   await openApp(page);
   await openTab(page, 'tools');
   await page.locator('#t-files').getByRole('tab', { name: 'Decrypt' }).click();
-  const vec = v1.file.find((f: { plaintext_b64: string }) => f.plaintext_b64.length > 0);
+  const vec = known.file.find((f: { plaintext_b64: string }) => f.plaintext_b64.length > 0);
   const p = info.outputPath(`notes.txt.${vec.alg}.encrypted`);
   writeFileSync(p, Buffer.from(vec.ciphertext_b64, 'base64'));
   await addFiles(page, [p]);

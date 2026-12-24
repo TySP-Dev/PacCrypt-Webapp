@@ -56,16 +56,6 @@ Temporary Items
 .claude/*.local.*
 CLAUDE.local.md
 
-# ----- v1 (legacy Flask) runtime data -----
-/v1/application_data/settings.json
-/v1/application_data/admin_creds.json
-/v1/application_data/admin_key.key
-/v1/application_data/admin_logs.enc
-/v1/pacshare/
-/v1/uploads/
-/v1/restart.sh
-/v1/restart.bat
-
 # ----- Python -----
 __pycache__/
 *.py[cod]
@@ -80,7 +70,7 @@ env/
 .coverage
 htmlcov/
 
-# ----- Node / pnpm (v2 web/) -----
+# ----- Node / pnpm (web/) -----
 node_modules/
 .pnpm-store/
 npm-debug.log*
@@ -91,7 +81,7 @@ pnpm-debug.log*
 *.tsbuildinfo
 .vite/
 
-# ----- Rust / WASM (v2 crates/) -----
+# ----- Rust / WASM (crates/) -----
 target/
 **/*.rs.bk
 # wasm-pack output copied into the web app at build time
