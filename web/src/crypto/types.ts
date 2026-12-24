@@ -107,8 +107,43 @@ export interface TotpShown {
   qr: QrMatrix;
 }
 
+/** A vault entry someone shared, without its password or codes. Text from outside: show it as text. */
+export type SharedView =
+  | { type: 'login'; name: string; username: string; url: string; note: string; password: boolean }
+  | {
+      type: 'wifi';
+      name: string;
+      security: string;
+      hidden: boolean;
+      note: string;
+      password: boolean;
+    }
+  /** `end` is when the codes stop, in ms since the epoch */
+  | { type: 'code'; name: string; label: string; end: number };
+
+/** The entry itself stays in WASM, behind the handle. */
+export interface SharedItem {
+  handle: number;
+  view: SharedView;
+}
+
+export type TimedCode =
+  | { state: 'early' | 'over' }
+  | {
+      state: 'live';
+      code: string;
+      next: string;
+      remaining: number;
+      period: number;
+      /** seconds until the codes stop */
+      left: number;
+    };
+
+/** `item` is a login or a Wi-Fi network, `code` is authenticator codes for a while. */
+export type ShareKind = 'text' | 'file' | 'item' | 'code';
+
 export interface ShareCreateOptions {
-  kind: 'text' | 'file';
+  kind: ShareKind;
   name: string;
   mime: string;
   note: string;
@@ -135,7 +170,7 @@ export interface ShareCreated {
 export interface ShareMeta {
   handle: number;
   shareId: string;
-  kind: 'text' | 'file';
+  kind: ShareKind;
   name: string;
   mime: string;
   size: number;
@@ -160,7 +195,7 @@ export interface ChatIdentity extends PublicIdentity {
 
 export interface ChatContent {
   /** `offer-end` cancels or declines a live transfer; it is never shown as a message. */
-  kind: 'text' | 'file' | 'offer' | 'offer-end';
+  kind: 'text' | 'file' | 'offer' | 'offer-end' | 'item' | 'code';
   text: string;
   name: string;
   mime: string;
@@ -170,5 +205,7 @@ export interface ChatContent {
 }
 
 export interface ChatOpened extends ChatContent {
+  /** The key of an `offer`, or the entry of an `item` or a `code`. */
   keyHandle: number | null;
+  item?: SharedView | null;
 }

@@ -1,8 +1,8 @@
 import { HoldButton } from '../../components/HoldButton';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { crypto } from '../../crypto/client';
 import { describeError } from '../../crypto/rpc';
-import type { QrMatrix, ShareCreated } from '../../crypto/types';
+import type { ShareCreateOptions } from '../../crypto/types';
 import { logActivity, mutate, putItem, reveal, useProfile, type Item } from '../../account/profile';
 import { copyText } from '../../app/clipboard';
 import { fmtBytes, pickFile, saveBlob } from '../../app/download';
@@ -12,196 +12,58 @@ import { useSettings } from '../../state/settings';
 import { GeneratorOptions } from '../passwords/GeneratorOptions';
 import { PasswordField, usePasswordField } from '../passwords/PasswordField';
 import { PixelText } from '../../theme/PixelText';
-import { Qr } from '../vault/Qr';
 import { spaced, useCodes } from '../vault/codes';
+import { attach, minutesText, useAttached, useCodeRelease, type Attached } from './attached';
 import { fmtExpiry, shareBase } from './fragment';
+import { EXPIRIES, setShareOptions, useShareOptions } from './options';
+import { ShareReady, untilText, type MadeShare } from './ShareReady';
 import { Pix } from '../../components/Pix';
+import { ValueRow } from '../../components/SecretRow';
+import { SettingsButton } from '../../components/SettingsButton';
 
 const DAY = 86_400_000;
 
-export function PacShareSend() {
-  const platform = usePlatform();
-  const member = isMember(platform);
-  const nick = useProfile((s) => s.fields.nickname);
-  const mib = useSettings((s) => s.settings.argon2MemoryMiB);
-  const [kind, setKind] = useState<'file' | 'text'>('file');
-  const [file, setFile] = useState<File | null>(null);
-  const [release, setRelease] = useState(true);
-  const [totp, setTotp] = useState(false);
-  const [expiry, setExpiry] = useState(7);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [made, setMade] = useState<(ShareCreated & { link: string; qr: QrMatrix | null }) | null>(null);
-  const text = useRef<HTMLTextAreaElement | null>(null);
-  const p1 = usePasswordField();
-  const p2 = usePasswordField();
-  const [settings, setSettings] = useState(false);
-  /** Generated passwords of the share just made, so they can still be copied. Only kept while it shows. */
-  const [kept, setKept] = useState<{ label: string; pw: string }[]>([]);
-  const note = useRef<HTMLInputElement | null>(null);
-  const label = useRef<HTMLInputElement | null>(null);
+const expiryText = (days: number) =>
+  days ? `Expires in ${days} day${days === 1 ? '' : 's'}` : 'Never expires';
 
-  const build = async () => {
-    setErr(null);
-    setMade(null);
-    setKept([]);
-    const body = kind === 'text' ? (text.current?.value ?? '') : null;
-    if (kind === 'file' && !file) return setErr('Choose a file to share.');
-    if (kind === 'text' && !body) return setErr('Write the message to share.');
-    const pickup = p1.input.current?.value ?? '';
-    const enc = p2.input.current?.value ?? '';
-    if (pickup.length < 6 || enc.length < 8)
-      return setErr('Use a pickup password of 6+ characters and an encryption password of 8+.');
-    if (pickup === enc)
-      return setErr('Use two different passwords: the pickup password only opens the label.');
-    const keep = [
-      { label: 'pickup password', pw: pickup, made: p1.take().generated },
-      { label: 'encryption password', pw: enc, made: p2.take().generated },
-    ].filter((k) => k.made);
-    setBusy(true);
-    try {
-      const blob = kind === 'text' ? new Blob([body!], { type: 'text/plain' }) : file!;
-      // mutate() refreshes the vault view and schedules the save of the new share record.
-      const r = await mutate('vault', () =>
-        crypto.pacshareCreate(
-          blob,
-          {
-            kind,
-            name: kind === 'text' ? 'message.txt' : file!.name,
-            mime: kind === 'text' ? 'text/plain' : file!.type,
-            note: note.current?.value ?? '',
-            sender:
-              (typeof nick === 'string' && nick) ||
-              (member ? (platform.player.displayName ?? platform.player.username ?? '') : 'A PacCrypt user'),
-            label: label.current?.value || (kind === 'text' ? 'Message' : file!.name),
-            pickupPassword: pickup,
-            encryptionPassword: enc,
-            release,
-            totp,
-            expires: expiry ? Date.now() + expiry * DAY : 0,
-            alg: 'xchacha',
-          },
-          mib,
-          Date.now(),
-        ),
-      );
-      if (text.current) text.current.value = '';
-      const link = r.fragment ? `${shareBase()}#${r.fragment}` : '';
-      const qr = link && link.length < 1800 ? await crypto.qrMatrix(link) : null;
-      if (!r.fragment) saveBlob(r.blob, `${r.shareId}.pacshare`);
-      setMade({ ...r, link, qr });
-      setKept(keep);
-      void unlockAchievement('pacshare-sent');
-      logActivity('share', `Created share ${r.shareId}`);
-    } catch (e) {
-      setErr(describeError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
+/** Everything about how a share is made, in one place. */
+function PacShareSettings({ entry, onGenerator }: { entry: Attached | null; onGenerator: () => void }) {
+  const o = useShareOptions();
+  const [codeRelease, setCodeRelease] = useCodeRelease();
+  const timed = !!entry?.minutes;
+  const release = timed ? codeRelease : o.release;
   return (
-    <div id="ps-send">
-      <div className="seg" role="radiogroup" aria-label="What to share" style={{ marginBottom: 10 }}>
-        {(['file', 'text'] as const).map((k) => (
-          <button
-            key={k}
-            role="radio"
-            aria-checked={kind === k}
-            className={kind === k ? 'on' : ''}
-            onClick={() => setKind(k)}
-          >
-            {k === 'file' ? 'File' : 'Text'}
-          </button>
-        ))}
-      </div>
-      {kind === 'file' ? (
-        <button
-          className="drop"
-          id="psPick"
-          style={{ padding: 18, width: '100%' }}
-          onClick={() => void pickFile('*/*').then((f) => f && setFile(f))}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            const f = e.dataTransfer.files[0];
-            if (f) setFile(f);
-          }}
-        >
-          <div className="e">
+    <div className="sub settings" id="psSettings">
+      {!entry && (
+        <div className="set">
+          <span className="e">
             <Pix id="box" size={24} />
+          </span>
+          <div className="grow">
+            <b>What to share</b>
+            <span>A file of up to 256 MB, or a message you write here</span>
           </div>
-          <b>Drop a file or choose one</b>
-          <div className="tiny">
-            {file ? `${file.name} · ${fmtBytes(file.size)} selected` : 'Up to 256 MB'}
+          <div className="seg" role="radiogroup" aria-label="What to share">
+            {(['file', 'text'] as const).map((k) => (
+              <button
+                key={k}
+                role="radio"
+                aria-checked={o.kind === k}
+                className={o.kind === k ? 'on' : ''}
+                onClick={() => setShareOptions({ kind: k })}
+              >
+                {k === 'file' ? 'File' : 'Text'}
+              </button>
+            ))}
           </div>
-        </button>
-      ) : (
-        <textarea
-          ref={text}
-          className="field"
-          id="psText"
-          rows={4}
-          placeholder="The message to share"
-          aria-label="Message to share"
-        />
-      )}
-      <div className="twocol" style={{ marginTop: 12 }}>
-        <div>
-          <span className="label">Pickup password</span>
-          <PasswordField
-            field={p1}
-            id="psPickup"
-            label="Pickup password"
-            settings={settings}
-            onSettings={() => setSettings(!settings)}
-            stack
-            copy
-          />
-        </div>
-        <div>
-          <span className="label">Encryption password</span>
-          <PasswordField
-            field={p2}
-            id="psEnc"
-            label="Encryption password"
-            settings={settings}
-            onSettings={() => setSettings(!settings)}
-            stack
-            copy
-          />
-        </div>
-      </div>
-      {settings && (
-        <div className="sub" style={{ padding: 12, marginTop: 8 }} id="psGenPanel">
-          <GeneratorOptions
-            onChange={() => {
-              p1.refresh();
-              p2.refresh();
-            }}
-          />
         </div>
       )}
-      <div className="tiny dim" style={{ margin: '6px 2px 0' }}>
-        The pickup password shows the details; the encryption password opens the contents. Send them through
-        different channels.
-      </div>
-      <div className="twocol" style={{ marginTop: 8 }}>
-        <input ref={label} className="field" placeholder="Label (optional)" aria-label="Label" />
-        <input
-          ref={note}
-          className="field"
-          placeholder="Note (optional)"
-          aria-label="Note for the recipient"
-          maxLength={500}
-        />
-      </div>
-      <div className="set" style={{ borderTop: 0, marginTop: 4 }}>
+      <div className="set">
         <span className="e">
           <Pix id="key" size={24} />
         </span>
         <div className="grow">
-          <b>Require release code</b>
+          <b>Release code</b>
           <span>
             Kept only in your encrypted vault and needed to decrypt. Read it to them when they ask, or revoke
             the share first
@@ -212,34 +74,30 @@ export function PacShareSend() {
             type="checkbox"
             id="psRelease"
             checked={release}
-            onChange={(e) => setRelease(e.target.checked)}
+            onChange={(e) =>
+              timed ? setCodeRelease(e.target.checked) : setShareOptions({ release: e.target.checked })
+            }
             aria-label="Require release code"
           />
           <span />
         </label>
       </div>
-      {!member && (
-        <div className="tiny" style={{ color: 'var(--orange)', margin: '0 2px 4px' }}>
-          Guest mode: release codes are kept in this browser only. Sign in to keep them in your cloud saves.
-        </div>
-      )}
       <div className="set">
         <span className="e">
           <Pix id="clock" size={24} />
         </span>
         <div className="grow">
-          <b>Also require an authenticator code</b>
+          <b>Authenticator code</b>
           <span>
-            Browser-checked only, so someone with a modified browser could skip it. Rotates every 30 s
+            Changes every 30 s. Only their browser checks it, so someone with a modified browser could skip it
           </span>
         </div>
-        <span className="pill warn">browser-checked</span>
         <label className="sw">
           <input
             type="checkbox"
             id="psTotp"
-            checked={totp}
-            onChange={(e) => setTotp(e.target.checked)}
+            checked={o.totp}
+            onChange={(e) => setShareOptions({ totp: e.target.checked })}
             aria-label="Also require an authenticator code"
           />
           <span />
@@ -251,127 +109,265 @@ export function PacShareSend() {
         </span>
         <div className="grow">
           <b>Expires</b>
-          <span>PacCrypt won't open the share after this. It can't be changed later</span>
+          <span>
+            {timed
+              ? 'A 2FA code stops at the time you chose'
+              : "PacCrypt won't open the share after this. It can't be changed later"}
+          </span>
         </div>
-        <div className="seg" role="radiogroup" aria-label="Expiry">
-          {[1, 7, 30, 0].map((d) => (
-            <button
-              key={d}
-              role="radio"
-              aria-checked={expiry === d}
-              className={expiry === d ? 'on' : ''}
-              onClick={() => setExpiry(d)}
-            >
-              {d ? `${d}d` : 'never'}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="row wrap" style={{ marginTop: 12 }}>
-        <button
-          className="btn rainbow shiny"
-          id="psBuild"
-          data-rui="RainbowShineButton"
-          disabled={busy}
-          onClick={() => void build()}
-        >
-          {!busy && <Pix id="share" />} {busy ? 'Encrypting…' : 'Create share'}
-        </button>
-      </div>
-      {err && (
-        <p className="status error small" role="alert" id="psErr">
-          {err}
-        </p>
-      )}
-      {made && (
-        <div className="sub" style={{ padding: 12, marginTop: 12 }} id="psMade">
-          <b>
-            Share <span className="sid">{made.shareId}</span> is ready
-          </b>
-          {kept.length > 0 && (
-            <div className="explain" style={{ marginTop: 8 }} id="psKept">
-              <span>
-                <Pix id="key" size={24} />
-              </span>
-              <div>
-                Copy the generated passwords now. They aren&apos;t saved, and the share can&apos;t be opened
-                without them.
-                <div className="row wrap" style={{ marginTop: 10, gap: 8 }}>
-                  {kept.map((k) => (
-                    <button
-                      key={k.label}
-                      className="btn sm"
-                      onClick={() =>
-                        void copyText(k.pw, { label: `Copied the ${k.label}`, clearAfterMs: 30_000 })
-                      }
-                    >
-                      Copy {k.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-          {made.link ? (
-            <>
-              <div className="lpwrap" data-rui="LinkPreview" style={{ marginTop: 8 }}>
-                <div className="out" id="psLink" tabIndex={0} style={{ wordBreak: 'break-all' }}>
-                  {made.link}
-                </div>
-                <div className="lpcard" aria-hidden="true">
-                  <div className="lpthumb">
-                    <svg width="40" height="40">
-                      <use href="#i-logo" />
-                    </svg>
-                  </div>
-                  <div className="lpbody">
-                    <b>Someone sent you something private</b>Open in your browser. No account needed.
-                    Decrypted on your device; nothing is uploaded.
-                  </div>
-                </div>
-              </div>
-              <div className="row wrap" style={{ marginTop: 8, gap: 8 }}>
-                <button
-                  className="btn sm"
-                  onClick={() =>
-                    void copyText(made.link, { label: 'Link copied (no passwords or release code in it)' })
-                  }
-                >
-                  Copy link
-                </button>
-                <button
-                  className="btn sm ghost"
-                  onClick={() => saveBlob(made.blob, `${made.shareId}.pacshare`)}
-                >
-                  Also save as .pacshare
-                </button>
-              </div>
-              {made.qr && (
-                <div style={{ marginTop: 10, width: 160 }}>
-                  <Qr m={made.qr} size={160} label={`QR code for share ${made.shareId}`} />
-                </div>
-              )}
-              <div className="tiny dim" style={{ marginTop: 6 }}>
-                The data rides in the link's #fragment, which browsers never send to a server. The release
-                code is never in the link.
-              </div>
-            </>
-          ) : (
-            <p className="small" style={{ marginTop: 6 }}>
-              Saved as <b>{made.shareId}.pacshare</b> ({fmtBytes(made.size)}). Send the file any way you like.
-              If no download appeared, Patchwork blocked it: open PacCrypt with Direct play and try again.
+        {!timed && (
+          <div className="seg" role="radiogroup" aria-label="Expiry">
+            {EXPIRIES.map((d) => (
               <button
-                className="btn sm"
-                style={{ marginLeft: 8 }}
-                onClick={() => saveBlob(made.blob, `${made.shareId}.pacshare`)}
+                key={d}
+                role="radio"
+                aria-checked={o.expiry === d}
+                className={o.expiry === d ? 'on' : ''}
+                onClick={() => setShareOptions({ expiry: d })}
               >
-                Save again
+                {d ? `${d}d` : 'never'}
               </button>
-            </p>
-          )}
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="set" id="psGenPanel">
+        <span className="e">
+          <Pix id="digits" size={24} />
+        </span>
+        <div className="grow">
+          <b>Password generator</b>
+          <span>For both passwords. The same settings as in Tools and the vault</span>
         </div>
-      )}
+        <GeneratorOptions onChange={onGenerator} />
+      </div>
     </div>
+  );
+}
+
+/** `header` draws the card's header with the Settings button in it. */
+export function PacShareSend({ header }: { header: (settings?: ReactNode) => ReactNode }) {
+  const platform = usePlatform();
+  const member = isMember(platform);
+  const nick = useProfile((s) => s.fields.nickname);
+  const mib = useSettings((s) => s.settings.argon2MemoryMiB);
+  const o = useShareOptions();
+  const entry = useAttached((s) => s.entry);
+  const [codeRelease] = useCodeRelease();
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [made, setMade] = useState<MadeShare | null>(null);
+  const text = useRef<HTMLTextAreaElement | null>(null);
+  const p1 = usePasswordField();
+  const p2 = usePasswordField();
+  const [settings, setSettings] = useState(false);
+  const note = useRef<HTMLInputElement | null>(null);
+  const label = useRef<HTMLInputElement | null>(null);
+  const kind = o.kind;
+  const release = entry?.minutes ? codeRelease : o.release;
+
+  // Sharing another entry from the vault while an old result is still on screen.
+  const [last, setLast] = useState(entry);
+  if (entry !== last) {
+    setLast(entry);
+    if (entry) setMade(null);
+  }
+
+  const build = async () => {
+    setErr(null);
+    const body = !entry && kind === 'text' ? (text.current?.value ?? '') : null;
+    if (!entry && kind === 'file' && !file) return setErr('Choose a file to share.');
+    if (!entry && kind === 'text' && !body) return setErr('Write the message to share.');
+    const pickup = p1.input.current?.value ?? '';
+    const enc = p2.input.current?.value ?? '';
+    if (pickup.length < 6 || enc.length < 8)
+      return setErr('Use a pickup password of 6+ characters and an encryption password of 8+.');
+    if (pickup === enc)
+      return setErr('Use two different passwords: the pickup password only opens the label.');
+    const kept = [
+      { label: 'Pickup password', pw: pickup, made: p1.generated },
+      { label: 'Encryption password', pw: enc, made: p2.generated },
+    ].filter((k) => k.made);
+    setBusy(true);
+    try {
+      const now = Date.now();
+      const minutes = entry?.minutes ?? 0;
+      const expires = minutes ? now + minutes * 60_000 : o.expiry ? now + o.expiry * DAY : 0;
+      const name = entry ? entry.title : kind === 'text' ? 'message.txt' : file!.name;
+      const opts: ShareCreateOptions = {
+        // The core sets the kind, name and type of a vault entry itself.
+        kind: entry ? 'item' : kind,
+        name: entry ? '' : name,
+        mime: entry ? '' : kind === 'text' ? 'text/plain' : file!.type,
+        note: note.current?.value ?? '',
+        sender:
+          (typeof nick === 'string' && nick) ||
+          (member ? (platform.player.displayName ?? platform.player.username ?? '') : 'A PacCrypt user'),
+        label: label.current?.value || (!entry && kind === 'text' ? 'Message' : name),
+        pickupPassword: pickup,
+        encryptionPassword: enc,
+        release,
+        totp: o.totp,
+        expires,
+        alg: 'xchacha',
+      };
+      // mutate() refreshes the vault view and schedules the save of the new share record.
+      const r = await mutate('vault', () =>
+        entry
+          ? crypto.pacshareCreateItem(entry.id, minutes, opts, mib, now)
+          : crypto.pacshareCreate(
+              body !== null ? new Blob([body], { type: 'text/plain' }) : file!,
+              opts,
+              mib,
+              now,
+            ),
+      );
+      const link = r.fragment ? `${shareBase()}#${r.fragment}` : '';
+      const qr = link && link.length < 1500 ? await crypto.qrMatrix(link) : null;
+      if (!r.fragment) saveBlob(r.blob, `${r.shareId}.pacshare`);
+      p1.take();
+      p2.take();
+      setFile(null);
+      setSettings(false);
+      attach(null);
+      setMade({ ...r, link, qr, release, until: untilText(expires, minutes), kept });
+      void unlockAchievement('pacshare-sent');
+      logActivity('share', `Created share ${r.shareId}`);
+    } catch (e) {
+      setErr(describeError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (made)
+    return (
+      <>
+        {header()}
+        <ShareReady made={made} onDone={() => setMade(null)} />
+      </>
+    );
+
+  const summary = [
+    entry ? entry.what : kind === 'file' ? 'File' : 'Text',
+    `Release code ${release ? 'on' : 'off'}`,
+    o.totp && 'Authenticator code on',
+    entry?.minutes ? `Ends after ${minutesText(entry.minutes)}` : expiryText(o.expiry),
+  ].filter(Boolean);
+
+  return (
+    <>
+      {header(
+        <SettingsButton
+          id="psSettingsBtn"
+          text="Settings"
+          label="PacShare settings"
+          open={settings}
+          onClick={() => setSettings(!settings)}
+        />,
+      )}
+      <div id="ps-send" className="stackrows">
+        {settings && (
+          <PacShareSettings
+            entry={entry}
+            onGenerator={() => {
+              p1.refresh();
+              p2.refresh();
+            }}
+          />
+        )}
+        {entry ? (
+          <ValueRow
+            id="psEntry"
+            label={`Sharing · ${entry.what}`}
+            value={entry.title}
+            action={
+              <button className="btn sm ghost" onClick={() => attach(null)}>
+                Remove
+              </button>
+            }
+          />
+        ) : kind === 'file' ? (
+          <button
+            className="drop"
+            id="psPick"
+            onClick={() => void pickFile('*/*').then((f) => f && setFile(f))}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const f = e.dataTransfer.files[0];
+              if (f) setFile(f);
+            }}
+          >
+            <div className="e">
+              <Pix id="box" size={24} />
+            </div>
+            <b>Drop a file or choose one</b>
+            <div className="tiny">
+              {file ? `${file.name} · ${fmtBytes(file.size)} selected` : 'Up to 256 MB'}
+            </div>
+          </button>
+        ) : (
+          <textarea
+            ref={text}
+            className="field"
+            id="psText"
+            rows={4}
+            placeholder="The message to share"
+            aria-label="Message to share"
+          />
+        )}
+        <button className="linkish tiny" id="psSummary" onClick={() => setSettings(!settings)}>
+          {summary.join(' · ')}
+        </button>
+        <div className="twocol">
+          <div>
+            <span className="label">Pickup password</span>
+            <PasswordField field={p1} id="psPickup" label="Pickup password" />
+          </div>
+          <div>
+            <span className="label">Encryption password</span>
+            <PasswordField field={p2} id="psEnc" label="Encryption password" />
+          </div>
+        </div>
+        <p className="tiny dim">
+          The pickup password shows the details; the encryption password opens the contents. Send them through
+          different channels.
+        </p>
+        <div className="twocol">
+          <input ref={label} className="field" placeholder="Label (optional)" aria-label="Label" />
+          <input
+            ref={note}
+            className="field"
+            placeholder="Note (optional)"
+            aria-label="Note for the recipient"
+            maxLength={500}
+          />
+        </div>
+        {!member && release && (
+          <p className="tiny warntext">
+            Guest mode: release codes are kept in this browser only. Sign in to keep them in your cloud saves.
+          </p>
+        )}
+        <div className="row wrap">
+          <button
+            className="btn rainbow shiny"
+            id="psBuild"
+            data-rui="RainbowShineButton"
+            disabled={busy}
+            onClick={() => void build()}
+          >
+            {!busy && <Pix id="share" />} {busy ? 'Encrypting…' : 'Create share'}
+          </button>
+        </div>
+        {err && (
+          <p className="status error small" role="alert" id="psErr">
+            {err}
+          </p>
+        )}
+      </div>
+    </>
   );
 }
 

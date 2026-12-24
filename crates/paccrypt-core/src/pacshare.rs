@@ -36,7 +36,7 @@ pub const LINK_PREFIX: &str = "ps1.";
 #[serde(rename_all = "camelCase")]
 pub struct Meta {
     pub share_id: String,
-    /// "text" or "file"
+    /// "text", "file", "item" (a vault entry) or "code" (authenticator codes for a while)
     pub kind: String,
     pub name: String,
     pub mime: String,
@@ -158,7 +158,7 @@ pub fn create(payload: &[u8], o: &Options) -> Result<Created> {
     let share_id = new_share_id();
     let release_code = o.release.then(new_release_code);
     let totp_acct = o.totp.then(|| totp::Account::generate(&share_id, "PacShare"));
-    let compressed = o.kind == "text";
+    let compressed = o.kind != "file";
     let body: Zeroizing<Vec<u8>> = if compressed {
         Zeroizing::new(miniz_oxide::deflate::compress_to_vec(payload, 9))
     } else {

@@ -1,6 +1,17 @@
 import { randomBytes } from 'node:crypto';
 import { test, expect, openApp, openTab, PASS } from './fixtures';
-import { addLogin, addNote, addTotp, dumpStorage, lock, pane, readSlots, synced, unlock } from './helpers';
+import {
+  addLogin,
+  addNote,
+  addTotp,
+  dumpStorage,
+  lock,
+  pane,
+  readSlots,
+  shareSettings,
+  synced,
+  unlock,
+} from './helpers';
 import { totp } from './totp';
 import type { Page } from '@playwright/test';
 
@@ -60,14 +71,15 @@ test('PacShare with two generated passwords opens with the copied ones', async (
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openApp(page);
   await openTab(page, 'share');
-  await page.getByRole('radio', { name: 'Text' }).click();
+  await shareSettings(page, { kind: 'Text', release: false });
   await page.locator('#psText').fill('two good passwords');
-  await expect(page.locator('#psPickupCopy')).toHaveCount(0);
+  // One settings panel for both, not a button beside each.
+  await expect(page.locator('#psPickupOpts, #psEncOpts')).toHaveCount(0);
   await page.locator('#psPickupGen').click();
   await expect(page.locator('#psPickup')).toHaveValue(/^.{20}$/);
   // The settings change the generated password and leave a typed one alone.
   await page.locator('#psEnc').fill('typed by me');
-  await page.locator('#psEncOpts').click();
+  await page.locator('#psSettingsBtn').click();
   await page.locator('#psGenPanel').getByRole('slider').fill('30');
   await expect(page.locator('#psPickup')).toHaveValue(/^.{30}$/);
   await expect(page.locator('#psEnc')).toHaveValue('typed by me');
@@ -76,12 +88,8 @@ test('PacShare with two generated passwords opens with the copied ones', async (
   const pickup = await page.locator('#psPickup').inputValue();
   const enc = await page.locator('#psEnc').inputValue();
   expect(pickup).not.toBe(enc);
-  await page.locator('#psEncCopy').click();
-  await expect.poll(() => clipboard(page)).toBe(enc);
-
-  await page.locator('label:has(#psRelease)').click();
   await page.locator('#psBuild').click();
-  await expect(page.locator('#psPickup')).toHaveValue('');
+  await expect(page.locator('#psPickup')).toHaveCount(0);
   await page.getByRole('button', { name: 'Copy pickup password' }).click();
   await expect.poll(() => clipboard(page)).toBe(pickup);
   await page.getByRole('button', { name: 'Copy encryption password' }).click();
@@ -106,7 +114,7 @@ test('PacShare with two generated passwords opens with the copied ones', async (
 test('PacShare: typed passwords are not offered again', async ({ page }) => {
   await openApp(page);
   await openTab(page, 'share');
-  await page.getByRole('radio', { name: 'Text' }).click();
+  await shareSettings(page, { kind: 'Text', release: false });
   await page.locator('#psText').fill('typed');
   await page.locator('#psPickup').fill('pickup-pass-1');
   await page.locator('#psEnc').fill('encrypt-pass-22');

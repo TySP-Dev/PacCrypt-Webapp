@@ -12,7 +12,9 @@ pub struct Matrix {
 }
 
 pub fn matrix(text: &str) -> Result<Matrix> {
-    let code = QrCode::with_error_correction_level(text.as_bytes(), EcLevel::M)
+    // Shown on a screen, a long link is easier to scan with fewer, bigger modules.
+    let level = if text.len() > 300 { EcLevel::L } else { EcLevel::M };
+    let code = QrCode::with_error_correction_level(text.as_bytes(), level)
         .map_err(|e| Error::invalid(format!("too much data for a QR code ({e})")))?;
     let size = code.width();
     let bits = code

@@ -1,10 +1,12 @@
 import type { Item } from '../../account/profile';
 import { rsaItems } from './Keys';
 import { totpItems } from './codes';
+import { wifiItems } from './wifi';
 
 export interface Found {
   codes: Item[];
   logins: Item[];
+  wifi: Item[];
   notes: Item[];
   keys: Item[];
 }
@@ -24,6 +26,7 @@ export function searchVault(query: string, vault: Item[], notes: Item[]): Found 
   return {
     codes: totpItems(vault).filter(having('issuer', 'label')),
     logins: vault.filter((i) => i.type === 'login').filter(having('name', 'username', 'url', 'note')),
+    wifi: wifiItems(vault).filter(having('name', 'note')),
     notes: notes.filter(having('title', 'body', 'tags')),
     keys: rsaItems(vault).filter(having('name')),
   };

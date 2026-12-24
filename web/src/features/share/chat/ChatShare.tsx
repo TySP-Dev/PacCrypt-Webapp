@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { crypto } from '../../../crypto/client';
 import { describeError } from '../../../crypto/rpc';
-import type { ChatOpened, PublicIdentity } from '../../../crypto/types';
+import type { ChatOpened, PublicIdentity, SharedItem } from '../../../crypto/types';
 import { isMember, usePlatform } from '../../../patchwork/store';
 import { pw } from '../../../patchwork/pw';
 import { putItem, useProfile } from '../../../account/profile';
@@ -16,7 +16,6 @@ import {
   isOnline,
   presenceText,
   offerLive,
-  loadOlder,
   openConversation,
   pubOf,
   rejectKeyChange,
@@ -32,6 +31,9 @@ import {
 import { acceptOffer, cancelTransfer, declineOffer, offerInfo, useTransfers } from './transfer';
 import { Pix } from '../../../components/Pix';
 import { Radar } from './Radar';
+import { FriendPick, hue } from './FriendPick';
+import { Messages } from './Messages';
+import { ItemCard } from '../ItemCard';
 import { Icon } from '../../../app/Sprite';
 
 const toB64url = (u: Uint8Array) => {
@@ -42,13 +44,6 @@ const toB64url = (u: Uint8Array) => {
 const fromB64url = (s: string) =>
   Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
-const NO_MSGS: ChatMsg[] = [];
-const initials = (u: string) =>
-  u
-    .replace(/[^a-z0-9]/gi, '')
-    .slice(0, 2)
-    .toUpperCase();
-const hue = (u: string) => `hsl(${[...u].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360} 90% 60%)`;
 const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 export function ChatShare() {
@@ -207,22 +202,16 @@ function Friends() {
                 : { cls: '', i: 'pin' as const, t: 'key pinned' };
           return (
             <div key={f.username} className={`friend ${active === f.username ? 'on' : ''}`}>
-              <button
-                className="pick"
-                data-friend={f.username}
-                onClick={() => void openConversation(f.username)}
-              >
-                <span className="avatar sm c" style={{ ['--av' as string]: hue(f.username) }}>
-                  {initials(f.username)}
-                  <em className={isOnline(f) ? 'on' : ''} />
-                </span>
-                <span className="who">
-                  <span>@{f.username}</span>
-                  <small className={sub.cls}>
+              <FriendPick
+                friend={f}
+                cls={sub.cls}
+                sub={
+                  <>
                     {sub.i && <Pix id={sub.i} />} {sub.t} · {presenceText(f)}
-                  </small>
-                </span>
-              </button>
+                  </>
+                }
+                onPick={() => void openConversation(f.username)}
+              />
               {status === 'ready' && !c?.cardSent && !cardSent[f.username] && (
                 <button
                   className="pill"
@@ -242,11 +231,7 @@ function Friends() {
 }
 
 function Conversation({ peer }: { peer: string }) {
-  const msgs = useChat((s) => s.msgs[peer] ?? NO_MSGS);
   const queued = useChat((s) => s.queued);
-  const older = useChat((s) => !!s.older[peer]);
-  const [loading, setLoading] = useState(false);
-  const lastId = msgs.at(-1)?.id;
   const contact = useProfile((s) => s.items.contacts.find((c) => c.username === peer));
   const max = useSettings((s) => s.settings.chatMaxChunks);
   const me = usePlatform((s) => s.player.username ?? '');
@@ -255,7 +240,6 @@ function Conversation({ peer }: { peer: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [safety, setSafety] = useState<string | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
   const pub = pubOf(contact);
   const pending = contact?.pending as PublicIdentity | undefined | null;
 
@@ -268,11 +252,6 @@ function Conversation({ peer }: { peer: string }) {
     const t = setTimeout(() => void chunksFor(peer, text).then(setChunks), 200);
     return () => clearTimeout(t);
   }, [peer, text, contact?.xPub]);
-
-  useEffect(() => {
-    // Braces matter: newer browsers return a Promise from scrollIntoView.
-    void endRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [lastId]); // not when older ones are added on top
 
   const run = async (f: () => Promise<void>) => {
     setBusy(true);
@@ -341,8 +320,8 @@ function Conversation({ peer }: { peer: string }) {
 
   const tooMany = typeof chunks === 'number' && chunks > max;
   return (
-    <div className="sub" style={{ padding: 14, marginTop: 14 }} id="conversation" data-peer={peer}>
-      <div className="row between wrap" style={{ marginBottom: 8 }}>
+    <div className="sub convo" id="conversation" data-peer={peer}>
+      <div className="row between wrap">
         <b>@{peer}</b>
         {contact?.verified ? (
           <span className="tiny" style={{ color: 'var(--green)' }} id="verifiedTag">
@@ -413,33 +392,15 @@ function Conversation({ peer }: { peer: string }) {
         </div>
       )}
 
-      <div className="bubbles" id="bubbles" aria-live="polite">
-        {older && (
-          <button
-            className="pill older"
-            id="chatOlder"
-            disabled={loading}
-            onClick={() => {
-              setLoading(true);
-              void loadOlder(peer)
-                .catch((e) => toast(describeError(e), { kind: 'warn', title: 'Chat Share' }))
-                .finally(() => setLoading(false));
-            }}
-          >
-            {loading ? 'Loading…' : 'Show older messages'}
-          </button>
-        )}
-        {msgs.length === 0 && <div className="small dim">No messages with @{peer} yet.</div>}
-        {msgs.map((m) =>
-          m.plain ? <PlainBubble key={m.id} m={m} plain={m.plain} /> : <Bubble key={m.id} m={m} />,
-        )}
-        <div ref={endRef} />
-      </div>
+      <Messages
+        key={peer}
+        peer={peer}
+        render={(m) => (m.plain ? <PlainBubble m={m} plain={m.plain} /> : <Bubble m={m} />)}
+      />
 
       <textarea
         className="field"
         id="compose"
-        style={{ marginTop: 14 }}
         aria-label={`Message to @${peer}`}
         placeholder={pub ? `Encrypted message to @${peer}` : `Waiting for @${peer}'s key card`}
         value={text}
@@ -546,8 +507,9 @@ function Bubble({ m }: { m: ChatMsg }) {
     });
     toast('Kept in your encrypted inbox.');
   };
+  const shared = c?.item && c.keyHandle != null ? { handle: c.keyHandle, view: c.item } : null;
   return (
-    <div className={`bub ${m.mine ? 'out' : 'in'}`} data-msg={m.id}>
+    <div className={`bub ${m.mine ? 'out' : 'in'}${shared ? ' wide' : ''}`} data-msg={m.id}>
       {m.error ? (
         <span style={{ color: 'var(--orange)' }}>
           <Pix id="warn" /> {m.error}
@@ -571,7 +533,11 @@ function Bubble({ m }: { m: ChatMsg }) {
         </span>
       ) : c?.kind === 'offer' ? (
         <LiveTransfer c={c} mine={m.mine} />
-      ) : null}
+      ) : shared ? (
+        <ItemCard item={shared} canSave={!m.mine} />
+      ) : (
+        <span className="dim">This message needs a newer PacCrypt.</span>
+      )}
       <div className="meta">
         <Pix id="lock" />{' '}
         {m.mine
@@ -580,7 +546,7 @@ function Bubble({ m }: { m: ChatMsg }) {
             ? 'not opened'
             : 'signature ok · decrypted here'}{' '}
         · {time(m.at)}
-        {!m.mine && c && c.kind !== 'offer' && (
+        {!m.mine && (c?.kind === 'text' || c?.kind === 'file') && (
           <button className="pill" style={{ marginLeft: 'auto' }} onClick={() => void keep()}>
             Keep
           </button>
@@ -679,7 +645,7 @@ function LiveTransfer({ c, mine }: { c: ChatOpened; mine: boolean }) {
 export function OpenPackage() {
   const me = usePlatform((s) => s.player.username ?? '');
   const contacts = useProfile((s) => s.items.contacts);
-  const [out, setOut] = useState<{ from: string; text: string } | null>(null);
+  const [out, setOut] = useState<{ from: string; text: string; item: SharedItem | null } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const candidates = useMemo(() => contacts.filter((c) => pubOf(c)), [contacts]);
   const open = async () => {
@@ -690,7 +656,11 @@ export function OpenPackage() {
     for (const c of candidates) {
       try {
         const r = await crypto.chatOpenPackage(String(c.username), me, pubOf(c)!, f);
-        setOut({ from: String(c.username), text: r.text });
+        setOut({
+          from: String(c.username),
+          text: r.text,
+          item: r.item && r.keyHandle != null ? { handle: r.keyHandle, view: r.item } : null,
+        });
         return;
       } catch {
         /* try the next contact */
@@ -710,7 +680,11 @@ export function OpenPackage() {
       )}
       {out && (
         <div className="bub in" style={{ marginTop: 10, maxWidth: '100%' }} id="pacmsgOut">
-          <span style={{ whiteSpace: 'pre-wrap' }}>{out.text}</span>
+          {out.item ? (
+            <ItemCard item={out.item} canSave />
+          ) : (
+            <span style={{ whiteSpace: 'pre-wrap' }}>{out.text}</span>
+          )}
           <div className="meta">
             <Pix id="lock" /> from @{out.from} · signature ok
           </div>

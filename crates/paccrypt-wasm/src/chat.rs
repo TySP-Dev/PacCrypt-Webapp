@@ -3,6 +3,7 @@
 
 use crate::account::with_profile;
 use crate::handles::{insert, with, Slot};
+use crate::item::{receive, shared, Received};
 use crate::{js_err, to_js, JsResult};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
@@ -12,7 +13,7 @@ use paccrypt_core::Error;
 use serde::Serialize;
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 fn identity(create_at: Option<u64>) -> JsResult<(Identity, u64)> {
     with_profile(|p| {
@@ -128,6 +129,53 @@ pub fn chat_seal(
     })
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SealedItem {
+    msg_id: String,
+    lines: Vec<String>,
+    kind: &'static str,
+    /// The entry as the friend will get it, for the sender's own side of the chat.
+    copy: Received,
+}
+
+/// Encrypts the vault entry `id` for `to`. For an authenticator account only the codes for the
+/// next `minutes` go in, never its secret.
+#[allow(clippy::too_many_arguments)]
+#[wasm_bindgen]
+pub fn chat_seal_item(
+    from: &str,
+    to: &str,
+    recipient: JsValue,
+    id: &str,
+    minutes: u32,
+    max_chunks: u32,
+    now: f64,
+) -> JsResult<JsValue> {
+    let (me, created) = identity(None)?;
+    let r = pubid(recipient)?;
+    let entry = shared(id, minutes, 4 * 60, now)?;
+    let bytes = entry.to_bytes().map_err(js_err)?;
+    let mut c = Content {
+        kind: entry.kind().into(),
+        text: String::from_utf8_lossy(&bytes).into_owned(),
+        name: String::new(),
+        mime: String::new(),
+        data: String::new(),
+        sent: now as u64,
+    };
+    let sealed = chat::seal(&me, from, to, &[&r, &me.public(created)], &c);
+    c.text.zeroize();
+    let s = sealed.map_err(js_err)?;
+    let lines = chat::chunk(&s.msg_id, &s.bytes, max_chunks as usize).map_err(js_err)?;
+    to_js(&SealedItem {
+        msg_id: s.msg_id,
+        lines,
+        kind: entry.kind(),
+        copy: receive(entry.kind(), &bytes).map_err(js_err)?,
+    })
+}
+
 /// The same envelope as bytes, for a recipient-targeted package sent outside chat.
 #[wasm_bindgen]
 pub fn chat_seal_package(from: &str, to: &str, recipient: JsValue, content: JsValue) -> JsResult<Vec<u8>> {
@@ -146,12 +194,22 @@ pub fn chat_seal_package(from: &str, to: &str, recipient: JsValue, content: JsVa
 struct Opened {
     #[serde(flatten)]
     content: Content,
-    /// For live-transfer offers: the transfer key, behind a handle.
+    /// A transfer key (`offer`) or a shared entry (`item`, `code`), behind a handle.
     key_handle: Option<u32>,
+    /// A shared entry without its secrets.
+    item: Option<Value>,
 }
 
 fn opened(mut c: Content) -> JsResult<JsValue> {
     let mut key_handle = None;
+    let mut item = None;
+    if c.kind == "item" || c.kind == "code" {
+        let r = receive(&c.kind, c.text.as_bytes());
+        c.text.zeroize();
+        let r = r.map_err(js_err)?;
+        key_handle = Some(r.handle);
+        item = Some(r.view);
+    }
     if c.kind == "offer" {
         let k: [u8; 32] = unb64url(&c.data)
             .map_err(js_err)?
@@ -163,6 +221,7 @@ fn opened(mut c: Content) -> JsResult<JsValue> {
     to_js(&Opened {
         content: c,
         key_handle,
+        item,
     })
 }
 

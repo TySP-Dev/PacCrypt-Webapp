@@ -28,6 +28,8 @@ These are checked in code review, and in tests where they can be:
 - The password generator runs in WebAssembly. Its settings are saved in the encrypted profile, but a generated password is only saved when the player saves a login, and the one on screen is dropped on lock. Passwords generated for a PacShare stay in memory so they can be copied, until a new share, leaving the tab or a lock.
 - A secret pasted into **Quick 2FA code** goes straight to a WebAssembly handle and is never saved. The handle is dropped on Clear, on leaving Tools and on lock.
 - Vault search looks at names, usernames, websites, notes and tags. It never sees passwords or 2FA secrets.
+- A shared login or Wi-Fi network is built, encrypted and opened in WebAssembly. JavaScript gets a redacted view, and a password only when the player presses Show or Copy. Received entries are checked for type, fields and length, and shown as text.
+- Sharing a 2FA code never sends its secret. Only the codes for the chosen period are sent, so nothing works after it ends.
 - Normal chat messages are always marked **Not encrypted**, whatever their text says. They are kept in memory only and cleared on lock. PacCrypt never sends one.
 - Decrypted content is rendered as text, never as HTML, and downloads are always `application/octet-stream`.
 - Argon2 parameters from untrusted headers are capped at 256 MiB and t ≤ 8.
@@ -74,4 +76,6 @@ Before submission, a separate reviewer read the key hierarchy, the envelopes, Pa
 - **Rollback of a whole slot.** Someone who controls storage could serve an older envelope. The client doesn't yet keep a per-slot revision high-water mark. Deletes in `vault` and `contacts` can't come back, but other edits made since that envelope could be hidden.
 - **PIN quick unlock** limits tries only in the browser, and "forget this device" is bookkeeping. Use "Revoke all" (a re-key) to shut a device out cryptographically.
 - **Metadata** (who talks to whom, sizes, timing) is visible to Patchwork.
+- **Shared entries can't be recalled.** Someone who received a login or a Wi-Fi password keeps it, so change the password if that matters. With a modified app, someone who received a timed 2FA code could read all the codes of its period at once, but none after it.
+- **A Wi-Fi QR code contains the password** in plain form, as the standard requires. Anyone who can see or photograph the screen can join. It is only drawn when the player opens it.
 - **Live transfers don't resume.** A dropped transfer is sent again.

@@ -12,6 +12,7 @@ import { useSync } from '../state/sync';
 import { CloudSyncing } from '../components/rui/effects';
 import { useWide } from './useWide';
 import { Avatar } from './TopBar';
+import { Icon } from './Sprite';
 import { Pix } from '../components/Pix';
 import type { IconName } from '../components/Pix';
 
@@ -228,6 +229,16 @@ function ProfileCard() {
   const wide = useWide();
   return (
     <div className="glass card y" id="profileCard" style={{ textAlign: 'center' }}>
+      <button
+        className="ibtn padlock"
+        id={wide ? 'lockBtn' : undefined}
+        aria-label="Lock now"
+        data-tip="Lock now (or press Esc three times)"
+        onClick={() => void lockNow()}
+      >
+        <Icon id="unlock" />
+        <Icon id="lock" />
+      </button>
       <Avatar size="lg" className="center" />
       <h3 className="nick" style={{ color: 'var(--yellow)', letterSpacing: '.08em', marginTop: 10 }}>
         {(typeof nick === 'string' && nick) ||
@@ -243,20 +254,11 @@ function ProfileCard() {
           'Not signed in'
         )}
       </div>
-      <div className="row wrap" style={{ justifyContent: 'center', marginTop: 12, gap: 8 }}>
-        {wide && <CloudSyncing text={sync.label} state={member ? sync.state : 'local'} />}
-        <span className="pill ok">
-          <Pix id="unlock" /> Unlocked
-        </span>
-        <button
-          className="pill"
-          id={wide ? 'lockBtn' : undefined}
-          data-tip="Lock now (or press Esc three times)"
-          onClick={() => void lockNow()}
-        >
-          Lock now
-        </button>
-      </div>
+      {wide && (
+        <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>
+          <CloudSyncing text={sync.label} state={member ? sync.state : 'local'} />
+        </div>
+      )}
     </div>
   );
 }

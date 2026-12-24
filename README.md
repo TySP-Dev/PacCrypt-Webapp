@@ -4,7 +4,7 @@
 
 ### Your secrets deserve a better crypt.
 
-Encrypt anything. Keep your codes, logins and notes in a vault only you can open.<br>
+Encrypt anything. Keep your codes, logins, Wi-Fi and notes in a vault only you can open.<br>
 Share secrets that stay locked until **you** say so. Then go raid a vault in **Bit Heist**.
 
 <img src="art/icons/stick.svg" width="24" alt=""> **[Play it on Patchwork](https://patchworklabs.app/games/paccrypt)** · [Releases](https://git.tysstech.com/Patchwork_Labs/PacCrypt-Webapp/releases) · [Security](SECURITY.md) · [Build it](#develop)
@@ -25,7 +25,7 @@ Share secrets that stay locked until **you** say so. Then go raid a vault in **B
 
 ### A vault for the things you can't lose
 
-Sign-in codes, logins, private notes and RSA keys in one place. Star the codes you use most, and they stay one click away in **Quick codes** on desktop.
+Sign-in codes, logins, Wi-Fi networks, private notes and RSA keys in one place. Star the codes you use most, and they stay one click away in **Quick codes** on desktop.
 
 ![The vault, with a large sign-in code, a pixel key counting down the seconds, and starred codes in the Quick codes panel](art/screenshots/vault.webp)
 
@@ -35,13 +35,19 @@ One search covers all of it, whichever tab you're on. It never looks inside your
 
 Moving in? **Import** your logins and 2FA codes from the password manager or authenticator app you use now.
 
+### Guests want the Wi-Fi? Show them a code
+
+Save a network once. When someone visits, open its QR code and they scan it to join. Nobody has to spell out the password.
+
+![A saved Wi-Fi network with its neon QR code open](art/screenshots/wifi.webp)
+
 ### Strong passwords, right where you need them
 
 Generate a password while you add a login, and set its length and characters on the spot. Your settings follow you to every device.
 
 ![Adding a login, with a generated password and the generator's settings open](art/screenshots/logins.webp)
 
-The same generator sits beside the passwords of a share. In Tools it comes first, and **Fill** drops its password straight into the text and file tools.
+The same generator sits inside the password boxes of a Wi-Fi network and a share. In Tools it comes first, and **Fill** drops its password straight into the text and file tools.
 
 Just need a sign-in code once? Paste the secret into **Quick 2FA code**. It's never saved.
 
@@ -51,7 +57,17 @@ Just need a sign-in code once? Paste the secret into **Quick 2FA code**. It's ne
 
 **PacShare** sends a file or message to anyone, with no account needed to open it. It takes two passwords and a **release code** that only you hold. Changed your mind before handing the code out? Revoke it, and the share stays shut.
 
-![A PacShare waiting for release, with its release code and a revoke button](art/screenshots/pacshare.webp)
+Everything about a share is behind one **Settings** button. When it's ready, you see what to send, in order: the link or QR code, the passwords, then the release code.
+
+![A finished PacShare: the link with its QR code, the two passwords, and the release code to hand out last](art/screenshots/pacshare.webp)
+
+### Lend a login, not your notebook
+
+Press **Share** on a login, a Wi-Fi network or a 2FA code, and choose how: encrypted chat to a friend, or a PacShare for anyone. Your friend can copy a login or save it to their own vault.
+
+A **2FA code** is shared for as long as you choose, from a few minutes to a few hours. They see the live code and a countdown, and then it's over. The secret behind it never leaves your vault.
+
+![An encrypted chat with a shared login and a live 2FA code that counts down](art/screenshots/shared.webp)
 
 ### Chat that only two people can read
 
@@ -106,10 +122,11 @@ Psst: try poking the skull. Five times.
 | | |
 |---|---|
 | **Encrypt** | Text and files with AES-GCM, XChaCha20-Poly1305, AES-CBC + HMAC or RSA-4096 hybrid. |
-| **Vault** | Authenticator codes (TOTP, with QR codes) with starred favourites, logins, secure notes, RSA keys, one search for all of them, and import from other password managers |
-| **PacShare** | A link or a `.pacshare` file, two passwords, a release code, and an optional authenticator code |
+| **Vault** | Authenticator codes (TOTP, with QR codes) with starred favourites, logins, Wi-Fi networks with a QR code to join, secure notes, RSA keys, one search for all of them, and import from other password managers |
+| **Sharing from the vault** | Logins, Wi-Fi networks and time-limited 2FA codes, through encrypted chat or PacShare |
+| **PacShare** | A link, a QR code or a `.pacshare` file, two passwords, a release code, and an optional authenticator code |
 | **Secure Chat Share** | Encrypted messages, small files in chat, live transfers for big ones, and `.pacmsg` packages for later |
-| **Passwords** | A generator with a strength estimate and synced settings, in Tools, in the login form and beside a share's passwords |
+| **Passwords** | A generator with a strength estimate and synced settings, in Tools, in the login and Wi-Fi forms and in a share's password boxes |
 | **Quick 2FA code** | A code from a pasted secret or `otpauth://` link, without saving it |
 | **Safety net** | A recovery code, encrypted backups and device management |
 | **For everyone** | Phone and desktop, full keyboard control, screen reader support, reduced motion |
@@ -167,7 +184,7 @@ The Gitea workflow `.gitea/workflows/build-web-zip.yml` runs the same steps, the
 ## Repository layout
 
 ```
-crates/paccrypt-core/   Rust crypto: text and file formats, profile and keyring, TOTP, PacShare, chat envelopes
+crates/paccrypt-core/   Rust crypto: text and file formats, profile and keyring, TOTP, Wi-Fi codes, PacShare, chat envelopes, shared vault entries
 crates/paccrypt-wasm/   wasm-bindgen bindings; secrets stay behind handles
 web/                    React app, Patchwork wrapper, dev SDK mock, Playwright tests, patchwork.json
 art/                    the cover, badges and screenshots, with the scripts that draw them

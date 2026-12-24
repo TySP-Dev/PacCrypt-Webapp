@@ -8,7 +8,7 @@ This page explains each scanner flag you will see, what data goes where, and how
 
 ### Password fields
 
-PacCrypt has password and secret inputs in seven places:
+PacCrypt has password and secret inputs in eight places:
 
 | Where | What the password is for |
 |---|---|
@@ -17,6 +17,7 @@ PacCrypt has password and secret inputs in seven places:
 | Share → PacShare | The **pickup and encryption passwords** of a share. **Generate** fills them with random ones and shows them. |
 | Share → Open | The same two passwords, typed by the recipient. |
 | Vault → Logins | An entry in the player's own **password vault**, stored encrypted. **Generate** fills it with a random password and shows it. |
+| Vault → Wi-Fi | The password of a **Wi-Fi network** the player saves, stored encrypted. PacCrypt never connects to a network. It only shows a QR code that a phone can scan. |
 | Tools → Quick 2FA code | An **authenticator secret** the player pastes to see its current code. It is never saved. |
 | Me → Backup | The password of an **encrypted backup file**. |
 
@@ -26,13 +27,17 @@ What leaves the browser is only ciphertext, in the player's own private Patchwor
 
 ### Clipboard access
 
-The **Copy** buttons (TOTP codes, saved usernames and passwords, generated passwords, PacShare links, ciphertext) write to the clipboard.
+The **Copy** buttons (TOTP codes, saved usernames and passwords, Wi-Fi names and passwords, entries a friend shared, generated passwords, PacShare links, ciphertext) write to the clipboard.
 
 For secrets, PacCrypt clears the clipboard after 30 seconds, and only if it still holds what PacCrypt wrote. It reads the clipboard once for that comparison. If the browser denies the read, nothing is cleared, and nothing else happens. PacCrypt never reads the clipboard at any other time.
 
 ### Importing passwords
 
 Vault → Logins → **Import** reads a file the player exported from their old password manager. It is parsed in the browser, the player confirms what was found, and the logins are saved encrypted in their own vault. The file is never uploaded.
+
+### Sharing passwords
+
+**Share** on a login, a Wi-Fi network or a 2FA code sends that one entry to a friend the player picks, in an end-to-end encrypted chat message, or puts it in a PacShare protected by two passwords. Nothing is shared without the player pressing Send or Create share. A 2FA code is shared as a list of codes for a limited time, never as the secret.
 
 ### File downloads
 
@@ -74,10 +79,10 @@ The first friends or chat call shows Patchwork's consent prompt. If the player r
 
 1. **Create a profile:** open the game. Type a passphrase of four or more words, twice, then press **Create**. Note the recovery code, type its last four characters, and press **Done**.
 2. **Encrypt:** on Tools → Encrypt, type some text and a password (or press **Fill** to use the generated one, after copying it from the generator above), then press **Encrypt**. Copy the ciphertext, switch to **Decrypt**, paste it, and decrypt it with the same password.
-3. **Authenticator:** on Vault → Authenticator → **Add**, paste the secret `JBSWY3DPEHPK3PXP` and press **Add**. A 6-digit code appears and refreshes every 30 s.
+3. **Authenticator:** on Vault → Codes, press **Enter secret**, paste `JBSWY3DPEHPK3PXP` and press **Add**. A 6-digit code appears and refreshes every 30 s.
 4. **Quick 2FA code:** on Tools, paste the same secret into **Quick 2FA code** and press **Get code**. It shows the same code as the vault.
-5. **PacShare:** on Share → Send, type some text, set the two passwords, and press **Build**. Copy the link. Open it in a private window, or with Share → Open, and enter the passwords and the release code shown in "My shares".
-6. **Lock:** press **Lock now** in the profile card (on small screens, the lock button at the top), or press Esc three times quickly. Unlock with the passphrase.
+5. **PacShare:** on Share → Send, open **Settings** and choose **Text**. Type some text, press **Generate** in both password fields, then **Create share**. Copy the link, the passwords and the release code from the finished screen. Open it in a private window, or with Share → Open, and enter them. "My shares" also shows the release code.
+6. **Lock:** press the padlock in the profile card (on small screens, at the top), or press Esc three times quickly. Unlock with the passphrase.
 7. **Arcade:** on Tools → Arcade, press **Play**. Use the arrow keys, swipe, or the on-screen pad. Press **End run** to post a score.
 8. **Chat Share** needs two accounts that are friends. It can be skipped in a single-account review.
 

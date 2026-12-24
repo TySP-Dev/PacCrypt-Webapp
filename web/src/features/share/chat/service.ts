@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import { crypto } from '../../../crypto/client';
 import { describeError } from '../../../crypto/rpc';
-import type { ChatContent, ChatOpened, PublicIdentity } from '../../../crypto/types';
+import type { ChatContent, ChatOpened, PublicIdentity, SharedItem } from '../../../crypto/types';
 import { describePwError, pw, PwError, sdk, toPwError } from '../../../patchwork/pw';
 import type { PwChatMessage, PwFriend } from '../../../patchwork/types';
 import { usePlatform } from '../../../patchwork/store';
@@ -244,8 +244,11 @@ async function decryptMsg(peer: string, key: string, id: string): Promise<boolea
       return false;
     }
     addMsg(peer, { ...base, content });
-    // Only an incoming, valid, new offer keeps its transfer key; drop every other handle.
-    const kept = !p.mine && content.kind === 'offer' && handleOffer(peer, content);
+    // A shared entry stays while it is on screen, and an incoming, valid, new offer keeps its transfer
+    // key. Drop every other handle.
+    const shared = !!content.item && content.keyHandle != null;
+    if (shared) dropAtEnd({ handle: content.keyHandle!, view: content.item! });
+    const kept = shared || (!p.mine && content.kind === 'offer' && handleOffer(peer, content));
     if (content.keyHandle != null && !kept) void crypto.keyDrop(content.keyHandle).catch(() => undefined);
     return content.kind !== 'offer'; // a new offer has its own notification
   } catch (e) {
@@ -547,12 +550,46 @@ export async function sendContent(peer: string, content: Omit<ChatContent, 'sent
   logActivity('share', `Sent an encrypted ${content.kind === 'file' ? 'file' : 'message'} to @${peer}`);
 }
 
+/** Sends a vault entry. WASM reads and encrypts it; for a 2FA code, only its codes for `minutes`. */
+export async function sendItem(peer: string, id: string, minutes: number, title: string) {
+  const { conv, pub } = await readyToSend(peer);
+  const max = useSettings.getState().settings.chatMaxChunks;
+  const sealed = await crypto.chatSealItem(me(), peer, pub, id, minutes, max, Date.now());
+  const { handle, view } = sealed.copy;
+  dropAtEnd(sealed.copy);
+  await post(peer, conv, sealed, {
+    kind: sealed.kind,
+    text: '',
+    name: '',
+    mime: '',
+    data: '',
+    keyHandle: handle,
+    item: view,
+  });
+  void unlockAchievement('secure-message');
+  logActivity('share', `Shared ${title} with @${peer} in encrypted chat`);
+}
+
+/** Timed codes leave memory when their time is up, also while no one is looking at them. */
+const ending = new Set<ReturnType<typeof setTimeout>>();
+function dropAtEnd({ handle, view }: SharedItem) {
+  if (view.type !== 'code') return;
+  const t = setTimeout(
+    () => {
+      ending.delete(t);
+      void crypto.keyDrop(handle).catch(() => undefined);
+    },
+    Math.min(Math.max(0, view.end - Date.now()), 2 ** 31 - 1),
+  );
+  ending.add(t);
+}
+
 /** Shows a sealed message in the conversation and sends it. */
 async function post(
   peer: string,
   conv: string,
   sealed: { msgId: string; lines: string[] },
-  content: Omit<ChatContent, 'sent'>,
+  content: Omit<ChatContent, 'sent'> & Partial<ChatOpened>,
 ) {
   // Show it straight away; the queue paces the actual sends.
   seenMsg.add(`${me()}:${sealed.msgId}`);
@@ -562,7 +599,7 @@ async function post(
     mine: true,
     at: Date.now(),
     chunks: sealed.lines.length,
-    content: { ...content, sent: Date.now(), keyHandle: null },
+    content: { keyHandle: null, ...content, sent: Date.now() },
   });
   try {
     await enqueue(conv, sealed.lines);
@@ -571,6 +608,7 @@ async function post(
     useChat.setState((s) => ({
       msgs: { ...s.msgs, [peer]: (s.msgs[peer] ?? []).filter((x) => x.id !== sealed.msgId) },
     }));
+    if (content.keyHandle != null) void crypto.keyDrop(content.keyHandle).catch(() => undefined);
     throw e;
   }
 }
@@ -669,5 +707,7 @@ onLock(() => {
   opened.clear();
   queue.length = 0;
   sharing.clear();
+  for (const t of ending) clearTimeout(t); // the handles are gone, and numbers can start over
+  ending.clear();
   useChat.setState({ status: 'idle', msgs: {}, cardSent: {}, older: {}, active: null, error: null });
 });

@@ -1,0 +1,122 @@
+import type { QrMatrix, ShareCreated } from '../../crypto/types';
+import { reveal } from '../../account/profile';
+import { fmtBytes, saveBlob } from '../../app/download';
+import { Pix } from '../../components/Pix';
+import { SecretRow, ValueRow } from '../../components/SecretRow';
+import { Qr } from '../vault/Qr';
+import { fmtExpiry } from './fragment';
+
+export interface MadeShare extends ShareCreated {
+  link: string;
+  qr: QrMatrix | null;
+  release: boolean;
+  /** When it stops working, in plain words. */
+  until: string;
+  /** Generated passwords. They are in this screen's memory and nowhere else. */
+  kept: { label: string; pw: string }[];
+}
+
+export const untilText = (expires: number, minutes: number) =>
+  minutes
+    ? `Until ${new Date(expires).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+    : expires
+      ? `Expires ${fmtExpiry(expires)}`
+      : 'Never expires';
+
+/** The finished share: what to send, and what to hand over some other way. */
+export function ShareReady({ made, onDone }: { made: MadeShare; onDone: () => void }) {
+  const file = `${made.shareId}.pacshare`;
+  return (
+    <div id="psMade" className="ready">
+      <div className="row">
+        <span className="tick" aria-hidden="true">
+          <Pix id="check" size={24} />
+        </span>
+        <div className="grow state">
+          <b role="status">Your share is ready</b>
+          <div className="row wrap">
+            <span className="pill sid">{made.shareId}</span>
+            <span className="pill">{made.until}</span>
+            {made.release && <span className="pill warn">needs a release code</span>}
+          </div>
+        </div>
+      </div>
+
+      <section>
+        <span className="label">1 · Send this</span>
+        <div className={made.qr ? 'sendthis' : undefined}>
+          <div className="stackrows">
+            {made.link ? (
+              <ValueRow
+                id="psLink"
+                label="Link"
+                value={made.link}
+                copied="Link copied (no passwords or release code in it)"
+              />
+            ) : (
+              <ValueRow
+                label={`File · ${fmtBytes(made.size)}`}
+                value={file}
+                action={
+                  <button className="btn sm" onClick={() => saveBlob(made.blob, file)}>
+                    Save again
+                  </button>
+                }
+              />
+            )}
+            {made.link && (
+              <button className="btn sm ghost" onClick={() => saveBlob(made.blob, file)}>
+                Save .pacshare
+              </button>
+            )}
+            <p className="tiny dim">
+              {made.link
+                ? 'Everything is inside the link, encrypted. It never reaches a server, and the passwords and release code are not in it.'
+                : 'Send the file any way you like. If no download appeared, Patchwork blocked it: open PacCrypt with Direct play and try again.'}
+            </p>
+          </div>
+          {made.qr && <Qr m={made.qr} label={`QR code for share ${made.shareId}`} caption="Scan to open" />}
+        </div>
+      </section>
+
+      <section>
+        <span className="label">2 · Send the passwords another way</span>
+        {made.kept.length > 0 && (
+          <div className="pair" id="psKept">
+            {made.kept.map((k) => (
+              <SecretRow
+                key={k.label}
+                label={k.label}
+                load={() => Promise.resolve(k.pw)}
+                copied={`Copied the ${k.label.toLowerCase()}`}
+              />
+            ))}
+          </div>
+        )}
+        <p className="tiny dim">
+          {made.kept.length > 0
+            ? "Copy the generated passwords now. They aren't saved, and the share can't be opened without them."
+            : "The share can't be opened without the two passwords you typed, and they aren't saved."}
+        </p>
+      </section>
+
+      {made.release && (
+        <section>
+          <span className="label">3 · Hand this out last</span>
+          <SecretRow
+            label="Release code"
+            load={() => reveal('vault', made.itemId, 'releaseCode')}
+            copied="Copied the release code"
+          />
+          <p className="tiny dim">
+            Give it to them when they ask for it. It stays in your vault, under My shares.
+          </p>
+        </section>
+      )}
+
+      <button className="btn sm y" id="psAgain" onClick={onDone}>
+        Make another share
+      </button>
+    </div>
+  );
+}

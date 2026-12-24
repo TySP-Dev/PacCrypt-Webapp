@@ -4,9 +4,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 
 const SECRET = 'JBSWY3DPEHPK3PXP';
-const stars = (page: Page) => page.locator('#totp .star');
+const stars = (page: Page) => page.locator('#totp .star[aria-pressed]');
 const starOf = (page: Page, issuer: string) =>
-  page.locator('#totp .starred', { hasText: issuer }).locator('.star');
+  page.locator('#totp .starred', { hasText: issuer }).locator('.star[aria-pressed]');
 
 test('header: each control shows once, wherever it fits', async ({ page, isMobile }) => {
   await openApp(page);

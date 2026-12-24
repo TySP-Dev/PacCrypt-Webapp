@@ -18,6 +18,8 @@ pub enum Slot {
     Secret(zeroize::Zeroizing<Vec<u8>>),
     /// A pasted authenticator secret, for a code that isn't saved anywhere.
     Totp(Box<paccrypt_core::totp::Account>),
+    /// A vault entry someone shared.
+    Item(Box<paccrypt_core::item::Shared>),
     /// A PacShare opened with its pickup password, with the share's bytes.
     Share(Box<(paccrypt_core::pacshare::Opened, Vec<u8>)>),
 }

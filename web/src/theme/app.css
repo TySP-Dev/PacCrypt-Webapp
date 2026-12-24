@@ -1,6 +1,11 @@
 /* Additions on top of arcade.css (mock 7) for the React app. */
 :root {
   --accent: #ffd400;
+  /* One scrollbar for the whole app. The colour is inherited, the width isn't. */
+  scrollbar-color: rgba(34, 243, 255, 0.45) transparent;
+}
+:where(*) {
+  scrollbar-width: thin;
 }
 .boot {
   display: grid;

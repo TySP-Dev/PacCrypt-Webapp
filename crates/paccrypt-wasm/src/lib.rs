@@ -19,6 +19,7 @@ use wasm_bindgen::prelude::*;
 mod account;
 mod chat;
 mod handles;
+mod item;
 mod share;
 mod vault;
 

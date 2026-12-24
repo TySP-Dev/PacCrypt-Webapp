@@ -3,7 +3,9 @@
 
 use crate::account::with_profile;
 use crate::handles::{insert, with, Slot};
+use crate::item::{receive, shared};
 use crate::{js_err, to_js, JsResult};
+use paccrypt_core::item::Shared;
 use paccrypt_core::kdf::Argon2Params;
 use paccrypt_core::pacshare::{self, Options};
 use paccrypt_core::{Algorithm, Error};
@@ -56,8 +58,42 @@ pub fn profile_pacshare_create(
     link_max: u32,
     now: f64,
 ) -> JsResult<JsValue> {
-    let o: CreateOpts =
-        serde_wasm_bindgen::from_value(opts).map_err(|e| JsError::new(&format!("invalid: {e}")))?;
+    create(data, &options(opts)?, mem_mib, link_max, now)
+}
+
+fn options(opts: JsValue) -> JsResult<CreateOpts> {
+    serde_wasm_bindgen::from_value(opts).map_err(|e| JsError::new(&format!("invalid: {e}")))
+}
+
+/// A share of the vault entry `id`. For an authenticator account it holds only the codes for the
+/// next `minutes`, never its secret, and ends with them.
+#[wasm_bindgen]
+pub fn profile_pacshare_create_item(
+    id: &str,
+    minutes: u32,
+    opts: JsValue,
+    mem_mib: u32,
+    link_max: u32,
+    now: f64,
+) -> JsResult<JsValue> {
+    let mut o = options(opts)?;
+    let entry = shared(id, minutes, 8 * 60, now)?;
+    o.kind = entry.kind().into();
+    // The pickup password alone shows this, so it says what is inside and not whose it is.
+    o.name = match &entry {
+        Shared::Login { .. } => "Login",
+        Shared::Wifi { .. } => "Wi-Fi network",
+        Shared::Code { .. } => "2FA code",
+    }
+    .into();
+    o.mime = "application/json".into();
+    if let Shared::Code { timed, .. } = &entry {
+        o.expires = (timed.end * 1000) as f64;
+    }
+    create(&entry.to_bytes().map_err(js_err)?, &o, mem_mib, link_max, now)
+}
+
+fn create(data: &[u8], o: &CreateOpts, mem_mib: u32, link_max: u32, now: f64) -> JsResult<JsValue> {
     let alg = Algorithm::parse(&o.alg).map_err(js_err)?;
     let c = pacshare::create(
         data,
@@ -84,6 +120,11 @@ pub fn profile_pacshare_create(
     } else {
         "file"
     };
+    if o.kind == "code" && delivery != "link" {
+        return Err(js_err(Error::invalid(
+            "that is too long for a link; choose less time",
+        )));
+    }
     let item = json!({
         "type": "share",
         "shareId": c.share_id,
@@ -196,4 +237,18 @@ pub fn pacshare_decrypt(handle: u32, encryption_password: &str, release_code: &s
         }
         _ => Err(Error::invalid("not an open share")),
     })
+}
+
+/// The final step for a shared vault entry: it stays in here, and the page gets a view of it.
+#[wasm_bindgen]
+pub fn pacshare_open_item(handle: u32, encryption_password: &str, release_code: &str) -> JsResult<JsValue> {
+    let r = with(handle, |s| match s {
+        Slot::Share(b) => {
+            let code = (!release_code.trim().is_empty()).then_some(release_code);
+            let data = b.0.decrypt(&b.1, encryption_password, code)?;
+            Ok((b.0.meta.kind.clone(), data))
+        }
+        _ => Err(Error::invalid("not an open share")),
+    })?;
+    to_js(&receive(&r.0, &r.1).map_err(js_err)?)
 }

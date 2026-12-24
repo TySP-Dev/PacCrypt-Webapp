@@ -16,6 +16,7 @@ const vault = [
   { id: '3', type: 'rsa', name: 'Work key' },
   { id: '4', type: 'share', label: 'pixelfox' },
   { id: '5', type: 'identity' },
+  { id: '7', type: 'wifi', name: 'Arcade Lounge', note: 'by the attic stairs', password: true },
 ] as unknown as Item[];
 const notes = [{ id: '6', title: 'Router', body: 'in the attic', tags: ['home'] }] as unknown as Item[];
 const ids = (q: string) =>
@@ -26,7 +27,8 @@ const ids = (q: string) =>
 describe('vault search', () => {
   it('looks through every kind', () => {
     expect(ids('PixelFox')).toEqual(['1', '2']);
-    expect(ids('attic')).toEqual(['6']);
+    expect(ids('attic')).toEqual(['7', '6']);
+    expect(ids('lounge')).toEqual(['7']);
     expect(ids('home')).toEqual(['6']);
     expect(ids('work')).toEqual(['3']);
     expect(ids('old')).toEqual(['2']);

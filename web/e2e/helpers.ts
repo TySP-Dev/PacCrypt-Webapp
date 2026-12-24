@@ -39,7 +39,7 @@ export async function unlock(page: Page, pass: string) {
   await expect(page.locator('#dock')).toBeVisible();
 }
 
-export async function pane(page: Page, name: 'codes' | 'logins' | 'notes' | 'keys') {
+export async function pane(page: Page, name: 'codes' | 'logins' | 'wifi' | 'notes' | 'keys') {
   await openTab(page, 'vault');
   await page.locator(`#vseg [data-pane="${name}"]`).click();
 }
@@ -79,15 +79,45 @@ export async function addNote(page: Page, title: string, body: string) {
   await expect(page.locator('#notes .note', { hasText: title })).toBeVisible();
 }
 
+/** Sets up the PacShare form through its Settings panel, and closes the panel again. */
+export async function shareSettings(
+  page: Page,
+  o: { kind?: 'File' | 'Text'; release?: boolean; totp?: boolean },
+) {
+  await page.locator('#psSettingsBtn').click();
+  const panel = page.locator('#psSettings');
+  if (o.kind) await panel.getByRole('radio', { name: o.kind }).click();
+  // The checkbox itself is invisible: its label is what a player presses.
+  for (const [id, want] of [
+    ['#psRelease', o.release],
+    ['#psTotp', o.totp],
+  ] as const)
+    if (want !== undefined && (await panel.locator(id).isChecked()) !== want)
+      await panel.locator(`label:has(${id})`).click();
+  await page.locator('#psSettingsBtn').click();
+  await expect(panel).toHaveCount(0);
+}
+
+export async function addWifi(page: Page, name: string, password: string) {
+  await pane(page, 'wifi');
+  await page
+    .locator('#wifiNew')
+    .or(page.locator('#s-vault').getByRole('button', { name: '+ Add a network' }))
+    .click();
+  await page.locator('#wifiName').fill(name);
+  await page.locator('#wifiPass').fill(password);
+  await page.locator('#wifiSave').click();
+  await expect(page.locator('#wifi li', { hasText: name })).toBeVisible();
+}
+
 /** Makes a text share and returns its link fragment (`#ps1.…`). */
 export async function textShare(page: Page, text: string, opts: { release?: boolean; note?: string } = {}) {
   await openTab(page, 'share');
-  await page.getByRole('radio', { name: 'Text' }).click();
+  await shareSettings(page, { kind: 'Text', release: opts.release });
   await page.locator('#psText').fill(text);
   await page.locator('#psPickup').fill('pickup-pass-1');
   await page.locator('#psEnc').fill('encrypt-pass-22');
   if (opts.note) await page.getByLabel('Note for the recipient').fill(opts.note);
-  if (opts.release === false) await page.locator('label:has(#psRelease)').click();
   await page.locator('#psBuild').click();
   const link = (await page.locator('#psLink').textContent())!;
   return link.slice(link.indexOf('#'));

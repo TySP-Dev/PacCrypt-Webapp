@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { deleteItem, logActivity, putItem, reveal, useProfile, type Item } from '../../account/profile';
 import { EmptyState } from '../../components/EmptyState';
 import { HoldButton } from '../../components/HoldButton';
-import { copyText } from '../../app/clipboard';
+import { SecretRow, ValueRow } from '../../components/SecretRow';
 import { describeError } from '../../crypto/rpc';
-import { toast } from '../../state/toasts';
 import { PasswordField, usePasswordField } from '../passwords/PasswordField';
 import { GeneratorOptions } from '../passwords/GeneratorOptions';
 import { colorFor } from './codes';
 import { ImportFile } from './ImportFile';
 import { clearOpen, peekOpen } from './open';
+import { ShareItem } from './ShareItem';
 import { hasPendingPassword, takePendingPassword } from './pending';
 
 function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) {
@@ -44,7 +44,7 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
     }
   };
   return (
-    <div className="sub" style={{ padding: 12 }} id="loginForm">
+    <div className="sub entryform" id="loginForm">
       <div className="pair">
         <input
           ref={name}
@@ -82,7 +82,7 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
         </div>
       </div>
       {settings && (
-        <div className="sub" style={{ padding: 12, marginTop: 8 }} id="loginGenPanel">
+        <div className="sub genpanel" id="loginGenPanel">
           <GeneratorOptions onChange={password.refresh} />
         </div>
       )}
@@ -91,12 +91,11 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
         ref={note}
         className="field"
         rows={2}
-        style={{ marginTop: 8 }}
         placeholder="Note (optional)"
         aria-label="Note"
         defaultValue={String(item?.note ?? '')}
       />
-      <div className="row" style={{ marginTop: 10 }}>
+      <div className="row formacts">
         <button className="btn pri sm" id="loginSave" onClick={() => void save()}>
           Save
         </button>
@@ -126,19 +125,8 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
 }
 
 export function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
-  const [shown, setShown] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
   const n = String(it.name ?? 'Login');
-  const user = String(it.username ?? '');
-  const copy = async () => {
-    const pw = await reveal('vault', it.id, 'password').catch(() => '');
-    if (pw) await copyText(pw, { label: `Copied the ${n} password`, clearAfterMs: 30_000 });
-    else toast(`${n} has no password saved.`, { kind: 'warn' });
-  };
-  const toggle = async () => {
-    if (shown !== null) return setShown(null);
-    setShown(await reveal('vault', it.id, 'password'));
-    setTimeout(() => setShown(null), 15_000);
-  };
   const about = [
     String(it.url ?? '')
       .replace(/^https?:\/\/(www\.)?/, '')
@@ -158,51 +146,28 @@ export function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
           </div>
           {about.length > 0 && <div className="u">{about.join(' · ')}</div>}
         </div>
+        <button
+          className="btn sm ghost"
+          aria-expanded={sharing}
+          onClick={() => setSharing(!sharing)}
+          aria-label={`Share ${n}`}
+        >
+          Share
+        </button>
         <button className="btn sm ghost" onClick={onEdit} aria-label={`Edit ${n}`}>
           Edit
         </button>
       </div>
       <div className="pair">
-        <div className="cred">
-          <span className="k">Username</span>
-          <span className="v" data-tip={user || undefined}>
-            {user || <span className="dim">None</span>}
-          </span>
-          {user && (
-            <button
-              className="btn sm"
-              aria-label="Copy username"
-              onClick={() => void copyText(user, { label: `Copied the ${n} username` })}
-            >
-              Copy
-            </button>
-          )}
-        </div>
-        <div className="cred">
-          <span className="k">Password</span>
-          <span
-            className={shown === null ? 'v' : 'v shown'}
-            data-pw
-            tabIndex={shown === null ? undefined : 0}
-          >
-            {it.password ? (shown ?? '••••••••') : <span className="dim">None</span>}
-          </span>
-          {!!it.password && (
-            <>
-              <button
-                className="linkish"
-                onClick={() => void toggle()}
-                aria-label={shown !== null ? 'Hide password' : 'Show password'}
-              >
-                {shown !== null ? 'Hide' : 'Show'}
-              </button>
-              <button className="btn sm" aria-label="Copy password" onClick={() => void copy()}>
-                Copy
-              </button>
-            </>
-          )}
-        </div>
+        <ValueRow label="Username" value={String(it.username ?? '')} copied={`Copied the ${n} username`} />
+        <SecretRow
+          label="Password"
+          has={!!it.password}
+          load={() => reveal('vault', it.id, 'password')}
+          copied={`Copied the ${n} password`}
+        />
       </div>
+      {sharing && <ShareItem it={it} title={n} onDone={() => setSharing(false)} />}
     </li>
   );
 }
@@ -210,7 +175,7 @@ export function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
 export function Logins() {
   const vault = useProfile((s) => s.items.vault);
   const [editing, setEditing] = useState<Item | 'new' | 'import' | null>(() =>
-    hasPendingPassword() ? 'new' : (vault.find((i) => i.id === peekOpen()) ?? null),
+    hasPendingPassword() ? 'new' : (vault.find((i) => i.type === 'login' && i.id === peekOpen()) ?? null),
   );
   useEffect(() => {
     clearOpen();

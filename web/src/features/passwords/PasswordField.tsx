@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
-import { Icon } from '../../app/Sprite';
-import { copyText } from '../../app/clipboard';
+import { SettingsButton } from '../../components/SettingsButton';
 import { describeError } from '../../crypto/rpc';
 import { toast } from '../../state/toasts';
 import { makePassword } from './generator';
@@ -55,31 +54,25 @@ export function usePasswordField(initial: string | null = null) {
   };
 }
 
-/** A password field with Generate and a settings button. The settings themselves go where the caller wants. */
+/** A password field with Generate inside it, and a settings button if the caller has a panel for it. */
 export function PasswordField({
   field,
   id,
   label,
   placeholder,
-  settings,
+  settings = false,
   onSettings,
-  stack,
-  copy,
 }: {
   field: ReturnType<typeof usePasswordField>;
   id: string;
   label: string;
   placeholder?: string;
-  settings: boolean;
-  onSettings: () => void;
-  /** Buttons under the field, for narrow columns. */
-  stack?: boolean;
-  /** Offer to copy a generated password, when nothing else will keep it. */
-  copy?: boolean;
+  settings?: boolean;
+  onSettings?: () => void;
 }) {
-  const { input, initial, visible, generated, generate, typed } = field;
+  const { input, initial, visible, generate, typed } = field;
   return (
-    <div className={`withbtns two${stack ? ' stack' : ''}`}>
+    <div className={`withbtns ${onSettings ? 'two' : 'wideb'}`}>
       <input
         ref={input}
         className="field"
@@ -101,28 +94,14 @@ export function PasswordField({
         >
           Generate
         </button>
-        {copy && generated && (
-          <button
-            className="btn sm"
-            id={`${id}Copy`}
-            aria-label={`Copy: ${label}`}
-            onClick={() =>
-              void copyText(input.current?.value ?? '', { label: `Copied: ${label}`, clearAfterMs: 30_000 })
-            }
-          >
-            Copy
-          </button>
+        {onSettings && (
+          <SettingsButton
+            id={`${id}Opts`}
+            label={`Password settings: ${label}`}
+            open={settings}
+            onClick={onSettings}
+          />
         )}
-        <button
-          className="btn sm ghost sq"
-          id={`${id}Opts`}
-          data-tip="Password settings"
-          aria-label={`Password settings: ${label}`}
-          aria-expanded={settings}
-          onClick={onSettings}
-        >
-          <Icon id="sliders" small />
-        </button>
       </span>
     </div>
   );

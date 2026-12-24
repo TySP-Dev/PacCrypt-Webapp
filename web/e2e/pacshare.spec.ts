@@ -1,4 +1,4 @@
-import { hold } from './helpers';
+import { hold, shareSettings } from './helpers';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { test, expect, openApp, openTab } from './fixtures';
 import type { Page } from '@playwright/test';
@@ -8,8 +8,9 @@ async function createShare(
   o: { text?: string; file?: string; release?: boolean; totp?: boolean },
 ) {
   await openTab(page, 'share');
+  const kind = o.text !== undefined ? 'Text' : 'File';
+  await shareSettings(page, { kind, release: o.release, totp: o.totp });
   if (o.text !== undefined) {
-    await page.getByRole('radio', { name: 'Text' }).click();
     await page.locator('#psText').fill(o.text);
   } else {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#psPick').click()]);
@@ -17,8 +18,6 @@ async function createShare(
   }
   await page.locator('#psPickup').fill('pickup-pass-1');
   await page.locator('#psEnc').fill('encrypt-pass-22');
-  if (o.release === false) await page.locator('label:has(#psRelease)').click();
-  if (o.totp) await page.locator('label:has(#psTotp)').click();
 }
 
 async function releaseCode(page: Page, shareId: string) {

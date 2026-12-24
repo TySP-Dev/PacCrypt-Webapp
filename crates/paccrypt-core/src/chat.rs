@@ -179,7 +179,7 @@ fn pub32(s: &str) -> Result<[u8; 32]> {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Content {
-    /// "text" or "file"
+    /// "text", "file", "offer", "offer-end", "item" (a vault entry) or "code" (timed codes)
     pub kind: String,
     #[serde(default)]
     pub text: String,

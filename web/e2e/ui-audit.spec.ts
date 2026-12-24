@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, openApp, openTab } from './fixtures';
-import { addLogin, addNote, addTotp, lock, pane, textShare } from './helpers';
+import { addLogin, addNote, addTotp, addWifi, lock, pane, textShare } from './helpers';
 import type { Page } from '@playwright/test';
 
 /**
@@ -42,7 +42,7 @@ function measure(page: Page) {
       const s = getComputedStyle(e);
       return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.opacity !== '0';
     };
-    const skip = (e: Element) => !!e.closest('[aria-hidden="true"], [role="img"], svg, .sr, .deck, .lpcard');
+    const skip = (e: Element) => !!e.closest('[aria-hidden="true"], [role="img"], svg, .sr, .deck');
     const scroller = (e: Element) => {
       for (let p = e.parentElement; p; p = p.parentElement)
         if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return true;
@@ -165,6 +165,24 @@ function measure(page: Page) {
       if (last && g.getBoundingClientRect().right - last.right > 24)
         out.push(`hole at the end of ${name(g)}`);
     }
+    // Buttons inside fields: one height, and the same distance from the right edge.
+    const inField = all
+      .filter((e) => e.matches('.withbtns .in') && getComputedStyle(e).position === 'absolute')
+      .map((e) => {
+        const last = e.lastElementChild!.getBoundingClientRect();
+        const field = e.parentElement!.getBoundingClientRect();
+        return `${Math.round(last.height)}/${Math.round(field.right - last.right)}`;
+      });
+    if (new Set(inField).size > 1) out.push(`buttons in fields differ: ${inField.join(', ')}`);
+    // Rows for a value or a secret are one height, and their buttons end at one edge.
+    const rows = all
+      .filter((e) => e.matches('.cred'))
+      .map((e) => {
+        const r = e.getBoundingClientRect();
+        const b = e.querySelector('.btn')?.getBoundingClientRect();
+        return `${Math.round(r.height)}/${b ? Math.round(r.right - b.right) : 12}`;
+      });
+    if (new Set(rows).size > 1) out.push(`value rows differ: ${rows.join(', ')}`);
     // 9. Buttons of one kind look the same.
     for (const kind of ['.btn:not(.sm)', '.btn.sm', '.ibtn']) {
       const looks = new Set(
@@ -207,7 +225,7 @@ for (const [width, height] of WIDTHS) {
         await openTab(page, t);
         await check(`${state} ${t}`);
       }
-      for (const p of ['codes', 'logins', 'notes', 'keys'] as const) {
+      for (const p of ['codes', 'logins', 'wifi', 'notes', 'keys'] as const) {
         await pane(page, p);
         await check(`${state} vault/${p}`);
       }
@@ -224,10 +242,19 @@ for (const [width, height] of WIDTHS) {
     );
     await page.getByRole('button', { name: 'Show password' }).click();
     await check('password shown');
+    await addWifi(page, 'The Very Long Arcade Lounge WiFi', 'insert-coin-to-continue');
+    await page.getByRole('button', { name: /^QR code for/ }).click();
+    await page.getByRole('button', { name: /^Share The Very/ }).click();
+    await page.locator('.shareitem .friend').first().waitFor();
+    await check('wifi, sharing');
     await addNote(page, 'Jam server', `ports 22, 8080 ${'x'.repeat(90)}`);
     await addNote(page, 'Second', 'short');
     await addNote(page, 'Third', 'short');
     await textShare(page, 'hello');
+    await check('share ready');
+    await page.locator('#psAgain').click();
+    await page.locator('#psSettingsBtn').click();
+    await check('share settings');
     await page.locator('#shares').getByRole('button', { name: 'Show release code' }).click();
     await page.locator('[data-friend="ghostbyte"]').click();
     await page.locator('#compose').waitFor();
@@ -248,7 +275,7 @@ for (const [width, height] of WIDTHS) {
 
 test('every empty vault pane tells the player what to do next, with a button', async ({ page }) => {
   await openApp(page);
-  for (const p of ['codes', 'logins', 'notes', 'keys'] as const) {
+  for (const p of ['codes', 'logins', 'wifi', 'notes', 'keys'] as const) {
     await pane(page, p);
     await expect(page.locator('.vpane .empty-state'), p).toBeVisible();
     await expect(page.locator('.vpane .empty-state').getByRole('button').first(), p).toBeVisible();
@@ -261,6 +288,7 @@ test('populated screens pass WCAG A/AA at phone and desktop widths', async ({ pa
   await openApp(page);
   await addTotp(page, 'JBSWY3DPEHPK3PXP', 'GitHub', 'pixelfox');
   await addLogin(page, 'itch.io', 'fox', 'pw-pw-pw-1');
+  await addWifi(page, 'Arcade', 'insert-coin');
   await addNote(page, 'Note', 'body');
   await textShare(page, 'hello');
   const issues: string[] = [];

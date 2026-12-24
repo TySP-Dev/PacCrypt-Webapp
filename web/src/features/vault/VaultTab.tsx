@@ -8,12 +8,14 @@ import { Authenticator, CodeRow } from './Authenticator';
 import { LoginRow, Logins } from './Logins';
 import { NoteCard, Notes } from './Notes';
 import { Keys } from './Keys';
+import { Wifi, WifiRow } from './Wifi';
 import { openNext } from './open';
 import { searchVault } from './search';
 
 const PANES = [
-  ['codes', 'Authenticator'],
+  ['codes', 'Codes'],
   ['logins', 'Logins'],
+  ['wifi', 'Wi-Fi'],
   ['notes', 'Notes'],
   ['keys', 'Keys'],
 ] as const;
@@ -41,7 +43,9 @@ function Results({ query, onOpen }: { query: string; onOpen: (pane: Pane, id?: s
           {total ? `${total} found` : 'Nothing found'}
         </span>
       </div>
-      {!total && <p className="small dim">Nothing in your codes, logins, notes or keys matches “{query}”.</p>}
+      {!total && (
+        <p className="small dim">Nothing in your codes, logins, Wi-Fi, notes or keys matches “{query}”.</p>
+      )}
       {group(
         'Codes',
         found.codes,
@@ -57,6 +61,15 @@ function Results({ query, onOpen }: { query: string; onOpen: (pane: Pane, id?: s
         <ul className="list" id="logins">
           {found.logins.map((it) => (
             <LoginRow key={it.id} it={it} onEdit={() => onOpen('logins', it.id)} />
+          ))}
+        </ul>,
+      )}
+      {group(
+        'Wi-Fi',
+        found.wifi,
+        <ul className="list" id="wifi">
+          {found.wifi.map((it) => (
+            <WifiRow key={it.id} it={it} onEdit={() => onOpen('wifi', it.id)} />
           ))}
         </ul>,
       )}
@@ -109,7 +122,7 @@ export default function VaultTab() {
         <h2>
           <PixelText text="VAULT" px={5} />
         </h2>
-        <p>Your codes, logins, notes and keys. Only you can read them.</p>
+        <p>Your codes, logins, Wi-Fi, notes and keys. Only you can read them.</p>
       </div>
       <div className="search">
         <Icon id="search" small />
@@ -144,6 +157,7 @@ export default function VaultTab() {
         <div className="vpane" role="tabpanel">
           {pane === 'codes' && <Authenticator />}
           {pane === 'logins' && <Logins />}
+          {pane === 'wifi' && <Wifi />}
           {pane === 'notes' && <Notes />}
           {pane === 'keys' && <Keys />}
         </div>

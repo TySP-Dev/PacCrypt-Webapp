@@ -187,8 +187,10 @@ Every slot uses the same envelope: `{ v, kind, rev, nonce, ct }`. That lets `pat
 
 - **Personal home:** "Welcome back, *displayName*" with the Patchwork avatar, pinned tools, recent activity, **continue where you left off** (encrypted drafts), and the sync state per device.
 - **Personal look:** PacCrypt ships the **Arcade Pocket** design (mock 7). Accent colour, density and reduced motion are personal settings that sync. The profile already stores a theme id, so alternate themes can come later.
-- **Secure notes and snippets**, plus **saved logins**: the password generator can save straight into the vault, and the login form can generate a password itself. PacShare's pickup and encryption passwords have it too: a finished share offers to copy the generated ones, which are kept in memory only, until a new share, leaving the tab or a lock. They all share one generator, whose options (never a password) are the profile field `passwordOptions`. **Fill** puts the generated password into the encrypt text and files fields.
-- **Vault search** covers codes, logins, notes and keys at once, from any vault tab (`features/vault/search.ts`). It looks at names, usernames, websites, notes and tags, never at passwords or secrets, which stay in WASM.
+- **Secure notes and snippets**, plus **saved logins**: the password generator can save straight into the vault, and the login form can generate a password itself. The Wi-Fi form and PacShare's pickup and encryption passwords have it too: a finished share offers to show and copy the generated ones, which are kept in memory only, until a new share, leaving the tab or a lock. They all share one generator, whose options (never a password) are the profile field `passwordOptions`. **Fill** puts the generated password into the encrypt text and files fields.
+- **Wi-Fi networks** (`vault` items of `type: 'wifi'`): name, security, password, hidden and a note. **QR code** shows the standard `WIFI:` text, built and escaped in Rust (`wifi.rs`). The code contains the password, so it is only drawn when asked for.
+- **Sharing a vault entry:** **Share** on a login, a Wi-Fi network or a 2FA code asks how: encrypted chat (§6.6) or PacShare (§7.7).
+- **Vault search** covers codes, logins, Wi-Fi networks, notes and keys at once, from any vault tab (`features/vault/search.ts`). It looks at names, usernames, websites, notes and tags, never at passwords or secrets, which stay in WASM.
 - **Quick 2FA code** in Tools: the pasted secret goes straight to a WASM handle (`totp_open`). The handle is dropped on Clear, on leaving Tools and on lock, and nothing is written to any slot.
 - **Quick codes:** the desktop side panel shows up to 4 starred codes, or the 4 newest when none are starred. The starred ids are the profile field `quickCodes`.
 - **Import** from other password managers and authenticator apps: CSV with a header row, Bitwarden JSON, unencrypted Aegis, 2FAS, andOTP and Raivo exports, or a list of `otpauth://` links. The file is parsed in WASM (`import.rs`), which shows JS names only and saves nothing until the player confirms. Duplicates are skipped, and an import that doesn't fit the slot changes nothing. Zip and 1PUX files, encrypted exports and Google Authenticator transfer codes are refused with advice.
@@ -264,6 +266,19 @@ These come from the SDK docs, "Social" and "Multiplayer":
 - **Forward secrecy:** a fresh ephemeral key per message protects past messages if the **sender's** key leaks, but not if the **recipient's** identity key leaks. A ratchet (X3DH/Double Ratchet) is a possible later upgrade.
 - **Moderation:** Patchwork moderators can't read encrypted content. Usernames can still be reported (`pw.report`) and blocked (`pw.block`), and rate limits still apply. Confirm with Patchwork that E2EE payloads in chat are within policy (see §11).
 
+### 6.6 Shared vault entries
+
+- **Kinds:** `item` (a login or a Wi-Fi network) and `code` (a timed 2FA code). They are content kinds inside the normal envelope of §6.3, so its layout and keys don't change.
+- **Building:** Rust makes the payload from the entry's id and seals it (`item.rs`, `chat_seal_item`). JavaScript never handles the secret. Only the fields the recipient needs go in: never ids, dates or a 2FA secret.
+- **Timed 2FA codes** (`timed.rs`): the sender picks 5 minutes, 15 minutes, 1 hour, 4 hours or a number of minutes. The message carries only the codes for that period, so the time limit can't be bypassed: later codes were never sent. A modified client could read the period's codes ahead of time. The maximum is 4 hours, set by the size of a message.
+- **Receiving:** the opened entry stays behind a WASM handle, and the page gets a redacted view with **Show** and **Copy**. Logins and Wi-Fi networks can be saved to the vault as a new entry. A timed code can't be saved, and is dropped from memory when it ends.
+- **Checks:** unknown types and fields are refused, lengths are capped, everything is shown as text, and a website is never a link.
+- **No recall:** a sent entry can't be taken back. The Share panel says so.
+
+### 6.7 The conversation panel
+
+The messages scroll inside a panel of one size (420 px, or half the screen on phones), whatever is in it. It opens at the newest message and follows new ones, unless the player has scrolled up. Then **New messages** takes them down. Loading older messages keeps their place.
+
 ## 7. PacShare with direct play: sharing with people who have no Patchwork account
 
 Secure Chat Share (§6) only works between Patchwork players. **PacShare** covers everyone else, and the recipient needs **no Patchwork account**. It uses **two passwords** and a **sender-held release code** by default, with an optional authenticator code. **Direct play** (SDK 2.6.0) is what lets people without an account open shares.
@@ -294,7 +309,7 @@ Secure Chat Share (§6) only works between Patchwork players. **PacShare** cover
 
 ### 7.3 Sender flow (signed-in PacCrypt user)
 
-1. Choose text or a file. Set a **pickup password** and an **encryption password**. **Require release code** is on by default. Optionally add **an authenticator code**, an expiry and a note.
+1. Choose a file, write a text, or press **Share** on a vault entry. Set a **pickup password** and an **encryption password**, or press **Generate** in the field. One **Settings** panel holds the rest: file or text, the release code (on by default), the authenticator code, the expiry and the password generator. These choices are the profile field `pacshareOptions`, which never holds a password.
 2. PacCrypt builds the `.pacshare` envelope:
    - **Metadata** (file name, size, algorithm, note, expiry, share ID, sender display name, which gates are on, and the TOTP secret if the authenticator code is used) is encrypted under the **pickup password** (Argon2id).
    - The **payload** is encrypted with the chosen algorithm under the payload key from 7.2.
@@ -302,7 +317,7 @@ Secure Chat Share (§6) only works between Patchwork players. **PacShare** cover
 3. Output, chosen by size:
    - **PacShare link** for text and small files (≤ ~6 KB after compression and encryption): `https://<slug>.<games domain>/#ps1.<base64url envelope>`. The payload lives in the URL **fragment**, which browsers never send to the server, so Patchwork never sees it. A QR code is offered when the link is short enough.
    - **`.pacshare` file** for anything larger. The sender sends it any way they like: email, a USB stick, cloud storage.
-4. The sender gives the recipient the link or file and the two passwords, **ideally over different channels**.
+4. The finished share takes the form's place and lists what to hand over, in order: the link, QR code or file, then the passwords, then the release code. The passwords should go **over a different channel** than the link.
 
 ### 7.4 Recipient flow (no account, direct play)
 
@@ -336,6 +351,12 @@ Because it lives in cloud saves, the sender can release or revoke from any devic
 - Release codes and TOTP secrets are kept in the sender's synced vault under **My shares**.
 
 To send to **another Patchwork player**, PacCrypt suggests **Secure Chat Share** instead (§6). It needs no passwords to hand over and is authenticated by account keys.
+
+### 7.7 Sharing a vault entry
+
+- A login or a Wi-Fi network is shared like a file, with the same passwords, settings and finished screen. Its kind is `item`.
+- A **timed 2FA code** (kind `code`, §6.6) is **link only**, for up to 8 hours. The share expires when the codes end. The release code starts off for these, and Settings can turn it on.
+- In pickup mode there is no vault, so an entry can be viewed and copied. A signed-in player can also save a login or a Wi-Fi network.
 
 ## 8. App settings (`patchwork.json`)
 
@@ -412,9 +433,11 @@ PacCrypt/
   - The lock screen comes first, then the Home, Vault, Share, Tools and Me tabs.
   - **Phones:** a bottom tab bar.
   - **1120px and up:** a floating dock and three columns: quick codes, contacts and notes on the left, the app in the centre, and profile, auto-lock, sync, waiting shares and achievements on the right.
-  - **Header:** at 1120px and up it holds only the logo and the bug button, because the profile card shows the player, the sync status and **Lock now**. Below that, the lock button and the player and sync chips are in the header (`app/useWide.ts`).
+  - **Header:** at 1120px and up it holds only the logo and the bug button, because the profile card shows the player, the sync status and one padlock button: open while unlocked, closed under the pointer, and it locks when pressed. Below that, the lock button and the player and sync chips are in the header (`app/useWide.ts`).
   - Keyboard: keys 1–5 switch tabs, and Esc three times locks.
   - **Icons:** anything with an icon in the navigation or header uses that line icon everywhere (`LINE` in `components/Pix.tsx`). Everything else is pixel art.
+  - **One of each:** settings buttons, value and secret rows, live codes and QR codes are each one shared component (`components/SettingsButton.tsx`, `SecretRow.tsx`, `LiveCode.tsx`, `features/vault/Qr.tsx`), so they look the same everywhere.
+  - **QR codes** are neon on dark. Some older cameras only read dark on light, so pressing a code swaps its colours.
   - **Easter egg:** a click on the skull logo makes it look around and shake, harder each time. The fifth quick click pops the lock open while the name scrambles and decrypts (`Mascot.tsx`). Reduced motion gets only the message.
 - **Tokens:** these are the `theme/` defaults, copied from the mock's `:root`.
 
@@ -433,7 +456,7 @@ PacCrypt/
   - Display text uses a **5×7 pixel font** drawn as SVG: the logo, section titles, TOTP codes and release codes. This is a `<PixelText>` component covering A–Z and 0–9. It is not a font file, so nothing needs licensing or loading.
   - The mascot is a padlock that is also a skull (`art/pixels.py`), with keys, bits and glitches as the motifs. Nothing borrows from Pac-Man: no wedge, ghosts or power pellets. A TOTP countdown is a key eating bits.
 - **Motion:** every animated effect turns off under `prefers-reduced-motion`.
-- **Reverse UI component map.** The mock re-implements these 22 components and tags each one with `data-rui`. All 22 are in the local `reverse-ui` copy.
+- **Reverse UI component map.** The mock re-implements these 21 components and tags each one with `data-rui`. All 21 are in the local `reverse-ui` copy.
 
   | Area | Components |
   |---|---|
@@ -441,7 +464,7 @@ PacCrypt/
   | Shell | ShinyText (logo), CloudSyncing (sync status), NavigationIndicator (dock and tab bar), SMSAlert (toasts), GradientBadge |
   | Tools (password generator first) | ShinyButton, RandomSequence (cipher stream behind Encrypt), TextScrambleEffect (encrypt and decrypt output, password generator) |
   | Vault | StackedCards (swipeable TOTP cards) |
-  | Share | Radar (friends online), LinkPreview (`#ps1` link), RainbowShineButton (create link or package), TimelineProgress and InteractiveEnvelope (recipient pickup) |
+  | Share | Radar (friends online), RainbowShineButton (create share), TimelineProgress and InteractiveEnvelope (recipient pickup) |
   | Me and achievements | OrbitRings (key hierarchy and save slots), LogsExplorer (private activity log), AwardBadge, CoolBadge |
 
 **Front-end stack:**
@@ -521,7 +544,7 @@ The detailed, phased checklist, including the outside blockers, is in [CHECKLIST
 
 - [ ] **M0: Scaffold.** Cargo workspace (`paccrypt-core`, `paccrypt-wasm`), React + Vite app loading WASM in a worker, private `reverse-ui` wiring, `patchwork.json`, and a working Gitea Action that produces `web.zip` with all guards.
 - [ ] **M1: Core crypto.** Port the four engines and PBKDF2 to `paccrypt-core`, and pass the fixed test vectors.
-- [ ] **M2: UI shell and SDK wrapper.** The Arcade Pocket layout from [mock 7](mockups/mock-7-arcade-pocket.html) with its 22 Reverse UI components (§9), the typed `web/src/patchwork/` wrapper, the framed/unframed fallback and the player chip.
+- [ ] **M2: UI shell and SDK wrapper.** The Arcade Pocket layout from [mock 7](mockups/mock-7-arcade-pocket.html) with its 21 Reverse UI components (§9), the typed `web/src/patchwork/` wrapper, the framed/unframed fallback and the player chip.
 - [ ] **M3: Accounts and profile.** Key hierarchy (AK + Argon2id + binding, DK, sub-keys), the 8-slot layout and save schema, unlock, quick unlock, recovery code, devices, sync and merge, guest mode and upgrade, backup and restore, personal home.
 - [ ] **M3b: TOTP and vault.** TOTP engine checked against RFC 6238 test vectors, account list, QR generation, saved logins, secure notes.
 - [ ] **M4: Files and PacShare.** Worker-based file crypto, bulk mode, the `.pacshare` envelope (pickup and encryption passwords, release code, optional authenticator code, expiry), **My shares**, `#ps1` links and QR, **direct-play pickup mode** for signed-out visitors, and the download-path decision for the framed app.

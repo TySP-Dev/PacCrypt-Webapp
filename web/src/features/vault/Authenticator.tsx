@@ -11,6 +11,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { ImportFile } from './ImportFile';
 import { starred, toggleStar } from './favourites';
 import { Qr } from './Qr';
+import { ShareItem } from './ShareItem';
 import { Pix } from '../../components/Pix';
 
 const C = 2 * Math.PI * 12;
@@ -367,16 +368,14 @@ function AddAccount({
 
 function ShowQr({ shown, onClose }: { shown: TotpShown & { title: string }; onClose: () => void }) {
   return (
-    <div className="sub" style={{ padding: 14, marginTop: 10, textAlign: 'center' }} id="totpQr">
-      <b className="small">Scan with another authenticator, or type the secret</b>
-      <div style={{ margin: '10px auto', width: 180 }}>
-        <Qr m={shown.qr} label={`QR code for ${shown.title}`} />
-      </div>
+    <div className="sub qrpanel" id="totpQr">
+      <Qr m={shown.qr} label={`QR code for ${shown.title}`} caption="Scan with an authenticator" />
+      <p className="tiny dim">Or type the secret:</p>
       <code className="small" style={{ wordBreak: 'break-all' }}>
         {shown.secret.match(/.{1,4}/g)?.join(' ')}
       </code>
       <div>
-        <button className="btn sm" style={{ marginTop: 10 }} onClick={onClose}>
+        <button className="btn sm" onClick={onClose}>
           Hide
         </button>
       </div>
@@ -389,6 +388,7 @@ export function Authenticator() {
   const items = useMemo(() => totpItems(vault), [vault]);
   const [shown, setShown] = useState<(TotpShown & { title: string }) | null>(null);
   const [edit, setEdit] = useState(false);
+  const [sharing, setSharing] = useState<string | null>(null);
   const fields = useProfile((s) => s.fields);
   const stars = starred(fields, items);
 
@@ -447,6 +447,16 @@ export function Authenticator() {
               >
                 <Pix id="star" size={24} />
               </button>
+              <button
+                className="star sharebtn"
+                aria-expanded={sharing === it.id}
+                aria-label={`Share ${name(it)}`}
+                data-tip="Share this code for a while"
+                onClick={() => setSharing(sharing === it.id ? null : it.id)}
+              >
+                <Pix id="share" size={24} />
+              </button>
+              {sharing === it.id && <ShareItem it={it} title={name(it)} onDone={() => setSharing(null)} />}
             </div>
           ),
         )}

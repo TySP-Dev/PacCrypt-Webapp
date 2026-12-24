@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { crypto } from '../../crypto/client';
 import { CryptoError, describeError } from '../../crypto/rpc';
-import type { ShareMeta } from '../../crypto/types';
+import type { SharedItem, ShareMeta } from '../../crypto/types';
 import { fmtBytes, pickFile, saveBlob } from '../../app/download';
 import { Icon } from '../../app/Sprite';
 import { fmtExpiry } from './fragment';
+import { ItemCard } from './ItemCard';
 import { Pix } from '../../components/Pix';
 
 type Source = { kind: 'link'; fragment: string } | { kind: 'file'; file: File };
@@ -14,6 +15,14 @@ function take(r: React.MutableRefObject<HTMLInputElement | null>) {
   if (r.current) r.current.value = '';
   return v;
 }
+
+/** What the pickup password shows of the contents. */
+const about = (m: ShareMeta) =>
+  m.kind === 'text'
+    ? { icon: 'mail' as const, title: 'A private message' }
+    : m.kind === 'item' || m.kind === 'code'
+      ? { icon: 'key' as const, title: m.name }
+      : { icon: 'doc' as const, title: m.name };
 
 function Envelope({ meta }: { meta: ShareMeta }) {
   const [open, setOpen] = useState(false);
@@ -27,7 +36,7 @@ function Envelope({ meta }: { meta: ShareMeta }) {
       <div className="env-letter">
         <span className="tiny dim">share {meta.shareId}</span>
         <b>
-          <Pix id={meta.kind === 'text' ? 'mail' : 'doc'} /> {meta.kind === 'text' ? 'a message' : meta.name}
+          <Pix id={about(meta).icon} /> {about(meta).title}
         </b>
         {fmtBytes(meta.size)} · from {meta.sender || 'someone'}
       </div>
@@ -67,6 +76,7 @@ export function Pickup({ initial }: { initial?: string | null }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState<string | null>(null);
+  const [item, setItem] = useState<SharedItem | null>(null);
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
   const link = useRef<HTMLInputElement | null>(null);
   const pickupPw = useRef<HTMLInputElement | null>(null);
@@ -78,6 +88,8 @@ export function Pickup({ initial }: { initial?: string | null }) {
   // Drop the opened share from WASM when leaving.
   useEffect(() => () => void (meta && crypto.keyDrop(meta.handle).catch(() => undefined)), [meta]);
 
+  useEffect(() => () => void (item && crypto.keyDrop(item.handle).catch(() => undefined)), [item]);
+
   const reset = () => {
     if (meta) void crypto.keyDrop(meta.handle).catch(() => undefined);
     setSource(null);
@@ -85,6 +97,7 @@ export function Pickup({ initial }: { initial?: string | null }) {
     setStep(0);
     setErr(null);
     setText(null);
+    setItem(null);
     setDoneMsg(null);
     releaseCode.current = '';
   };
@@ -148,6 +161,13 @@ export function Pickup({ initial }: { initial?: string | null }) {
 
   const decrypt = () =>
     run(async () => {
+      if (meta!.kind === 'item' || meta!.kind === 'code') {
+        setItem(await crypto.pacshareOpenItem(meta!.handle, take(encPw), releaseCode.current));
+        releaseCode.current = '';
+        setDoneMsg('Decrypted. Close this tab to clear it.');
+        setStep(4);
+        return;
+      }
       const blob = await crypto.pacshareDecrypt(meta!.handle, take(encPw), releaseCode.current, meta!.mime);
       releaseCode.current = '';
       if (code.current) code.current.value = '';
@@ -261,10 +281,10 @@ export function Pickup({ initial }: { initial?: string | null }) {
                   <Envelope meta={meta} />
                   <div className="row wrap" style={{ gap: 12 }}>
                     <span style={{ color: 'var(--yellow)' }}>
-                      <Pix id={meta.kind === 'text' ? 'mail' : 'doc'} size={36} />
+                      <Pix id={about(meta).icon} size={36} />
                     </span>
                     <div className="grow" style={{ minWidth: 150 }}>
-                      <b>{meta.kind === 'text' ? 'A private message' : meta.name}</b>
+                      <b>{about(meta).title}</b>
                       <div className="tiny dim">
                         {fmtBytes(meta.size)} · from {meta.sender || 'someone'} · share {meta.shareId}
                       </div>
@@ -359,7 +379,7 @@ export function Pickup({ initial }: { initial?: string | null }) {
                       disabled={busy}
                       onClick={() => void decrypt()}
                     >
-                      {busy ? 'Decrypting…' : meta?.kind === 'text' ? 'Decrypt' : 'Decrypt & download'}
+                      {busy ? 'Decrypting…' : meta?.kind === 'file' ? 'Decrypt & download' : 'Decrypt'}
                     </button>
                   </div>
                 </div>
@@ -367,6 +387,7 @@ export function Pickup({ initial }: { initial?: string | null }) {
               {step === 4 && (
                 <div className="meta-box" style={{ display: 'block' }} id="pkDone">
                   <Pix id="check" /> {doneMsg}
+                  {item && <ItemCard item={item} canSave />}
                   {text !== null && (
                     <pre className="out" id="pkText" style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>
                       {text}

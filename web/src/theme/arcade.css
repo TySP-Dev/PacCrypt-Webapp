@@ -1219,25 +1219,27 @@ body.locked .dock {
     flex: 1;
   }
 }
-/* Half-width fields have no room for them inside at any size. */
-.withbtns.stack .field {
-  padding-right: 16px;
-}
-.withbtns.stack .in {
-  position: static;
-  transform: none;
-  margin-top: 8px;
-}
-.withbtns.stack .in .btn:first-child {
-  flex: 1;
-}
 .starred {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
 .starred .acct {
+  flex: 1;
   min-width: 0;
+}
+.starred .shareitem {
+  flex: 0 0 100%;
+  min-width: 0;
+  margin: 4px 0 10px;
+}
+.star.sharebtn {
+  color: var(--dim);
+}
+.star.sharebtn:hover,
+.star[aria-expanded='true'] {
+  color: var(--cyan);
 }
 .star {
   flex: none;
@@ -1250,9 +1252,18 @@ body.locked .dock {
 .star:hover {
   color: var(--cyan);
 }
+/* All five tabs fit across a small phone. */
+@media (max-width: 400px) {
+  #vseg {
+    gap: 4px;
+  }
+  #vseg button {
+    padding: 6px 10px;
+  }
+}
 /* Narrower windows have no Quick codes panel. */
 @media (max-width: 1119px) {
-  .star {
+  .star:not(.sharebtn) {
     display: none;
   }
 }
@@ -2016,14 +2027,39 @@ body.guest .member-only {
   font-size: 12px;
 }
 /* A login: what it is on top, then its username and password, each with its own buttons. */
-#logins li {
+.list li.login {
   display: block;
 }
-#logins .grow {
+.login .grow {
   min-width: 0;
 }
-#loginForm .danger {
+.formacts .danger {
   margin-left: auto;
+}
+.entryform {
+  padding: 12px;
+}
+.entryform > * + *,
+.stackrows > * + * {
+  margin-top: 10px;
+}
+.stackrows p {
+  margin-bottom: 0;
+}
+.genpanel,
+.shareitem {
+  padding: 12px;
+  margin-top: 10px;
+}
+.shareitem .seg {
+  flex-wrap: wrap;
+}
+.shareitem .field {
+  margin-top: 8px;
+  width: 120px;
+}
+.warntext {
+  color: var(--orange);
 }
 .login .top {
   display: flex;
@@ -2340,8 +2376,6 @@ body.guest .member-only {
   gap: 8px;
   max-height: 268px;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
 }
 .friend {
   display: flex;
@@ -2366,6 +2400,10 @@ body.guest .member-only {
   font-size: 12.5px;
   font-weight: 700;
   text-align: left;
+}
+.friend .pick:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 .friend .pick:focus-visible {
   outline-offset: -2px;
@@ -2417,11 +2455,117 @@ body.guest .member-only {
 .friend small.x {
   color: var(--orange);
 }
+/* The conversation. The messages scroll in a panel of one size, so nothing around them moves. */
+.convo {
+  padding: 14px;
+  margin-top: 14px;
+}
+.chatbox {
+  position: relative;
+  margin: 10px 0 14px;
+  overflow: hidden;
+  background: #050820;
+  border: 2px solid var(--line);
+  border-radius: var(--r3);
+}
+.chatbox:focus-within {
+  border-color: rgba(34, 243, 255, 0.45);
+}
 .bubbles {
+  height: 420px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Messages.tsx keeps the place itself. */
+  overflow-anchor: none;
+}
+.bubbles:focus-visible {
+  outline-offset: -4px;
+}
+@media (max-width: 560px) {
+  .bubbles {
+    height: max(280px, 50vh);
+  }
+}
+.msglist {
   display: flex;
   flex-direction: column;
+  min-height: 100%;
+  padding: 12px;
+}
+.msg {
+  display: flex;
+  flex-direction: column;
+  margin-top: 14px;
+}
+.msg:first-child {
+  margin-top: 0;
+}
+.msg.same {
+  margin-top: 5px;
+}
+.day {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  padding: 6px 2px;
+  margin-bottom: 12px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.day::before,
+.day::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--line);
+}
+.nomsgs {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: auto;
+  text-align: center;
+}
+.nomsgs svg {
+  color: var(--magenta);
+}
+/* A soft edge where there is more to see. */
+.chatbox::before,
+.chatbox::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 12px;
+  height: 26px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+.chatbox::before {
+  top: 0;
+  background: linear-gradient(#050820, rgba(5, 8, 32, 0));
+}
+.chatbox::after {
+  bottom: 0;
+  background: linear-gradient(rgba(5, 8, 32, 0), #050820);
+}
+.chatbox[data-up]::before,
+.chatbox[data-down]::after {
+  opacity: 1;
+}
+.pill.newmsgs {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  background: #170a24;
+  border-color: var(--magenta);
+  color: var(--text);
+  box-shadow: 0 0 14px rgba(255, 62, 165, 0.45);
 }
 .bub {
   max-width: 84%;
@@ -2431,6 +2575,10 @@ body.guest .member-only {
   line-height: 1.4;
   border: 2px solid var(--line);
   background: #070a22;
+}
+.bub.wide {
+  width: 100%;
+  max-width: min(100%, 520px);
 }
 .bub.in {
   align-self: flex-start;
@@ -2503,6 +2651,7 @@ body.guest .member-only {
 }
 .older {
   align-self: center;
+  margin-bottom: 14px;
 }
 .meter {
   display: flex;
@@ -2559,31 +2708,56 @@ body.guest .gate {
 }
 
 /* PacShare */
-.qrbox {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  padding: 12px;
-  margin: 4px 0;
-}
-.qrbox.hide {
-  display: none;
-}
 .qr {
-  width: 104px;
-  height: 104px;
-  background: #fff;
-  border-radius: 10px;
-  padding: 7px;
-  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.qr button {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: #070a22;
+  border: 2px solid var(--cyan);
+  border-radius: var(--r3);
   box-shadow:
-    0 0 0 2px var(--yellow),
-    0 0 16px rgba(255, 212, 0, 0.4);
+    0 0 14px rgba(34, 243, 255, 0.3),
+    0 0 26px rgba(255, 212, 0, 0.12);
 }
 .qr svg {
-  width: 100%;
-  height: 100%;
   display: block;
+  width: 100%;
+  height: auto;
+}
+.qr .paper {
+  fill: #070a22;
+}
+.qr .mod {
+  fill: #7df8ff;
+}
+.qr .corner {
+  fill: #ffd400;
+}
+.qr .plain .paper {
+  fill: #fff;
+}
+.qr .plain .mod,
+.qr .plain .corner {
+  fill: #05060f;
+}
+.qrpanel {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 14px;
+  margin-top: 10px;
+  text-align: center;
+}
+.qrpanel p {
+  margin: 0;
 }
 .set {
   display: flex;
@@ -2625,84 +2799,6 @@ body.guest .gate {
   color: var(--cyan);
   margin-top: 10px;
   min-height: 44px;
-}
-/* Reverse UI: LinkPreview (re-implemented) */
-.lpwrap {
-  position: relative;
-}
-.lpwrap .out {
-  cursor: help;
-  outline: none;
-}
-.lpwrap .out:focus-visible {
-  border-color: var(--cyan);
-}
-.lpcard {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 8px);
-  width: min(320px, 100%);
-  z-index: 6;
-  opacity: 0;
-  filter: blur(6px);
-  transform: translateY(8px) scale(0.96);
-  transform-origin: 20% 100%;
-  transition:
-    opacity 0.2s,
-    filter 0.2s,
-    transform 0.25s var(--spring);
-  pointer-events: none;
-  border-radius: 14px;
-  overflow: hidden;
-  background: #0a0d26;
-  border: 2px solid var(--cyan);
-  box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.6),
-    0 0 22px rgba(34, 243, 255, 0.3);
-}
-.lpwrap:focus-within .lpcard,
-.lpwrap.pin .lpcard {
-  opacity: 1;
-  filter: none;
-  transform: none;
-}
-/* Touch leaves :hover stuck after a tap, and the card would then cover what's above the link. */
-@media (hover: hover) {
-  .lpwrap:hover .lpcard {
-    opacity: 1;
-    filter: none;
-    transform: none;
-  }
-}
-.lpwrap.nolink .lpcard {
-  display: none;
-}
-.lpthumb {
-  height: 96px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  background:
-    linear-gradient(var(--line) 2px, transparent 2px) 0 0/24px 24px,
-    linear-gradient(90deg, var(--line) 2px, transparent 2px) 0 0/24px 24px,
-    #05060f;
-}
-.lpbody {
-  padding: 10px 12px;
-  font-size: 11.5px;
-  color: var(--mut);
-}
-.lpbody b {
-  display: block;
-  font-size: 13px;
-  color: var(--yellow);
-  margin-bottom: 2px;
-}
-.lpbody .dm {
-  color: var(--cyan);
-  font-size: 10.5px;
-  margin-top: 6px;
 }
 .share {
   padding: 14px;
@@ -4084,10 +4180,6 @@ body.locked .ruipanel {
     width: 64px;
     height: 64px;
   }
-  .qrbox {
-    flex-direction: column;
-    text-align: center;
-  }
   .lockcard {
     padding: 22px 16px 18px;
   }
@@ -4160,4 +4252,153 @@ body.locked .ruipanel {
 .arcwrap:focus-visible canvas {
   border-color: var(--yellow) !important;
   box-shadow: 0 0 14px rgba(255, 212, 0, 0.4);
+}
+
+/* ---- PacShare: the settings panel and the finished share ---- */
+#ps-send .drop {
+  width: 100%;
+  padding: 18px;
+}
+#psSummary {
+  text-align: left;
+}
+.settings {
+  padding: 2px 14px;
+}
+.settings .set:first-child {
+  border-top: 0;
+}
+.settings .genopts {
+  flex: 1 0 100%;
+}
+.ready section {
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+.ready p {
+  margin: 8px 2px 0;
+}
+.ready #psAgain {
+  margin-top: 16px;
+}
+.ready .tick {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--green);
+  border-radius: 10px;
+  background: #070a22;
+  color: var(--green);
+  box-shadow: 0 0 12px rgba(57, 255, 136, 0.3);
+}
+.ready .state {
+  display: grid;
+  gap: 6px;
+}
+.ready .state .row {
+  gap: 6px;
+}
+.ready .sid {
+  color: var(--yellow);
+  border-color: rgba(255, 212, 0, 0.5);
+}
+@media (min-width: 560px) {
+  .sendthis {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 18px;
+    align-items: start;
+  }
+}
+.sendthis > .qr {
+  margin-top: 0;
+}
+@media (max-width: 559px) {
+  .sendthis > .qr {
+    margin-top: 14px;
+  }
+}
+
+/* ---- a vault entry someone shared, in a chat message or a PacShare ---- */
+.itemcard {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+}
+.itemcard .ic {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: #070a22;
+  color: var(--cyan);
+}
+.itemcard .grow > * {
+  display: block;
+}
+.itemcard p {
+  margin: 0;
+}
+.itemcard .itemnote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.itemcard > .btn {
+  justify-self: start;
+}
+.itemcard .pw {
+  font-size: 24px;
+}
+.livecode {
+  margin-top: 10px;
+}
+.livecode [data-left] {
+  flex: none;
+}
+
+/* ---- the padlock in the profile card: open, and it closes under the pointer ---- */
+#profileCard {
+  position: relative;
+}
+.padlock {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  color: var(--green);
+}
+.padlock .i {
+  grid-area: 1 / 1;
+}
+.padlock .i + .i,
+.padlock:focus-visible .i:first-child {
+  opacity: 0;
+}
+.padlock:focus-visible .i + .i {
+  opacity: 1;
+}
+.padlock:focus-visible {
+  color: var(--yellow);
+}
+/* Touch leaves :hover stuck after a tap. */
+@media (hover: hover) {
+  .padlock:hover {
+    color: var(--yellow);
+    border-color: var(--yellow);
+    box-shadow: 0 0 12px rgba(255, 212, 0, 0.4);
+  }
+  .padlock:hover .i:first-child {
+    opacity: 0;
+  }
+  .padlock:hover .i + .i {
+    opacity: 1;
+  }
+}
+.itemcard .livecode {
+  margin-top: 0;
 }

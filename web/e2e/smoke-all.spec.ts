@@ -21,7 +21,7 @@ for (const [mode, chip] of [
       await expect(page.locator(`#s-${t}`)).not.toBeEmpty();
       await expect(page.getByText('Loading…', { exact: true })).toHaveCount(0);
     }
-    for (const p of ['codes', 'logins', 'notes', 'keys'] as const) {
+    for (const p of ['codes', 'logins', 'wifi', 'notes', 'keys'] as const) {
       await pane(page, p);
       await expect(page.locator('.vpane')).not.toBeEmpty();
     }

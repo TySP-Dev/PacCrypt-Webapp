@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { PixelText } from '../../theme/PixelText';
 import { useNav } from '../../state/nav';
 import { MyShares, PacShareSend } from './PacShareSend';
@@ -13,6 +13,38 @@ export default function ShareTab() {
   // A link opened while signed in lands here, on the "Open" pane.
   const [fragment] = useState(() => takeShareFragment());
   const mode = fragment || pane === 'open' ? 'open' : 'send';
+  const header = (settings?: ReactNode) => (
+    <div className="hdr">
+      <div>
+        <h3 style={{ color: 'var(--yellow)' }}>Share with anyone · PacShare</h3>
+        <div className="tiny dim" style={{ marginTop: 4 }}>
+          Opens in any browser, no account needed
+        </div>
+      </div>
+      <div className="row hdracts">
+        {settings}
+        <div className="seg" role="tablist">
+          <button
+            role="tab"
+            aria-selected={mode === 'send'}
+            className={mode === 'send' ? 'on' : ''}
+            onClick={() => go('share', null, 'send')}
+          >
+            Send
+          </button>
+          <button
+            role="tab"
+            aria-selected={mode === 'open'}
+            className={mode === 'open' ? 'on' : ''}
+            onClick={() => go('share', null, 'open')}
+            id="psOpenTab"
+          >
+            Open
+          </button>
+        </div>
+      </div>
+    </div>
+  );
   return (
     <section className="sec on" id="s-share">
       <div className="sechead">
@@ -22,38 +54,11 @@ export default function ShareTab() {
         <p>Send encrypted text and files to friends in Patchwork chat, or to anyone with a link.</p>
       </div>
       <ChatShare />
-      <div className="glass card y" id="pacshare" style={{ marginTop: 16 }}>
-        <div className="hdr">
-          <div>
-            <h3 style={{ color: 'var(--yellow)' }}>Share with anyone · PacShare</h3>
-            <div className="tiny dim" style={{ marginTop: 4 }}>
-              No Patchwork account needed to open (direct play)
-            </div>
-          </div>
-          <div className="seg" role="tablist">
-            <button
-              role="tab"
-              aria-selected={mode === 'send'}
-              className={mode === 'send' ? 'on' : ''}
-              onClick={() => go('share', null, 'send')}
-            >
-              Send
-            </button>
-            <button
-              role="tab"
-              aria-selected={mode === 'open'}
-              className={mode === 'open' ? 'on' : ''}
-              onClick={() => go('share', null, 'open')}
-              id="psOpenTab"
-            >
-              Open
-            </button>
-          </div>
-        </div>
+      <div className="glass card y" id="pacshare">
         {mode === 'send' ? (
           <>
-            <PacShareSend />
-            <div className="explain" style={{ marginTop: 14 }}>
+            <PacShareSend header={header} />
+            <div className="explain">
               <span>
                 <Pix id="globe" size={24} />
               </span>
@@ -66,6 +71,7 @@ export default function ShareTab() {
           </>
         ) : (
           <>
+            {header()}
             <Pickup initial={fragment} />
             <OpenPackage />
           </>

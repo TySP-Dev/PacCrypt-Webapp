@@ -120,6 +120,7 @@ The phased build checklist for PacCrypt: a React front end over a Rust/WASM core
 - [x] Starred Quick codes
 - [x] Import logins and 2FA codes from other apps' exports (`crates/paccrypt-core/src/import.rs`, `ImportFile.tsx`)
 - [x] Secure notes and snippets
+- [x] Wi-Fi networks, with a QR code to join (`wifi.rs`, `Wifi.tsx`)
 - [x] RSA key management in the vault
 
 **Notes (Phase 5):**
@@ -151,7 +152,7 @@ The phased build checklist for PacCrypt: a React front end over a Rust/WASM core
 **Notes (Phase 6):**
 - Downloads (⛔ above): the app uses normal `<a download>` saves. Every place that saves a file says what to do if nothing appears ("open PacCrypt with Direct play"). In direct play PacCrypt is the top-level page, so pickup downloads work. **You:** try a save inside the real player frame.
 - Format `PSv2`: Argon2id (the profile KDF setting) for the metadata, both payload key halves, HKDF with info `paccrypt/pacshare/v2‖shareID`, and XChaCha20 STREAM with the whole header as AAD. Text is deflated first. Shares are capped at 256 MB.
-- Links are `<origin>/#ps1.<base64url>` when the fragment is 6 KB or less, otherwise a `.pacshare` file. A QR is offered for links up to about 1.8 KB.
+- Links are `<origin>/#ps1.<base64url>` when the fragment is 6 KB or less, otherwise a `.pacshare` file. A QR is offered for links under 1,500 characters.
 - Any `#ps1.` link is read at startup and removed with `history.replaceState`, before React renders. A signed-in player sees the share first, then "Continue to PacCrypt".
 - Expiry is checked by PacCrypt when a share is opened (soft, as PLAN §7.6 says).
 - "Save all" saves the files one by one. There is no .zip yet, so as not to add a zip dependency.
@@ -197,6 +198,7 @@ The phased build checklist for PacCrypt: a React front end over a Rust/WASM core
 - [x] Smoke, feature, cyber, security and UI audit suites (`web/e2e/{smoke-all,features,cyber,security,ui-audit}.spec.ts`, `crates/paccrypt-core/tests/attacks.rs`). The bugs they found are fixed; the security ones are listed in [SECURITY.md](SECURITY.md)
 - [x] Polish before 1.0: uniform header buttons, new share icon, generator first in Tools with **Fill**, generator in the login form, starred Quick codes, the skull easter egg (`web/e2e/polish.spec.ts`)
 - [x] Review round before 1.0 (`web/e2e/round.spec.ts`): one search for the whole vault, the generator beside PacShare's passwords, one-off 2FA codes in Tools, normal messages in the chat marked as not encrypted, lock and sync in the profile card on wide screens, one icon per thing, a new easter egg, no command palette
+- [x] Second review round before 1.0 (`web/e2e/share-items.spec.ts`): one PacShare settings panel, the finished share screen, neon QR codes, Wi-Fi networks, sharing vault entries and timed 2FA codes by chat or PacShare, a chat panel of one size, the padlock in the profile card
 - [ ] **You:** look through the whole app. If nothing needs changing, go to v1.0.0: set the version in `web/package.json` and `Cargo.toml`, drop the beta note from README, let the workflow accept a version without `-beta`, then tag
 - [x] Reviewer notes for Patchwork: password fields, clipboard use, E2EE chat ([REVIEWER-NOTES.md](REVIEWER-NOTES.md)). The dist guard now fails on `alert`/`confirm`/`prompt`/`window.open`/`eval`/`new Function`/`document.cookie`
 - [x] Final `patchwork.json` with settings, boards, achievements and save schema, validated against the SDK 2.7 rules by `web/scripts/manifest.mjs` on every build

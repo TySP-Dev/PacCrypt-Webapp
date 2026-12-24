@@ -66,7 +66,7 @@ test('new secret shows a QR code; quick codes appear in the side panel', async (
   await page.getByRole('button', { name: 'New + QR' }).click();
   await page.locator('#totpIssuer').fill('Jam Server');
   await page.locator('#totpAdd').click();
-  await expect(page.locator('#totpQr svg.qr')).toBeVisible();
+  await expect(page.locator('#totpQr .qr svg')).toBeVisible();
   const secret = (await page.locator('#totpQr code').textContent())!.replace(/\s/g, '');
   expect(secret).toMatch(/^[A-Z2-7]{32}$/);
   await expectCode((await page.locator('#totp [data-code]').first().textContent())!, secret);

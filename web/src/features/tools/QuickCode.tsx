@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { copyText } from '../../app/clipboard';
+import { LiveCode } from '../../components/LiveCode';
 import { crypto } from '../../crypto/client';
 import { describeError } from '../../crypto/rpc';
 import type { TotpCode } from '../../crypto/types';
-import { spaced } from '../vault/codes';
 
 /** One code from a pasted secret. The secret goes straight to WASM and nothing is ever saved. */
 export function QuickCode() {
@@ -50,34 +49,11 @@ export function QuickCode() {
       </div>
       {open ? (
         <>
-          <div className="pw" id="quickCode" aria-live="off">
-            {code ? spaced(code.code) : '--- ---'}
-          </div>
-          <div className="row between small dim" style={{ marginTop: 10 }}>
-            <span className="cut">{open.name || 'Your one-off code'}</span>
-            <span id="quickLeft" style={{ flex: 'none' }}>
-              {code ? `new code in ${code.remaining}s` : ''}
-            </span>
-          </div>
-          <div className="row wrap" style={{ marginTop: 14 }}>
-            <button
-              className="btn"
-              disabled={!code}
-              onClick={() =>
-                // About to roll over: the next one is more use.
-                code &&
-                void copyText(code.remaining <= 3 ? code.next : code.code, {
-                  label: 'Copied the code',
-                  clearAfterMs: 30_000,
-                })
-              }
-            >
-              Copy
-            </button>
-            <button className="btn ghost" id="quickClear" onClick={() => setOpen(null)}>
+          <LiveCode id="quickCode" code={code} name={open.name || 'Your one-off code'}>
+            <button className="btn sm ghost" id="quickClear" onClick={() => setOpen(null)}>
               Clear
             </button>
-          </div>
+          </LiveCode>
         </>
       ) : (
         <>

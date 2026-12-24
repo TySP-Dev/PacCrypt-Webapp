@@ -351,7 +351,10 @@
   .list li:first-child{border-top:0}
   .list .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:#070a22;border:2px solid var(--line);flex:none;font-size:17px;font-weight:900}
   .list .n{font-weight:800;font-size:13.5px}
-  #logins li,#vresList .login{display:block}.login .top{display:flex;align-items:center;gap:12px}.login .pair{display:grid;gap:8px;margin-top:10px}
+  .btn[hidden],.pill[hidden]{display:none}
+  #logins li,#wifi li,#vresList .login{display:block}
+  @media(max-width:559px){.login .top{flex-wrap:wrap}.login .top .grow{flex:1 1 60%}}
+.login .top{display:flex;align-items:center;gap:12px}.login .pair{display:grid;gap:8px;margin-top:10px}
   @media (min-width:560px){.login .pair{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .cred{display:grid;grid-template-columns:minmax(0,1fr) auto auto;place-content:center stretch;align-items:center;column-gap:10px;min-height:56px;padding:8px 10px 8px 12px;background:#070a22;border:2px solid var(--line2);border-radius:10px}
   .cred .k{grid-area:1/1;font-size:10.5px;color:var(--dim)}.cred .v{grid-area:2/1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -394,7 +397,21 @@
   .friend small{display:block;font-size:10.5px;font-weight:700;color:var(--dim)}
   .friend small.v{color:var(--green)}
   .friend small.x{color:var(--orange)}
-  .bubbles{display:flex;flex-direction:column;gap:10px;padding:6px 2px}
+  /* The messages scroll in a panel of one size, so nothing around them moves. */
+  .chatbox{position:relative;margin:10px 0 0;overflow:hidden;background:#050820;border:2px solid var(--line);border-radius:var(--r3)}
+  .chatbox:focus-within{border-color:rgba(34,243,255,.45)}
+  .bubbles{display:flex;flex-direction:column;gap:10px;padding:12px;height:420px;overflow-y:auto;overscroll-behavior:contain}
+  .bubbles>*{flex:none}
+  @media(max-width:560px){.bubbles{height:max(280px,50vh)}}
+  .chatbox::before,.chatbox::after{content:"";position:absolute;z-index:1;left:0;right:12px;height:26px;opacity:0;transition:opacity .15s;pointer-events:none}
+  .chatbox::before{top:0;background:linear-gradient(#050820,rgba(5,8,32,0))}.chatbox::after{bottom:0;background:linear-gradient(rgba(5,8,32,0),#050820)}
+  .chatbox[data-up]::before,.chatbox[data-down]::after{opacity:1}
+  .bub.same{margin-top:-5px}
+  .day{display:flex;align-items:center;gap:10px;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+  .day::before,.day::after{content:"";flex:1;border-top:1px dashed var(--line)}
+  .pill.newmsgs{position:absolute;z-index:2;left:50%;bottom:12px;transform:translateX(-50%);padding:7px 14px;background:#170a24;border-color:var(--magenta);color:var(--text);box-shadow:0 0 14px rgba(255,62,165,.45)}
+  .itemcard{display:grid;gap:10px;min-width:240px}
+  :root{scrollbar-color:rgba(34,243,255,.45) transparent}:where(*){scrollbar-width:thin}
   .bub{max-width:84%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.4;border:2px solid var(--line);background:#070a22}
   .bub.in{align-self:flex-start;border-bottom-left-radius:3px}
   .bub.out{align-self:flex-end;border-color:var(--magenta);background:#170a24;border-bottom-right-radius:3px}
@@ -416,27 +433,28 @@
   .twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 
   /* PacShare */
-  .qrbox{display:flex;gap:14px;align-items:center;padding:12px;margin:4px 0}
-  .qrbox.hide{display:none}
-  .qr{width:104px;height:104px;background:#fff;border-radius:10px;padding:7px;flex:none;box-shadow:0 0 0 2px var(--yellow),0 0 16px rgba(255,212,0,.4)}
-  .qr svg{width:100%;height:100%;display:block}
+  .qr{display:grid;justify-items:center;gap:10px;font-size:11.5px;color:var(--dim)}
+  .qr button{width:136px;padding:0;overflow:hidden;background:#070a22;border:2px solid var(--cyan);border-radius:var(--r3);box-shadow:0 0 14px rgba(34,243,255,.3),0 0 26px rgba(255,212,0,.12)}
+  .qr svg{display:block;width:100%;height:auto}
+  .qr .paper{fill:#070a22}.qr .mod{fill:#7df8ff}.qr .corner{fill:#ffd400}
+  .qr .plain .paper{fill:#fff}.qr .plain .mod,.qr .plain .corner{fill:#05060f}
+  .qrpanel{display:grid;justify-items:center;padding:14px;margin-top:10px}
+  .settings{padding:2px 14px;margin-bottom:12px}.settings .set:first-child{border-top:0}.settings .genopts{flex:1 0 100%}
+  .ready section{padding-top:14px;margin-top:14px;border-top:1px dashed var(--line)}
+  .ready .stackrows,.stackrows{display:grid;gap:8px}
+  .ready .tick{display:grid;place-items:center;width:38px;height:38px;border:2px solid var(--green);border-radius:10px;background:#070a22;color:var(--green);font-weight:900}
+  @media(min-width:560px){.sendthis{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:start}.ready .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+  @media(max-width:559px){.sendthis .qr{margin-top:14px}.ready .pair{display:grid;gap:8px}}
+  .sharepanel{padding:14px;margin-top:10px;display:grid;gap:10px}
+  .padlock{position:absolute;top:14px;right:14px;color:var(--green)}.padlock .i{grid-area:1/1}.padlock .i+.i,.padlock:focus-visible .i:first-child{opacity:0}
+  .padlock:focus-visible .i+.i{opacity:1}.padlock:focus-visible{color:var(--yellow)}
+  @media(hover:hover){.padlock:hover{color:var(--yellow);border-color:var(--yellow);box-shadow:0 0 12px rgba(255,212,0,.4)}.padlock:hover .i:first-child{opacity:0}.padlock:hover .i+.i{opacity:1}}
   .set{display:flex;align-items:center;gap:12px;padding:13px 2px;border-top:1px dashed var(--line);flex-wrap:wrap}
   .set .e{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#070a22;border:2px solid var(--line2);font-size:17px;flex:none}
   .set .grow{min-width:160px}
   .set .grow b{display:block;font-size:13.5px}
   .set .grow span{font-size:11.5px;color:var(--dim)}
   .out{font-size:12px;word-break:break-all;padding:12px 14px;border-radius:var(--r3);background:rgba(4,6,22,.85);border:2px solid var(--line);color:var(--cyan);margin-top:10px;min-height:44px}
-  /* Reverse UI: LinkPreview (re-implemented) */
-  .lpwrap{position:relative}
-  .lpwrap .out{cursor:help;outline:none}
-  .lpwrap .out:focus-visible{border-color:var(--cyan)}
-  .lpcard{position:absolute;left:0;bottom:calc(100% + 8px);width:min(320px,100%);z-index:6;opacity:0;filter:blur(6px);transform:translateY(8px) scale(.96);transform-origin:20% 100%;transition:opacity .2s,filter .2s,transform .25s var(--spring);pointer-events:none;border-radius:14px;overflow:hidden;background:#0a0d26;border:2px solid var(--cyan);box-shadow:0 18px 40px rgba(0,0,0,.6),0 0 22px rgba(34,243,255,.3)}
-  .lpwrap:hover .lpcard,.lpwrap:focus-within .lpcard,.lpwrap.pin .lpcard{opacity:1;filter:none;transform:none}
-  .lpwrap.nolink .lpcard{display:none}
-  .lpthumb{height:96px;display:flex;align-items:center;justify-content:center;gap:12px;background:linear-gradient(var(--line) 2px,transparent 2px) 0 0/24px 24px,linear-gradient(90deg,var(--line) 2px,transparent 2px) 0 0/24px 24px,#05060f}
-  .lpbody{padding:10px 12px;font-size:11.5px;color:var(--mut)}
-  .lpbody b{display:block;font-size:13px;color:var(--yellow);margin-bottom:2px}
-  .lpbody .dm{color:var(--cyan);font-size:10.5px;margin-top:6px}
   .share{padding:14px;margin-top:10px;transition:opacity .2s}
   .share.revoked{opacity:.5}
   .share .sid{font-weight:900;font-size:11.5px;padding:3px 8px;border-radius:6px;border:2px solid var(--yellow);color:var(--yellow);letter-spacing:.06em}
@@ -484,7 +502,6 @@
   .env.open .env-flap{transform:rotateX(180deg);z-index:1}
 
   /* tools */
-  .genrow{display:flex;gap:6px;margin-top:6px}.genrow [data-gen]{flex:1}
   .toolpick{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
   .encwrap{position:relative;overflow:hidden}
   .encwrap > *:not(.rseq){position:relative;z-index:1}
@@ -826,7 +843,7 @@
       <div class="glass card m">
         <div class="hdr"><h3 style="color:var(--magenta)">Notes</h3><button class="pill" data-go="vault" data-seg-go="notes">All →</button></div>
         <button class="mini" data-go="vault" data-seg-go="notes"><span class="ic" style="background:var(--yellow)">✎</span><span class="grow"><span class="n">Game jam server</span><br><span class="u">edited 12 min ago · Pixel 9</span></span></button>
-        <button class="mini" data-go="vault" data-seg-go="notes"><span class="ic" style="background:var(--magenta)">✎</span><span class="grow"><span class="n">Wi-Fi at the studio</span><br><span class="u">edited yesterday</span></span></button>
+        <button class="mini" data-go="vault" data-seg-go="notes"><span class="ic" style="background:var(--magenta)">✎</span><span class="grow"><span class="n">Studio printer</span><br><span class="u">edited yesterday</span></span></button>
       </div>
     </aside>
 
@@ -903,10 +920,10 @@
 
       <!-- VAULT -->
       <section class="sec" id="s-vault">
-        <div class="sechead"><h2 data-px="VAULT"></h2><p>Codes, logins, notes and keys. Patchwork only ever stores ciphertext.</p></div>
-        <div class="search"><svg class="i s"><use href="#i-search"/></svg><input id="vaultSearch" placeholder="Search codes, logins, notes and keys" aria-label="Search vault"/></div>
+        <div class="sechead"><h2 data-px="VAULT"></h2><p>Codes, logins, Wi-Fi, notes and keys. Patchwork only ever stores ciphertext.</p></div>
+        <div class="search"><svg class="i s"><use href="#i-search"/></svg><input id="vaultSearch" placeholder="Search your whole vault" aria-label="Search vault"/></div>
         <div class="seg" id="vseg" style="margin-bottom:14px">
-          <button class="on" data-pane="v-codes">Authenticator</button><button data-pane="v-logins">Logins</button><button data-pane="v-notes">Notes</button><button data-pane="v-keys">Keys</button>
+          <button class="on" data-pane="v-codes">Codes</button><button data-pane="v-logins">Logins</button><button data-pane="v-wifi">Wi-Fi</button><button data-pane="v-notes">Notes</button><button data-pane="v-keys">Keys</button>
         </div>
 
         <!-- Results from the whole vault, whichever tab is open. Passwords and secrets are never searched. -->
@@ -934,12 +951,24 @@
             <div class="hdr"><h3>Saved logins</h3><span style="flex:1"></span><button class="pill" data-sdk='pw.saves.save("vault") · login added'>+ Add</button><button class="pill" data-sdk='read export in WASM → preview → pw.saves.save("vault")'>Import</button></div>
             <div class="withbtns" style="margin-bottom:10px"><input class="field" type="password" placeholder="Password" aria-label="Password" style="padding-right:180px"/><span class="in"><button class="btn sm">Generate</button><button class="btn sm ghost">Settings</button></span></div>
             <ul class="list" id="logins">
-              <li class="login"><div class="top"><span class="ic" style="color:var(--orange)">i</span><div class="grow"><div class="n">itch.io</div><div class="u">itch.io · from the password generator</div></div><button class="btn sm ghost">Edit</button></div>
+              <li class="login"><div class="top"><span class="ic" style="color:var(--orange)">i</span><div class="grow"><div class="n">itch.io</div><div class="u">itch.io · from the password generator</div></div><button class="btn sm ghost" data-share-item>Share</button><button class="btn sm ghost">Edit</button></div>
                 <div class="pair"><div class="cred"><span class="k">Username</span><span class="v">pixelfox</span><button class="btn sm" data-sdk='copy username'>Copy</button></div><div class="cred"><span class="k">Password</span><span class="v">••••••••</span><button class="linkish">Show</button><button class="btn sm" data-sdk='copy password · clipboard clears in 30 s'>Copy</button></div></div></li>
-              <li class="login"><div class="top"><span class="ic" style="color:var(--cyan)">G</span><div class="grow"><div class="n">Gitea</div><div class="u">gitea.example</div></div><button class="btn sm ghost">Edit</button></div>
+              <li class="login"><div class="top"><span class="ic" style="color:var(--cyan)">G</span><div class="grow"><div class="n">Gitea</div><div class="u">gitea.example</div></div><button class="btn sm ghost" data-share-item>Share</button><button class="btn sm ghost">Edit</button></div>
                 <div class="pair"><div class="cred"><span class="k">Username</span><span class="v">pixel-dev</span><button class="btn sm" data-sdk='copy username'>Copy</button></div><div class="cred"><span class="k">Password</span><span class="v">••••••••</span><button class="linkish">Show</button><button class="btn sm" data-sdk='copy password · clipboard clears in 30 s'>Copy</button></div></div></li>
-              <li class="login"><div class="top"><span class="ic" style="color:var(--green)">J</span><div class="grow"><div class="n">Jam server (SSH)</div><div class="u">note attached</div></div><button class="btn sm ghost">Edit</button></div>
+              <li class="login"><div class="top"><span class="ic" style="color:var(--green)">J</span><div class="grow"><div class="n">Jam server (SSH)</div><div class="u">note attached</div></div><button class="btn sm ghost" data-share-item>Share</button><button class="btn sm ghost">Edit</button></div>
                 <div class="pair"><div class="cred"><span class="k">Username</span><span class="v">deploy</span><button class="btn sm" data-sdk='copy username'>Copy</button></div><div class="cred"><span class="k">Password</span><span class="v">••••••••</span><button class="linkish">Show</button><button class="btn sm" data-sdk='copy password · clipboard clears in 30 s'>Copy</button></div></div></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="vpane" id="v-wifi" hidden>
+          <div class="glass card">
+            <div class="hdr"><h3>Wi-Fi networks</h3><span style="flex:1"></span><button class="pill" data-sdk='pw.saves.save("vault") · network added'>+ Add</button></div>
+            <ul class="list" id="wifi">
+              <li class="login"><div class="top"><span class="ic" style="color:var(--cyan)">P</span><div class="grow"><div class="n">Pixel Den</div></div><button class="btn sm ghost" data-share-item>Share</button><button class="btn sm ghost">Edit</button></div>
+                <div class="pair"><div class="cred"><span class="k">Security</span><span class="v">WPA/WPA2/WPA3</span><button class="btn sm" data-wifi-qr>QR code</button></div><div class="cred"><span class="k">Password</span><span class="v">••••••••</span><button class="linkish">Show</button><button class="btn sm" data-sdk='copy password · clipboard clears in 30 s'>Copy</button></div></div></li>
+              <li class="login"><div class="top"><span class="ic" style="color:var(--cyan)">S</span><div class="grow"><div class="n">Studio Guest</div><div class="u">Hidden network</div></div><button class="btn sm ghost" data-share-item>Share</button><button class="btn sm ghost">Edit</button></div>
+                <div class="pair"><div class="cred"><span class="k">Security</span><span class="v">WPA/WPA2/WPA3</span><button class="btn sm" data-wifi-qr>QR code</button></div><div class="cred"><span class="k">Password</span><span class="v">••••••••</span><button class="linkish">Show</button><button class="btn sm" data-sdk='copy password · clipboard clears in 30 s'>Copy</button></div></div></li>
             </ul>
           </div>
         </div>
@@ -949,7 +978,7 @@
             <div class="hdr"><h3 style="color:var(--magenta)">Secure notes</h3><button class="pill" data-sdk='pw.saves.save("notes") · note created'>+ New</button></div>
             <div class="notes">
               <button class="note"><b>Game jam server</b>IP, ports and the deploy checklist for Saturday.<div class="tags"><span class="tag">jam</span><span class="tag">ops</span></div></button>
-              <button class="note"><b>Wi-Fi at the studio</b>Guest network and the printer PIN.<div class="tags"><span class="tag">home</span></div></button>
+              <button class="note"><b>Studio printer</b>Where it lives, and its PIN.<div class="tags"><span class="tag">home</span></div></button>
               <button class="note"><b>Recovery hints</b>Where the paper copy of the recovery code lives.<div class="tags"><span class="tag">me</span></div></button>
               <button class="note"><b>Snippet · curl auth</b>Header template for the staging box.<div class="tags"><span class="tag">snippet</span></div></button>
             </div>
@@ -994,18 +1023,22 @@
 
             <div class="sub" style="padding:14px;margin-top:14px">
               <div class="row between wrap" style="margin-bottom:8px"><b>@nullbyte</b><span class="tiny" style="color:var(--green)">safety number matched ✓</span></div>
-              <div class="bubbles">
+              <div class="chatbox" id="chatbox"><div class="bubbles" id="bubbles" tabindex="0" role="log" aria-label="Messages with nullbyte">
                 <button class="btn sm ghost older">Show older messages</button>
+                <div class="day">Yesterday</div>
                 <div class="bub in plain">hey, is the jam build up yet?<div class="meta">🔓 Not encrypted · 9:10</div></div>
                 <div class="bub out plain">almost! where do I log in?<div class="meta">🔓 Not encrypted · 9:11</div></div>
+                <div class="day">Today</div>
                 <div class="bub in">Can you send me the jam server login?<div class="meta">🔒 decrypted on this device · 9:12</div></div>
-                <div class="bub out">Sure, sending it now. Delete after you copy it<div class="meta">🔒 sent as 1 chat message · 9:13</div></div>
+                <div class="bub out">Sure, sending it now.<div class="meta">🔒 sent as 1 chat message · 9:13</div></div>
+                <div class="bub out same"><div class="itemcard"><div><b>Jam server (SSH)</b><div class="small dim">Login</div></div><div class="cred"><span class="k">Password</span><span class="v">••••••••</span><button class="linkish">Show</button><button class="btn sm" data-sdk="copy password · clipboard clears in 30 s">Copy</button></div></div><div class="meta">🔒 sent as 2 chat messages · 9:13</div></div>
+                <div class="bub out same"><div class="itemcard"><div><b>Jam server</b><div class="small dim">2FA code · the secret is never sent</div></div><div class="cred"><span class="k">Ends in <span id="codeEnds">14:59</span></span><span class="v" data-c="0" style="font-size:20px;color:var(--yellow)">--- ---</span><button class="btn sm" data-sdk="copy code">Copy</button></div></div><div class="meta">🔒 sent as 1 chat message · 9:13</div></div>
                 <div class="bub in">Got it, thanks! Sending you the sprite pack now.<div class="meta">🔒 signature ok · 9:15</div></div>
                 <div class="bub in"><div class="livexfer"><div class="row between"><span>📡 <b>sprite-pack.zip</b></span><span class="tiny dim">4.2 MB</span></div><div class="row"><div class="prog" style="flex:1"><i id="xferBar" style="width:0%"></i></div><span class="small" style="color:var(--yellow)" id="xferPct">0%</span></div><div class="small dim" id="xferTxt">Receiving</div></div><div class="meta">🔒 signature ok · 9:16</div></div>
                 <div class="bub in"><div class="livexfer"><div class="row between"><span>📡 <b>tileset.zip</b></span><span class="tiny dim">1.1 MB</span></div><div class="small dim">Wants to send you this file</div><div class="row"><button class="btn sm" data-sdk="pw.mp.join(room) · transfer accepted">Accept</button><button class="btn sm ghost" data-sdk="pw.chat.send(dm, encrypted) · transfer denied">Deny</button></div></div></div>
                 <div class="bub out"><div class="livexfer"><div class="row between"><span>📡 <b>theme.ogg</b></span><span class="tiny dim">2.8 MB</span></div><div class="small dim">Waiting for them to accept</div><button class="btn sm ghost" data-sdk="pw.mp.close() + pw.chat.send(dm, encrypted) · transfer cancelled">Cancel transfer</button></div></div>
                 <div class="bub raw">What Patchwork chat sees: PCMSG1.7f2a91c0.1/1.Qm9vb3oxS2…</div>
-              </div>
+              </div><button class="pill newmsgs" id="chatNew" hidden>New messages</button></div>
             </div>
 
             <textarea class="field" id="compose" style="margin-top:14px" aria-label="Message">Here are the server creds for the jam: user deploy, the password is in the vault note "Game jam server". Ping me if the TOTP fails.</textarea>
@@ -1020,46 +1053,43 @@
         </div>
 
         <div class="glass card y" style="margin-top:16px" id="pacshare">
-          <div class="hdr"><div><h3 style="color:var(--yellow)">Share with anyone · PacShare</h3><div class="tiny dim" style="margin-top:4px">No Patchwork account needed (direct play)</div></div><div class="seg" id="psSeg"><button class="on" data-ps="ps-send">Send</button><button data-ps="ps-recv">Recipient view</button></div></div>
+          <div class="hdr"><div><h3 style="color:var(--yellow)">Share with anyone · PacShare</h3><div class="tiny dim" style="margin-top:4px">Opens in any browser, no account needed</div></div><span style="flex:1"></span><button class="btn sm ghost" id="psSettingsBtn" aria-expanded="false" aria-label="PacShare settings"><svg class="i s"><use href="#i-tune"/></svg> Settings</button><div class="seg" id="psSeg"><button class="on" data-ps="ps-send">Send</button><button data-ps="ps-recv">Recipient view</button></div></div>
 
           <div id="ps-send">
-            <div class="seg" id="psKind" style="margin-bottom:10px"><button class="on">File</button><button>Text</button></div>
-            <div class="drop" style="padding:18px"><div class="e">📦</div><b>Drop a file or write a message</b><div class="tiny">contract-final.pdf · 812 KB selected</div></div>
+            <div id="psForm">
+            <!-- Everything about how a share is made, in one panel -->
+            <div class="sub settings" id="psSettings" hidden>
+              <div class="set"><span class="e">📦</span><div class="grow"><b>What to share</b><span>A file of up to 256 MB, or a message you write here</span></div><div class="seg" id="psKind"><button class="on">File</button><button>Text</button></div></div>
+              <div class="set"><span class="e">🔑</span><div class="grow"><b>Release code</b><span>Kept only in your encrypted vault and needed to decrypt. Read it to them when they ask, or revoke the share first</span></div><label class="sw"><input type="checkbox" checked id="relSw" aria-label="Release code"/><span></span></label></div>
+              <div class="tiny guest-only" style="color:var(--orange);margin:0 2px 8px">Guest mode: release codes are kept in this browser only.</div>
+              <div class="set"><span class="e">⏱</span><div class="grow"><b>Authenticator code</b><span>Changes every 30 s. Only their browser checks it, so someone with a modified browser could skip it</span></div><label class="sw"><input type="checkbox" id="otpSw" aria-label="Authenticator code"/><span></span></label></div>
+              <div class="set"><span class="e">📅</span><div class="grow"><b>Expires</b><span>PacCrypt won't open the share after this</span></div><div class="seg" id="psExp"><button>1d</button><button class="on">7d</button><button>30d</button><button>never</button></div></div>
+              <div class="set"><span class="e">🎲</span><div class="grow"><b>Password generator</b><span>For both passwords. The same settings as in Tools and the vault</span></div><div class="genopts"><div class="row between small"><span class="dim">Length</span><b>20</b></div><input type="range" min="8" max="64" value="20" aria-label="Length"/><div class="chk"><button class="on">a-z</button><button class="on">A-Z</button><button class="on">0-9</button><button class="on">!@#</button><button>No look-alikes</button></div></div></div>
+            </div>
+            <div class="drop" style="padding:18px"><div class="e">📦</div><b>Drop a file or choose one</b><div class="tiny">contract-final.pdf · 812 KB selected</div></div>
+            <button class="linkish tiny" id="psSummary" style="margin:10px 2px 0;text-align:left"></button>
             <div class="twocol" style="margin-top:12px">
-              <div><span class="label">Pickup password</span><input class="field" type="password" value="pickup-demo-1" aria-label="Pickup password"/><div class="genrow"><button class="btn sm" data-gen>Generate</button><button class="btn sm" data-sdk="copy pickup password · clipboard clears in 30 s">Copy</button><button class="btn sm ghost" data-genopts aria-label="Password settings"><svg class="i s"><use href="#i-tune"/></svg></button></div></div>
-              <div><span class="label">Encryption password</span><input class="field" type="password" value="encrypt-demo-2" aria-label="Encryption password"/><div class="genrow"><button class="btn sm" data-gen>Generate</button><button class="btn sm" data-sdk="copy encryption password · clipboard clears in 30 s">Copy</button><button class="btn sm ghost" data-genopts aria-label="Password settings"><svg class="i s"><use href="#i-tune"/></svg></button></div></div>
+              <div><span class="label">Pickup password</span><div class="withbtns"><input class="field" type="password" value="pickup-demo-1" aria-label="Pickup password" style="padding-right:104px"/><span class="in"><button class="btn sm" data-gen>Generate</button></span></div></div>
+              <div><span class="label">Encryption password</span><div class="withbtns"><input class="field" type="password" value="encrypt-demo-2" aria-label="Encryption password" style="padding-right:104px"/><span class="in"><button class="btn sm" data-gen>Generate</button></span></div></div>
             </div>
-            <div class="sub" id="psGen" style="margin-top:8px" hidden><div class="row between small"><span class="dim">Length</span><b>20</b></div><input type="range" min="8" max="64" value="20" aria-label="Length"/><div class="chk"><button class="on">a-z</button><button class="on">A-Z</button><button class="on">0-9</button><button class="on">!@#</button><button>No look-alikes</button></div></div>
             <div class="tiny dim" style="margin:6px 2px 0">The pickup password shows the details; the encryption password opens the contents. Send them through different channels.</div>
-            <div class="set" style="border-top:0;margin-top:4px"><span class="e">🔑</span><div class="grow"><b>Require release code</b><span>Kept only in your cloud saves and needed to decrypt. You read it to them when they ask, or revoke the share first</span></div><label class="sw"><input type="checkbox" checked id="relSw"/><span></span></label></div>
-            <div class="tiny guest-only" style="color:var(--orange);margin:0 2px 4px">Guest mode: release codes are kept in this browser only. Upgrade to keep them in your cloud saves.</div>
-            <div class="set"><span class="e">⏱</span><div class="grow"><b>Also require an authenticator code</b><span>Browser-checked only, rotates every 30 s</span></div><span class="pill warn">browser-checked</span><label class="sw"><input type="checkbox" id="otpSw"/><span></span></label></div>
-            <div class="sub qrbox hide" id="qrBox">
-              <div class="qr" id="qr"></div>
-              <div class="grow small">
-                <b>Optional: scan with your authenticator</b>
-                <div class="dim tiny" style="margin:4px 0 8px">The live code also shows under My shares, so you don't need another app. The secret is saved to your vault.</div>
-                <div class="tiny" style="word-break:break-all;color:var(--green)">secret NB2W45DFOIZA====</div>
-              </div>
-            </div>
-            <div class="set"><span class="e">📅</span><div class="grow"><b>Expires after 7 days</b><span>Stored in the encrypted metadata and honoured by PacCrypt</span></div><label class="sw"><input type="checkbox" checked/><span></span></label></div>
-            <span class="label" style="margin-top:6px">Output</span>
-            <div class="seg" id="psOut" style="margin-bottom:4px"><button class="on" data-o="link">PacShare link</button><button data-o="file">.pacshare file</button></div>
-            <!-- Reverse UI: LinkPreview (re-implemented) — hover / focus / tap the link -->
-            <div class="lpwrap" id="lpwrap" data-rui="LinkPreview">
-              <div class="out" id="psOutBox" tabindex="0">paccrypt.&lt;games-domain&gt;/#ps1.eyJ2IjoxLCJrIjoi…Q2xBZ</div>
-              <div class="lpcard" aria-hidden="true">
-                <div class="lpthumb"><svg width="40" height="40" aria-hidden="true"><use href="#i-logo"/></svg><span id="lpLogo"></span></div>
-                <div class="lpbody"><b>Someone sent you something private</b>Open in your browser. No account needed. Decrypted on your device; nothing is uploaded.<div class="dm">paccrypt.&lt;games-domain&gt; · direct play</div></div>
-              </div>
-            </div>
-            <div class="tiny dim" id="psOutNote" style="margin:6px 2px 0">Small items ride in the link's #fragment, so the data never reaches a server. The release code is never in the link.</div>
             <div class="row wrap" style="margin-top:12px">
               <!-- Reverse UI: RainbowShineButton (re-implemented) -->
-              <button class="btn rainbow shiny" id="psBuild" data-rui="RainbowShineButton">🔗 Create link</button>
-              <button class="btn ghost" data-sdk='copy link · passwords and release code not included'>Copy</button>
+              <button class="btn rainbow shiny" id="psBuild" data-rui="RainbowShineButton">Create share</button>
             </div>
-            <div class="explain" style="margin-top:14px"><span>🌐</span><div>Recipients open PacCrypt directly in their browser. <b>No account needed.</b></div></div>
+            </div>
+
+            <!-- The finished share takes the form's place -->
+            <div id="psMade" class="ready" hidden>
+              <div class="row"><span class="tick" aria-hidden="true">✓</span><div class="grow"><b>Your share is ready</b><div class="row wrap" style="gap:6px;margin-top:6px"><span class="pill" id="psId" style="color:var(--yellow)">PS-0000</span><span class="pill" id="psUntil">Expires in 7 days</span><span class="pill warn" id="psRel">needs a release code</span></div></div></div>
+              <section><span class="label">1 · Send this</span><div class="sendthis">
+                <div class="stackrows"><div class="cred"><span class="k">Link</span><span class="v">paccrypt.&lt;games-domain&gt;/#ps1.eyJ2IjoxLCJrIjoi…Q2xBZ</span><button class="btn sm" data-sdk="copy link · passwords and release code not included">Copy</button></div><button class="btn sm ghost" data-sdk="save .pacshare">Save .pacshare</button><div class="tiny dim">Everything is inside the link, encrypted. It never reaches a server, and the passwords and release code are not in it.</div></div>
+                <div class="qr"><button data-qr aria-pressed="false" aria-label="QR code for the link. Press to swap its colors"></button><span>Scan to open</span></div>
+              </div></section>
+              <section><span class="label">2 · Send the passwords another way</span><div class="pair"><div class="cred"><span class="k">Pickup password</span><span class="v">••••••••</span><button class="linkish">Show</button><button class="btn sm" data-sdk="copy · clipboard clears in 30 s">Copy</button></div><div class="cred"><span class="k">Encryption password</span><span class="v">••••••••</span><button class="linkish">Show</button><button class="btn sm" data-sdk="copy · clipboard clears in 30 s">Copy</button></div></div><div class="tiny dim" style="margin-top:8px">Copy the generated passwords now. They aren't saved, and the share can't be opened without them.</div></section>
+              <section id="psRelRow"><span class="label">3 · Hand this out last</span><div class="cred"><span class="k">Release code</span><span class="v" id="psCode">••••••••</span><button class="btn sm" data-sdk="copy release code">Copy</button></div><div class="tiny dim" style="margin-top:8px">Give it to them when they ask for it. It stays in your vault, under My shares.</div></section>
+              <button class="btn sm y" id="psAgain" style="margin-top:16px">Make another share</button>
+            </div>
 
             <div class="hdr" style="margin:20px 0 10px"><h3 style="color:var(--yellow)">My shares</h3><span class="pill vio">🔒 vault · synced</span></div>
             <div id="shares"></div>
@@ -1297,13 +1327,14 @@
 
     <!-- RIGHT PANEL -->
     <aside class="side">
-      <div class="glass card y" style="text-align:center">
+      <div class="glass card y" style="text-align:center;position:relative">
+        <button class="ibtn padlock" id="lockNow3" aria-label="Lock now" title="Lock now (or press Esc three times)"><svg class="i"><use href="#i-unlock"/></svg><svg class="i"><use href="#i-lock"/></svg></button>
         <div class="avatar lg me" data-av style="margin:0 auto 10px">PF</div>
         <h3 class="nick" style="color:var(--yellow);letter-spacing:.08em">Pixel Fox</h3>
         <div class="small dim member-only" style="margin-top:4px">@pixelfox · member since 2025-06-02</div>
         <div class="small dim guest-only" style="margin-top:4px">Guest · local profile</div>
         <div style="margin-top:12px"><span class="chip np" data-rui="CloudSyncing"><span class="csync" aria-hidden="true"><span class="cs-cloud"><i></i><i></i><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.6 1.6A3.2 3.2 0 0 0 7 18Z"/></svg></span><span class="cs-line"><b></b></span><span class="cs-dev"></span></span><span class="syncTxt">Synced · 3 devices</span></span></div>
-        <div class="row wrap" style="justify-content:center;margin-top:10px;gap:8px"><span class="pill ok">🔓 Unlocked</span><button class="pill" id="lockNow3" title="Lock now (or press Esc three times)">Lock now</button><span class="pill vio" id="themePill">Arcade Pocket theme</span></div>
+        <div class="row wrap" style="justify-content:center;margin-top:10px;gap:8px"><span class="pill vio" id="themePill">Arcade Pocket theme</span></div>
         <div class="row" style="justify-content:center;margin-top:10px"><span class="chip np"><label>Unframed <span class="sw"><input type="checkbox" class="unf" aria-label="Unframed (guest mode)"/><span></span></span></label></span></div>
       </div>
       <div class="glass card">
@@ -1391,7 +1422,6 @@ function pixelText(str,{px=4,gap=1,color='#ffd400',spaceEvery=0}={}){
 /* ShinyText: pixel logo filled with the animated #shine gradient (sized for px:4 → 188 wide) */
 $('#logo').innerHTML=pixelText('PACCRYPT',{px:4,color:'url(#shine)'})+'<span class="sr">PacCrypt</span>';
 $('#lockLogo').innerHTML=pixelText('PACCRYPT',{px:4,color:'url(#shine)'})+'<span class="sr">PacCrypt</span>';
-$('#lpLogo').innerHTML=pixelText('PACCRYPT',{px:2.5,color:'#ffd400'});
 if(RM)$$('.smil').forEach(a=>a.remove());
 $$('[data-px]').forEach(el=>{const t=el.dataset.px;el.innerHTML=pixelText(t,{px:5,color:'#ffd400'})+`<span class="sr">${t}</span>`});
 
@@ -1674,7 +1704,7 @@ function searchVault(){
   if(!was)paneBefore=$('#vseg .on').dataset.pane;
   $$('.vpane').forEach(p=>p.hidden=true);$$('#vseg button').forEach(b=>b.classList.remove('on'));res.hidden=false;
   let n=0;const list=$('#vresList');list.innerHTML='';
-  for(const [name,sel,cls] of [['Codes','#totp .acct','totps'],['Logins','#logins > li','list'],['Notes','#v-notes .note','notes'],['Keys','#v-keys .list > li','list']]){
+  for(const [name,sel,cls] of [['Codes','#totp .acct','totps'],['Logins','#logins > li','list'],['Wi-Fi','#wifi > li','list'],['Notes','#v-notes .note','notes'],['Keys','#v-keys .list > li','list']]){
     const hits=$$(sel).filter(e=>e.textContent.toLowerCase().includes(q));if(!hits.length)continue;n+=hits.length;
     const l=document.createElement('div');l.className='label';l.textContent=name+' · '+hits.length;
     const box=document.createElement(cls==='list'?'ul':'div');box.className=cls;box.append(...hits.map(h=>h.cloneNode(true)));list.append(l,box);
@@ -1686,7 +1716,7 @@ $('#vresList').addEventListener('click',e=>{const b=e.target.closest('.acct');if
 
 /* generic segmented controls */
 let autoMins=15,lockAt=0;
-$$('.seg').forEach(s=>{if(['vseg','psSeg','psOut','encSeg','logFilter'].includes(s.id))return;s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...s.children].forEach(x=>x.classList.toggle('on',x===b));if(s.id==='autolock'){autoMins=+b.textContent;resetAutolock();toast('pw.saves.save("profile") · auto-lock '+b.textContent+' min')}})});
+$$('.seg').forEach(s=>{if(['vseg','psSeg','encSeg','logFilter'].includes(s.id))return;s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...s.children].forEach(x=>x.classList.toggle('on',x===b));if(s.id==='autolock'){autoMins=+b.textContent;resetAutolock();toast('pw.saves.save("profile") · auto-lock '+b.textContent+' min')}})});
 $('#algos').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b))});
 $('#friends').addEventListener('click',e=>{const b=e.target.closest('.friend');if(!b)return;$$('.friend').forEach(x=>x.classList.toggle('on',x===b));if(b.querySelector('.x'))toast('No key yet → pw.chat.send(dm, "PCKEY1.…") first')});
 
@@ -1729,8 +1759,7 @@ $('#len').addEventListener('input',e=>{$('#lenV').textContent=e.target.value;gen
 $('#sets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.classList.toggle('on');genPw()});
 $('#regen').onclick=genPw;genPw();
 /* The same generator beside the PacShare passwords */
-$$('[data-gen]').forEach(b=>b.onclick=()=>{const f=b.closest('div').previousElementSibling,r=new Uint32Array(20),pool=SETS.a+SETS.A+SETS[9]+SETS['#'];crypto.getRandomValues(r);f.type='text';f.value=[...r].map(x=>pool[x%pool.length]).join('')});
-$$('[data-genopts]').forEach(b=>b.onclick=()=>{const g=$('#psGen');g.hidden=!g.hidden});
+$$('[data-gen]').forEach(b=>b.onclick=()=>{const f=b.closest('.withbtns').querySelector('input'),r=new Uint32Array(20),pool=SETS.a+SETS.A+SETS[9]+SETS['#'];crypto.getRandomValues(r);f.type='text';f.value=[...r].map(x=>pool[x%pool.length]).join('')});
 
 /* Encrypt / decrypt text (TextScrambleEffect + RandomSequence) */
 const PLAIN='Meet at the arcade at 7. Bring the blue controller.';
@@ -1821,25 +1850,22 @@ $('#psSeg').addEventListener('click',e=>{
   if(recv){toast('pw.ready() → direct:true signedIn:false · pickup mode');setTimeout(paintTimeline,30)}
   setTimeout(ruiPaint,40);
 });
-function outMode(){return $('#psOut .on').dataset.o}
-function paintBuild(){$('#psBuild').textContent=outMode()==='link'?'🔗 Create link':'📦 Build .pacshare'}
-$('#psOut').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;
-  $$('#psOut button').forEach(x=>x.classList.toggle('on',x===b));
-  const link=b.dataset.o==='link';
-  $('#psOutBox').textContent=link?'paccrypt.<games-domain>/#ps1.eyJ2IjoxLCJrIjoi…Q2xBZ':'contract-final.pacshare · 814 KB · SHA-256 3b9e…c41a';
-  $('#psOutNote').textContent=link?"Small items ride in the link's #fragment, so the data never reaches a server. The release code is never in the link.":'For large files. Send the package any way you like; they drop it into PacCrypt in their browser.';
-  $('#lpwrap').classList.toggle('nolink',!link);
-  paintBuild();
-});
-$('#psOutBox').addEventListener('click',()=>$('#lpwrap').classList.toggle('pin'));
+/* one settings panel, summed up in a line under the file */
+function paintSummary(){$('#psSummary').textContent=[$('#psKind .on').textContent,'Release code '+($('#relSw').checked?'on':'off'),$('#otpSw').checked&&'Authenticator code on',expText()].filter(Boolean).join(' · ')}
+function expText(){const e=$('#psExp .on').textContent;return e==='never'?'Never expires':'Expires in '+parseInt(e)+(e==='1d'?' day':' days')}
+const psSettings=()=>{const p=$('#psSettings');p.hidden=!p.hidden;$('#psSettingsBtn').setAttribute('aria-expanded',!p.hidden)};
+$('#psSettingsBtn').onclick=$('#psSummary').onclick=psSettings;
+$('#psSettings').addEventListener('click',()=>setTimeout(paintSummary));$('#psSettings').addEventListener('change',paintSummary);paintSummary();
+$('#psAgain').onclick=()=>{$('#psMade').hidden=true;$('#psForm').hidden=false;$('#psSettingsBtn').hidden=false};
 $('#relSw').addEventListener('change',e=>toast(e.target.checked?'Release code on · stored only in pw.saves "vault"':'Release code off · two-password share'));
-$('#otpSw').addEventListener('change',e=>{$('#qrBox').classList.toggle('hide',!e.target.checked);toast(e.target.checked?'Authenticator code on · browser-checked · secret → pw.saves.save("vault")':'Authenticator code off')});
+$('#otpSw').addEventListener('change',e=>toast(e.target.checked?'Authenticator code on · browser-checked · secret → pw.saves.save("vault")':'Authenticator code off'));
 const CROCK='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const rand=(n,abc)=>{const r=new Uint32Array(n);crypto.getRandomValues(r);return [...r].map(x=>abc[x%abc.length]).join('')};
 $('#psBuild').addEventListener('click',()=>{
   const id='PS-'+rand(4,'0123456789ABCDEF'),rel=$('#relSw').checked,code=rel?rand(5,CROCK)+'-'+rand(5,CROCK):null;
-  SHARES.unshift({id,label:'contract-final.pdf',meta:outMode()==='link'?'link':'812 KB · .pacshare',created:'2026-12-23',exp:'2026-12-30',status:'waiting',code,otp:$('#otpSw').checked?'NB2W45DFOIZA====':null});
+  SHARES.unshift({id,label:'contract-final.pdf',meta:'link',created:'2026-12-23',exp:'2026-12-30',status:'waiting',code,otp:$('#otpSw').checked?'NB2W45DFOIZA====':null});
+  $('#psId').textContent=id;$('#psUntil').textContent=expText();$('#psCode').textContent=code||'';$('#psRel').hidden=$('#psRelRow').hidden=!rel;
+  $('#psForm').hidden=$('#psSettingsBtn').hidden=true;$('#psMade').hidden=false;setTimeout(ruiPaint,40);
   renderShares();addLog('share','Created share '+id+(rel?' · release code stored':''),{share:id,release:rel});
   toast(rel?'pw.saves.save("vault") · release code stored for '+id:'pw.saves.save("history") · '+id+' (two-password share)');
 });
@@ -1847,9 +1873,29 @@ $('#psBuild').addEventListener('click',()=>{
   const N=25,cells=[];let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   const finder=(x,y)=>{for(let i=0;i<7;i++)for(let j=0;j<7;j++){const edge=i===0||i===6||j===0||j===6,core=i>=2&&i<=4&&j>=2&&j<=4;if(edge||core)cells.push([x+i,y+j])}};
   const inF=(x,y)=>(x<8&&y<8)||(x>=N-8&&y<8)||(x<8&&y>=N-8);
-  finder(0,0);finder(N-7,0);finder(0,N-7);
+  finder(0,0);finder(N-7,0);finder(0,N-7);const corners=cells.length;
   for(let x=0;x<N;x++)for(let y=0;y<N;y++){if(inF(x,y))continue;if(rnd()<.48)cells.push([x,y])}
-  $('#qr').innerHTML=`<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="QR code for your authenticator">${cells.map(([x,y])=>`<rect x="${x}" y="${y}" width="1" height="1" fill="#05060f"/>`).join('')}</svg>`;
+  const d=c=>c.map(([x,y])=>`M${x+4} ${y+4}h1v1h-1z`).join('');
+  const svg=`<svg viewBox="0 0 ${N+8} ${N+8}" shape-rendering="crispEdges" aria-hidden="true"><rect class="paper" width="${N+8}" height="${N+8}"/><path class="mod" d="${d(cells.slice(corners))}"/><path class="corner" d="${d(cells.slice(0,corners))}"/></svg>`;
+  $$('[data-qr]').forEach(b=>b.innerHTML=svg);
+  /* Some cameras only read dark-on-light codes, so pressing it swaps the colours. */
+  document.addEventListener('click',e=>{
+    const q=e.target.closest('[data-qr]');if(q){q.setAttribute('aria-pressed',q.classList.toggle('plain'));return}
+    const w=e.target.closest('[data-wifi-qr]');if(!w)return;
+    const li=w.closest('li'),old=li.querySelector('.qrpanel');if(old){old.remove();return}
+    li.insertAdjacentHTML('beforeend',`<div class="sub qrpanel"><div class="qr"><button data-qr aria-pressed="false" aria-label="QR code to join. Press to swap its colors">${svg}</button><span>Scan to join. The code contains the password</span></div></div>`);
+  });
+  /* Share from the vault: it asks how */
+  document.addEventListener('click',e=>{
+    const s=e.target.closest('[data-share-item]');if(!s)return;
+    const li=s.closest('li'),old=li.querySelector('.sharepanel');if(old){old.remove();return}
+    li.insertAdjacentHTML('beforeend',`<div class="sub sharepanel"><b>How do you want to share it?</b><button class="btn sm m" data-sdk='chat_seal_item (wasm) → pw.chat.send(dm, "PCMSG1.…")'>Send to @nullbyte in encrypted chat</button><button class="btn sm ghost" data-sdk="open PacShare with this entry attached">With a link or file (PacShare)</button><span class="tiny dim">Only what they need is sent. It can't be recalled from chat.</span></div>`);
+  });
+  /* the chat panel opens at the newest message and fades where there is more */
+  const bubs=$('#bubbles'),box=$('#chatbox'),edge=()=>{const up=bubs.scrollTop>4,down=bubs.scrollHeight-bubs.clientHeight-bubs.scrollTop>4;box.toggleAttribute('data-up',up);box.toggleAttribute('data-down',down);$('#chatNew').hidden=bubs.scrollHeight-bubs.clientHeight-bubs.scrollTop<160};
+  bubs.addEventListener('scroll',edge);$('#chatNew').onclick=()=>{bubs.scrollTop=bubs.scrollHeight};
+  let seen=false;new ResizeObserver(()=>{if(bubs.offsetParent&&!seen){seen=true;bubs.scrollTop=bubs.scrollHeight}edge()}).observe(bubs);
+  let ends=899;setInterval(()=>{ends=Math.max(0,ends-1);$('#codeEnds').textContent=Math.floor(ends/60)+':'+String(ends%60).padStart(2,'0')},1000);
 })();
 /* TimelineProgress: fill the rail up to the current step */
 function paintTimeline(){
@@ -1941,7 +1987,7 @@ const RUI_WHERE={
   CloudSyncing:'Profile card · top strip on small screens',NavigationIndicator:'Bottom tab bar / dock',
   StackedCards:'Vault · authenticator deck',
   Radar:'Share · friends in PacCrypt',
-  LinkPreview:'PacShare · #ps1 link preview',RainbowShineButton:'PacShare · Create link',
+  RainbowShineButton:'PacShare · Create link',
   TimelineProgress:'PacShare · recipient steps',InteractiveEnvelope:'PacShare · recipient step 2',
   RandomSequence:'Tools · behind Encrypt card',TextScrambleEffect:'Tools · cipher output + passwords',
   AwardBadge:'Tools · achievements',GradientBadge:'Version badge · 4 OF 11',CoolBadge:'Right panel · NEXT achievement',

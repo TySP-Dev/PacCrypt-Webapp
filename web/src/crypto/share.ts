@@ -1,7 +1,7 @@
 /** PacShare in the worker: shares travel as Blobs, so big files aren't copied through JSON. */
 import * as wasm from './pkg/paccrypt_wasm';
 import type { Ctx } from './ctx';
-import type { ShareCreateOptions, ShareCreated, ShareMeta } from './types';
+import type { SharedItem, ShareCreateOptions, ShareCreated, ShareMeta } from './types';
 
 /** Link fragments up to this length (~6 KB) become `#ps1.` links; bigger shares are files. */
 export const LINK_MAX = 6 * 1024;
@@ -20,6 +20,24 @@ export const shareHandlers = {
     bytes.fill(0);
     const out = wasm.pacshare_take_bytes();
     ctx.progress(1);
+    return { ...r, blob: new Blob([out as BlobPart], { type: 'application/octet-stream' }) };
+  },
+
+  /** Shares the vault entry `id`. For an authenticator account: its codes for the next `minutes`. */
+  pacshareCreateItem(
+    ctx: Ctx,
+    id: string,
+    minutes: number,
+    o: ShareCreateOptions,
+    mib: number,
+    now: number,
+  ): ShareCreated {
+    ctx.progress(0.05);
+    const r = wasm.profile_pacshare_create_item(id, minutes, o, mib, LINK_MAX, now) as Omit<
+      ShareCreated,
+      'blob'
+    >;
+    const out = wasm.pacshare_take_bytes();
     return { ...r, blob: new Blob([out as BlobPart], { type: 'application/octet-stream' }) };
   },
 
@@ -42,5 +60,11 @@ export const shareHandlers = {
     const out = wasm.pacshare_decrypt(handle, encryption, release);
     ctx.progress(1);
     return new Blob([out as BlobPart], { type: mime || 'application/octet-stream' });
+  },
+
+  /** The final step for a shared vault entry. It stays in WASM. */
+  pacshareOpenItem(ctx: Ctx, handle: number, encryption: string, release: string): SharedItem {
+    ctx.progress(0.2);
+    return wasm.pacshare_open_item(handle, encryption, release) as SharedItem;
   },
 };

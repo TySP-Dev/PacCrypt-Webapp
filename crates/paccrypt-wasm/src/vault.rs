@@ -6,7 +6,7 @@ use crate::account::with_profile;
 use crate::handles::{insert, with, Slot};
 use crate::{js_err, private_of, public_of, to_js, JsResult};
 use paccrypt_core::totp::{Account, HashAlg};
-use paccrypt_core::{import, qr, rsa_hybrid, Error};
+use paccrypt_core::{import, qr, rsa_hybrid, wifi, Error};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::cell::RefCell;
@@ -18,7 +18,7 @@ fn s(m: &Map<String, Value>, k: &str) -> String {
     m.get(k).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-fn account_of(m: &Map<String, Value>) -> paccrypt_core::Result<Account> {
+pub(crate) fn account_of(m: &Map<String, Value>) -> paccrypt_core::Result<Account> {
     let share = s(m, "type") == "share";
     if !(s(m, "type") == "totp" || share) || s(m, "otpSecret").is_empty() {
         return Err(Error::invalid("that item is not an authenticator code"));
@@ -166,6 +166,21 @@ pub fn totp_code(handle: u32, now_ms: f64) -> JsResult<JsValue> {
         _ => Err(Error::invalid("that is not an authenticator secret")),
     })?;
     to_js(&code)
+}
+
+/// The "scan to join" QR code of a saved Wi-Fi network (an explicit user action).
+#[wasm_bindgen]
+pub fn vault_wifi_qr(id: &str) -> JsResult<JsValue> {
+    let m = with_profile(|p| {
+        let m = p.item("vault", id)?;
+        if s(m, "type") != "wifi" {
+            return Err(Error::invalid("that is not a Wi-Fi network"));
+        }
+        let hidden = m.get("hidden").and_then(Value::as_bool).unwrap_or(false);
+        let password = Zeroizing::new(s(m, "password"));
+        qr::matrix(&wifi::uri(&s(m, "name"), &s(m, "security"), &password, hidden)?)
+    })?;
+    to_js(&m)
 }
 
 /// Any text as a QR matrix (PacShare links, public keys…).

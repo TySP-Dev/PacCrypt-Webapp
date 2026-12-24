@@ -7,7 +7,7 @@ interface NavState {
   tab: Tab;
   /** Element id to scroll to after the tab renders (e.g. "t-pass"). */
   focus: string | null;
-  /** Sub-pane inside a tab (vault: codes/logins/notes/keys). */
+  /** Sub-pane inside a tab (vault: codes/logins/wifi/notes/keys). */
   pane: string | null;
   go(tab: Tab, focus?: string | null, pane?: string | null): void;
   consumeFocus(): string | null;

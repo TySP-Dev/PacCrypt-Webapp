@@ -143,7 +143,7 @@ export function Notes() {
           action="+ Write a note"
           onAction={() => setEditing('new')}
         >
-          Keep Wi-Fi passwords, server details or snippets here. Only you can read them.
+          Keep server details, snippets or anything else here. Only you can read them.
         </EmptyState>
       )}
       <div className="notes" id="notes">

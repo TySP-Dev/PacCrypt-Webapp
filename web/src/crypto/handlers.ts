@@ -20,6 +20,8 @@ import type {
   ChatContent,
   ChatIdentity,
   ChatOpened,
+  SharedItem,
+  TimedCode,
   PublicIdentity,
 } from './types';
 import { shareHandlers } from './share';
@@ -139,6 +141,13 @@ export const handlers = {
     wasm.vault_import_read(new Uint8Array(await file.arrayBuffer())) as ImportFound,
   vaultImportSave: (_: Ctx, maxBytes: number, now: number) => wasm.vault_import_save(maxBytes, now),
   vaultImportCancel: (_: Ctx) => wasm.vault_import_cancel(),
+  vaultWifiQr: (_: Ctx, id: string) => wasm.vault_wifi_qr(id) as QrMatrix,
+
+  // ---- a vault entry someone shared, behind a handle
+  itemPassword: (_: Ctx, handle: number) => wasm.item_password(handle),
+  itemWifiQr: (_: Ctx, handle: number) => wasm.item_wifi_qr(handle) as QrMatrix,
+  itemCode: (_: Ctx, handle: number, nowMs: number) => wasm.item_code(handle, nowMs) as TimedCode,
+  itemSave: (_: Ctx, handle: number, now: number) => wasm.item_save(handle, now),
   qrMatrix: (_: Ctx, text: string) => wasm.qr_matrix(text) as QrMatrix,
 
   ...shareHandlers,
@@ -157,6 +166,22 @@ export const handlers = {
     content: ChatContent,
     maxChunks: number,
   ) => wasm.chat_seal(from, to, rcpt, content, maxChunks) as { msgId: string; lines: string[] },
+  chatSealItem: (
+    _: Ctx,
+    from: string,
+    to: string,
+    rcpt: PublicIdentity,
+    id: string,
+    minutes: number,
+    maxChunks: number,
+    now: number,
+  ) =>
+    wasm.chat_seal_item(from, to, rcpt, id, minutes, maxChunks, now) as {
+      msgId: string;
+      lines: string[];
+      kind: 'item' | 'code';
+      copy: SharedItem;
+    },
   chatSealPackage: (_: Ctx, from: string, to: string, rcpt: PublicIdentity, content: ChatContent) =>
     new Blob([wasm.chat_seal_package(from, to, rcpt, content) as BlobPart]),
   chatOpen: (_: Ctx, from: string, to: string, sender: PublicIdentity, joined: string) =>
