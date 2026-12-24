@@ -17,6 +17,7 @@ import type {
   TotpCode,
   TotpShown,
 } from './types';
+import { shareHandlers } from './share';
 
 export const handlers = {
   hello: (_: Ctx, name: string) => wasm.hello(name),
@@ -123,6 +124,8 @@ export const handlers = {
   vaultRsaSave: (_: Ctx, handle: number, name: string, now: number) => wasm.vault_rsa_save(handle, name, now),
   vaultRsaOpen: (_: Ctx, id: string) => wasm.vault_rsa_open(id),
   qrMatrix: (_: Ctx, text: string) => wasm.qr_matrix(text) as QrMatrix,
+
+  ...shareHandlers,
 };
 
 export type Handlers = typeof handlers;

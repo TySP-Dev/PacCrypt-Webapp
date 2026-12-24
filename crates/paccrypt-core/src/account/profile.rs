@@ -202,7 +202,8 @@ impl Profile {
         let items = self.docs.get_mut(slot).unwrap()["items"].as_object_mut().unwrap();
         if let Some(Value::Object(prev)) = items.get(&id) {
             for (k, v) in obj.iter_mut() {
-                if v.get("$keep").is_some() {
+                // `$keep`, or a redacted marker echoed back from a view, keeps the stored value.
+                if v.get("$keep").is_some() || v.get("$secret").is_some() {
                     *v = prev.get(k).cloned().unwrap_or(Value::Null);
                 }
             }
@@ -212,7 +213,7 @@ impl Profile {
                 }
             }
         } else {
-            obj.retain(|_, v| v.get("$keep").is_none());
+            obj.retain(|_, v| v.get("$keep").is_none() && v.get("$secret").is_none());
             obj.entry("created").or_insert(json!(now));
         }
         obj.insert("id".into(), json!(id));

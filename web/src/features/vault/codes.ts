@@ -31,7 +31,8 @@ let timer: ReturnType<typeof setInterval> | null = null;
 
 async function tick() {
   const p = useProfile.getState();
-  if (p.phase !== 'unlocked' || !totpItems(p.items.vault).length) {
+  const any = p.items.vault.some((i) => i.type === 'totp' || (i.type === 'share' && !!i.otpSecret));
+  if (p.phase !== 'unlocked' || !any) {
     if (Object.keys(useCodes.getState().codes).length) useCodes.setState({ codes: {} });
     return;
   }

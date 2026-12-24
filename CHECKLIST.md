@@ -133,17 +133,25 @@ The phased build checklist for the v2 rewrite: a React front end over a Rust/WAS
 ## Phase 6: Files and PacShare v2 (M4)
 
 - [ ] ⛔ Find out whether file downloads work inside the sandboxed player frame, and choose a fallback if they don't
-- [ ] Single and bulk file encryption in the worker, with progress
-- [ ] `.pacshare` envelope: metadata under the pickup password, payload under the encryption password + release code (§7.2)
-- [ ] Release code: 50-bit Crockford base32, stored only in the sender's `vault`, revocable
-- [ ] Optional authenticator code (browser-checked, labelled as such)
-- [ ] Expiry and note fields
-- [ ] Output as a `#ps1` link (≤ ~6 KB, payload in the URL fragment), a QR, or a `.pacshare` file
-- [ ] **My shares**: show release code, live authenticator code, mark released, extend, revoke
+- [x] Single and bulk file encryption in the worker, with progress
+- [x] `.pacshare` envelope: metadata under the pickup password, payload under the encryption password + release code (§7.2)
+- [x] Release code: 50-bit Crockford base32, stored only in the sender's `vault`, revocable
+- [x] Optional authenticator code (browser-checked, labelled as such)
+- [x] Expiry and note fields
+- [x] Output as a `#ps1` link (≤ ~6 KB, payload in the URL fragment), a QR, or a `.pacshare` file
+- [x] **My shares**: show release code, live authenticator code, mark released, extend, revoke
 - [ ] ⛔ `direct` feature turned on, with a stable public address
-- [ ] **Direct-play pickup mode** for signed-out visitors: link or file → pickup password → release code → encryption password → download
-- [ ] Remove the `#ps1` fragment from history after reading it
-- [ ] Warn senders that unreleased shares are lost if their vault is lost
+- [x] **Direct-play pickup mode** for signed-out visitors: link or file → pickup password → release code → encryption password → download
+- [x] Remove the `#ps1` fragment from history after reading it
+- [x] Warn senders that unreleased shares are lost if their vault is lost
+
+**Notes (Phase 6):**
+- Downloads (⛔ above): the app uses normal `<a download>` saves. Every place that saves a file says what to do if nothing appears ("open PacCrypt with Direct play"). In direct play PacCrypt is the top-level page, so pickup downloads work. **You:** try a save inside the real player frame.
+- Format `PSv2`: Argon2id (the profile KDF setting) for the metadata, both payload key halves, HKDF with info `paccrypt/pacshare/v2‖shareID`, and XChaCha20 STREAM with the whole header as AAD. Text is deflated first. Shares are capped at 256 MB.
+- Links are `<origin>/#ps1.<base64url>` when the fragment is 6 KB or less, otherwise a `.pacshare` file. A QR is offered for links up to about 1.8 KB.
+- Any `#ps1.` link is read at startup and removed with `history.replaceState`, before React renders. A signed-in player sees the share first, then "Continue to PacCrypt".
+- Expiry is checked by PacCrypt when a share is opened (soft, as PLAN §7.6 says).
+- "Save all" saves the files one by one. There is no .zip yet, so as not to add a zip dependency.
 
 **Done when:** someone without a Patchwork account can open a share in a normal browser, and a revoked share can't be opened.
 

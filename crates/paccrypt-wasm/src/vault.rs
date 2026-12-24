@@ -17,12 +17,13 @@ fn s(m: &Map<String, Value>, k: &str) -> String {
 }
 
 fn account_of(m: &Map<String, Value>) -> paccrypt_core::Result<Account> {
-    if s(m, "type") != "totp" {
+    let share = s(m, "type") == "share";
+    if !(s(m, "type") == "totp" || share) || s(m, "otpSecret").is_empty() {
         return Err(Error::invalid("that item is not an authenticator code"));
     }
     Ok(Account {
-        issuer: s(m, "issuer"),
-        label: s(m, "label"),
+        issuer: if share { "PacShare".into() } else { s(m, "issuer") },
+        label: if share { s(m, "shareId") } else { s(m, "label") },
         alg: HashAlg::parse(&s(m, "alg")).unwrap_or(HashAlg::Sha1),
         digits: m.get("digits").and_then(Value::as_u64).unwrap_or(6) as u32,
         period: m.get("period").and_then(Value::as_u64).unwrap_or(30).max(1),
@@ -100,7 +101,10 @@ pub fn vault_totp_codes(now_ms: f64) -> JsResult<JsValue> {
         let items = p.view("vault")?;
         let mut out = vec![];
         for it in items.as_array().into_iter().flatten() {
-            if it.get("type").and_then(Value::as_str) != Some("totp") {
+            let ty = it.get("type").and_then(Value::as_str);
+            if !(ty == Some("totp")
+                || (ty == Some("share") && it.get("otpSecret").is_some_and(|v| !v.is_null())))
+            {
                 continue;
             }
             let id = it["id"].as_str().unwrap_or_default();

@@ -141,7 +141,7 @@ test('RSA key: save to the vault from Encrypt, then use it again', async ({ page
   await expect(page.locator('#keys li')).toHaveCount(1);
   await page.locator('#keys li').getByRole('button', { name: 'Use' }).click();
   await expect(page.locator('#t-text .keyline')).toContainText('Key pair');
-  await page.getByRole('tab', { name: 'Decrypt' }).click();
+  await page.locator('#t-text').getByRole('tab', { name: 'Decrypt' }).click();
   await page.fill('#enc-input', v1.rsa.items[0].ciphertext);
   await page.click('#enc-run');
   await expect(page.locator('#enc-output')).toHaveText(v1.rsa.items[0].plaintext);

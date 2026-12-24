@@ -3,3 +3,5 @@ node_modules
 src/crypto/pkg
 dev/__pw
 pnpm-lock.yaml
+test-results
+playwright-report

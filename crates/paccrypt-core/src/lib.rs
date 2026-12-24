@@ -12,6 +12,7 @@ pub mod crockford;
 pub mod engine;
 pub mod error;
 pub mod kdf;
+pub mod pacshare;
 pub mod password;
 pub mod qr;
 pub mod rsa_hybrid;

@@ -97,3 +97,43 @@ export interface TotpShown {
   secret: string;
   qr: QrMatrix;
 }
+
+export interface ShareCreateOptions {
+  kind: 'text' | 'file';
+  name: string;
+  mime: string;
+  note: string;
+  sender: string;
+  label: string;
+  pickupPassword: string;
+  encryptionPassword: string;
+  release: boolean;
+  totp: boolean;
+  /** ms since the epoch, 0 = never */
+  expires: number;
+  alg: 'xchacha' | 'aes_gcm';
+}
+
+export interface ShareCreated {
+  shareId: string;
+  itemId: string;
+  /** `ps1.…` when small enough for a link, else '' */
+  fragment: string;
+  size: number;
+  blob: Blob;
+}
+
+export interface ShareMeta {
+  handle: number;
+  shareId: string;
+  kind: 'text' | 'file';
+  name: string;
+  mime: string;
+  size: number;
+  note: string;
+  sender: string;
+  created: number;
+  expires: number;
+  release: boolean;
+  totp: boolean;
+}

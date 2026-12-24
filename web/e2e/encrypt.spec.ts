@@ -21,7 +21,7 @@ for (const alg of ['aes_gcm', 'xchacha', 'aes_cbc']) {
     await expect(out).not.toBeEmpty();
     await expect(page.locator('#enc-password')).toHaveValue('');
     const ct = await settledText(page, '#enc-output');
-    await page.getByRole('tab', { name: 'Decrypt' }).click();
+    await page.locator('#t-text').getByRole('tab', { name: 'Decrypt' }).click();
     await page.getByRole('radio', { name: 'Auto' }).click();
     await page.fill('#enc-input', ct);
     await page.fill('#enc-password', 'hunter2');
@@ -33,7 +33,7 @@ for (const alg of ['aes_gcm', 'xchacha', 'aes_cbc']) {
 test('decrypts real v1 ciphertext in the browser', async ({ page }) => {
   await openApp(page);
   await openTab(page, 'tools');
-  await page.getByRole('tab', { name: 'Decrypt' }).click();
+  await page.locator('#t-text').getByRole('tab', { name: 'Decrypt' }).click();
   for (const item of [v1.text[1], v1.text[7], v1.text[12]]) {
     await page.locator(`[data-alg="${item.alg}"]`).click();
     await page.fill('#enc-input', item.ciphertext);
@@ -54,7 +54,7 @@ test('RSA hybrid: imports the v1 key, decrypts v1 output, round-trips', async ({
   await page.fill('#enc-input', 'rsa round trip');
   await page.click('#enc-run');
   const ct = await settledText(page, '#enc-output');
-  await page.getByRole('tab', { name: 'Decrypt' }).click();
+  await page.locator('#t-text').getByRole('tab', { name: 'Decrypt' }).click();
   for (const [c, want] of [
     [ct, 'rsa round trip'],
     [v1.rsa.items[0].ciphertext, v1.rsa.items[0].plaintext],
@@ -68,7 +68,7 @@ test('RSA hybrid: imports the v1 key, decrypts v1 output, round-trips', async ({
 test('wrong password shows a friendly error', async ({ page }) => {
   await openApp(page);
   await openTab(page, 'tools');
-  await page.getByRole('tab', { name: 'Decrypt' }).click();
+  await page.locator('#t-text').getByRole('tab', { name: 'Decrypt' }).click();
   await page.locator('[data-alg="aes_gcm"]').click();
   await page.fill('#enc-input', v1.text[0].ciphertext);
   await page.fill('#enc-password', 'nope');

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { bootPatchwork } from '../patchwork/boot';
-import { isMember, usePlatform } from '../patchwork/store';
+import { isMember, isPickupMode, usePlatform } from '../patchwork/store';
+import { takeShareFragment } from '../features/share/fragment';
+import { PickupScreen } from '../features/share/PickupScreen';
 import { useSession } from '../state/session';
 import { useSettings } from '../state/settings';
 import { detectProfile, hardLock, useProfile } from '../account/profile';
@@ -34,6 +36,9 @@ export function App() {
   const reason = useSession((s) => s.lockReason);
   const phase = useProfile((s) => s.phase);
   const showLock = locked || phase !== 'unlocked' || recovery !== null;
+  const pickupMode = usePlatform((s) => isPickupMode(s));
+  // A #ps1. link opens the share first, whatever the mode (it was already removed from the URL).
+  const [fragment, setFragment] = useState<string | null>(() => takeShareFragment());
   useBodyClasses(showLock);
 
   useEffect(() => {
@@ -46,7 +51,7 @@ export function App() {
         void detectProfile();
       }
     })
-      .then(() => detectProfile())
+      .then(() => (isPickupMode(usePlatform.getState()) ? undefined : detectProfile()))
       .catch(() => useProfile.setState({ phase: 'new' }))
       .finally(() => setBooted(true));
     return stopAuto;
@@ -69,7 +74,11 @@ export function App() {
         <i />
         <i />
       </div>
-      {showLock ? (
+      {pickupMode ? (
+        <PickupScreen fragment={fragment} />
+      ) : fragment ? (
+        <PickupScreen fragment={fragment} onContinue={() => setFragment(null)} />
+      ) : showLock ? (
         <LockScreen
           title={phase === 'new' ? 'CREATE YOUR PROFILE' : recovery ? 'SAVE YOUR RECOVERY CODE' : undefined}
         >

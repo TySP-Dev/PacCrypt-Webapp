@@ -139,9 +139,37 @@ impl State {
     }
 }
 
+/// A random nonce prefix of the right length for `alg`.
+pub fn new_prefix(alg: Algorithm) -> Result<Vec<u8>> {
+    Ok(random_vec(prefix_len(alg_byte(alg)?)?))
+}
+
 pub struct StreamEncryptor(State);
 
 impl StreamEncryptor {
+    /// A stream under an existing key (PacShare payloads). `aad` is bound to every chunk; the
+    /// caller stores `prefix` (from [`new_prefix`]) and the AAD to decrypt later.
+    pub fn with_key(
+        key: &Key32,
+        alg: Algorithm,
+        prefix: Vec<u8>,
+        chunk_size: u32,
+        aad: Vec<u8>,
+    ) -> Result<Self> {
+        let a = alg_byte(alg)?;
+        if prefix.len() != prefix_len(a)? || !(1024..=16 * 1024 * 1024).contains(&chunk_size) {
+            return Err(Error::invalid("chunk size out of range"));
+        }
+        Ok(StreamEncryptor(State {
+            cipher: Cipher::new(a, key)?,
+            prefix,
+            header: aad,
+            counter: 0,
+            done: false,
+            chunk_size: chunk_size as usize,
+        }))
+    }
+
     pub fn new(password: &str, alg: Algorithm, params: Argon2Params, chunk_size: u32) -> Result<Self> {
         let a = alg_byte(alg)?;
         if !(1024..=16 * 1024 * 1024).contains(&chunk_size) {
@@ -202,6 +230,28 @@ impl StreamEncryptor {
 pub struct StreamDecryptor(State);
 
 impl StreamDecryptor {
+    /// The counterpart of [`StreamEncryptor::with_key`].
+    pub fn with_key(
+        key: &Key32,
+        alg: Algorithm,
+        prefix: Vec<u8>,
+        chunk_size: u32,
+        aad: Vec<u8>,
+    ) -> Result<Self> {
+        let a = alg_byte(alg)?;
+        if prefix.len() != prefix_len(a)? || !(1024..=16 * 1024 * 1024).contains(&chunk_size) {
+            return Err(Error::invalid("bad stream parameters"));
+        }
+        Ok(StreamDecryptor(State {
+            cipher: Cipher::new(a, key)?,
+            prefix,
+            header: aad,
+            counter: 0,
+            done: false,
+            chunk_size: chunk_size as usize,
+        }))
+    }
+
     /// `header` must hold at least the full header (extra bytes are ignored).
     pub fn new(password: &str, header: &[u8]) -> Result<(Self, HeaderInfo)> {
         let info = parse_header(header)?;

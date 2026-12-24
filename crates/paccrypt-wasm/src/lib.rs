@@ -18,6 +18,7 @@ use wasm_bindgen::prelude::*;
 
 mod account;
 mod handles;
+mod share;
 mod vault;
 
 pub(crate) use handles::{drop_handle, insert, with, Slot};

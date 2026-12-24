@@ -1,16 +1,67 @@
+import { useState } from 'react';
 import { PixelText } from '../../theme/PixelText';
+import { useNav } from '../../state/nav';
+import { MyShares, PacShareSend } from './PacShareSend';
+import { Pickup } from './Pickup';
+import { takeShareFragment } from './fragment';
 
 export default function ShareTab() {
+  const pane = useNav((s) => s.pane);
+  const go = useNav((s) => s.go);
+  // A link opened while signed in lands here, on the "Open" pane.
+  const [fragment] = useState(() => takeShareFragment());
+  const mode = fragment || pane === 'open' ? 'open' : 'send';
   return (
     <section className="sec on" id="s-share">
       <div className="sechead">
         <h2>
           <PixelText text="SHARE" px={5} />
         </h2>
-        <p>Encrypted to people, not to servers.</p>
+        <p>Send encrypted text and files to friends in Patchwork chat, or to anyone with a link.</p>
       </div>
-      <div className="glass card" id="pacshare">
-        <p className="small dim">PacShare and Secure Chat Share are coming next.</p>
+      <div className="glass card y" id="pacshare">
+        <div className="hdr">
+          <div>
+            <h3 style={{ color: 'var(--yellow)' }}>Share with anyone · PacShare</h3>
+            <div className="tiny dim" style={{ marginTop: 4 }}>
+              No Patchwork account needed to open (direct play)
+            </div>
+          </div>
+          <div className="seg" role="tablist">
+            <button
+              role="tab"
+              aria-selected={mode === 'send'}
+              className={mode === 'send' ? 'on' : ''}
+              onClick={() => go('share', null, 'send')}
+            >
+              Send
+            </button>
+            <button
+              role="tab"
+              aria-selected={mode === 'open'}
+              className={mode === 'open' ? 'on' : ''}
+              onClick={() => go('share', null, 'open')}
+              id="psOpenTab"
+            >
+              Open
+            </button>
+          </div>
+        </div>
+        {mode === 'send' ? (
+          <>
+            <PacShareSend />
+            <div className="explain" style={{ marginTop: 14 }}>
+              <span>🌐</span>
+              <div>
+                Recipients open PacCrypt directly in their browser. <b>No account needed.</b> To send to
+                another Patchwork player, Secure Chat Share needs no passwords at all.
+              </div>
+            </div>
+            <MyShares />
+          </>
+        ) : (
+          <Pickup initial={fragment} />
+        )}
       </div>
     </section>
   );

@@ -1,5 +1,6 @@
 import { EncryptTool } from '../encrypt/EncryptTool';
 import { PasswordTool } from '../passwords/PasswordTool';
+import { FileTool } from '../files/FileTool';
 import { PixelText } from '../../theme/PixelText';
 import { useNav } from '../../state/nav';
 import { recordEncrypt } from '../../app/rewards';
@@ -54,12 +55,7 @@ export default function ToolsTab() {
           unlocked ? <EncryptKeyActions current={current} use={use} /> : null
         }
       />
-      <div className="glass card" id="t-files">
-        <div className="hdr">
-          <h3 style={{ color: 'var(--green)' }}>Files</h3>
-        </div>
-        <p className="small dim">File encryption arrives with the next update.</p>
-      </div>
+      <FileTool />
       <PasswordTool
         onSave={
           unlocked
