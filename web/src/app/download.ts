@@ -3,7 +3,8 @@
  * there is no reliable way to detect that, so callers also say where to look if nothing saved.
  */
 export function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
+  // Always a download, never shown in the page: a decrypted .html must not render here.
+  const url = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;

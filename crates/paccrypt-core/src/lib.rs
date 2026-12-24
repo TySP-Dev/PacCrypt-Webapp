@@ -8,6 +8,7 @@
 pub mod account;
 pub mod aes_cbc;
 pub mod aes_gcm;
+pub mod chat;
 pub mod crockford;
 pub mod engine;
 pub mod error;

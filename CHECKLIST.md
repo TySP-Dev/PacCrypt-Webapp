@@ -160,16 +160,16 @@ The phased build checklist for the v2 rewrite: a React front end over a Rust/WAS
 ## Phase 7: Secure Chat Share (M5)
 
 - [ ] ⛔ `friends`, `dm`, `invites` and `multiplayer` turned on, and Patchwork confirms E2EE messages are within policy
-- [ ] Identity keys (X25519 + Ed25519) generated per account and stored in the vault
-- [ ] Key cards (`🔑pck1`), contacts with trust on first use, safety numbers, key-change warnings, rotation
-- [ ] Text envelope with per-recipient wrapped keys (including self), signatures and usernames bound into the AAD (§6.3)
-- [ ] Chunking (`🔒pc1`, up to `chatMaxChunks`) and a send queue that respects 6 messages per 12 s
-- [ ] Inbox: `onMessage` and `history`, reassembly, de-duplication, signature checks
-- [ ] Inline small files
-- [ ] Live transfer: private `pw.mp` relay room, encrypted offer sent with `invites`, chunked stream with acknowledgements, resume
-- [ ] Recipient-targeted `.pacshare` for recipients who are offline
-- [ ] Consent prompt handling (`refused` → explain and ask again later)
-- [ ] Test with two accounts on two devices
+- [x] Identity keys (X25519 + Ed25519) generated per account and stored in the vault (`crates/paccrypt-core/src/chat.rs`, `crates/paccrypt-wasm/src/chat.rs`). Two devices that each made one settle on the oldest
+- [x] Key cards (`🔑pck1`, signed and bound to the username), contacts with trust on first use, safety numbers (12×5 digits), key-change warnings that pause sending, rotation (hold for a new chat key)
+- [x] Text envelope with per-recipient wrapped keys (including self), signatures and usernames bound into the AAD (§6.3)
+- [x] Chunking (`🔒pc1`, up to `chatMaxChunks`) and a send queue that respects 6 messages per 12 s
+- [x] Inbox: `onMessage` and `history`, reassembly, de-duplication, signature checks; "Keep" re-encrypts into the `inbox` slot
+- [x] Inline small files (too big for `chatMaxChunks` → offered as a live transfer)
+- [x] Live transfer: private `pw.mp` relay room, encrypted offer (in chat, plus an `invites` nudge), chunked stream with acknowledgements. **Resume is not built:** a dropped transfer is sent again (PLAN §6.4)
+- [x] Recipient-targeted package for recipients who are offline: `.pacmsg` (text), opened from Share → Open
+- [x] Consent prompt handling (`refused` → explain and "Ask again")
+- [ ] Test with two accounts on two devices. Done in the dev mock (`e2e/chat.spec.ts`: two personas, key exchange, text, safety numbers, live transfer, key change, refused consent). **You:** repeat on real Patchwork with two accounts, including a 50 MB transfer
 
 **Done when:** two players can exchange encrypted text and a 50 MB file, and a key change triggers the warning.
 

@@ -137,3 +137,28 @@ export interface ShareMeta {
   release: boolean;
   totp: boolean;
 }
+
+export interface PublicIdentity {
+  xPub: string;
+  edPub: string;
+  created: number;
+}
+
+export interface ChatIdentity extends PublicIdentity {
+  /** `🔑pck1.…` key card to post in chat */
+  card: string;
+}
+
+export interface ChatContent {
+  kind: 'text' | 'file' | 'offer';
+  text: string;
+  name: string;
+  mime: string;
+  /** file bytes, base64url */
+  data: string;
+  sent: number;
+}
+
+export interface ChatOpened extends ChatContent {
+  keyHandle: number | null;
+}

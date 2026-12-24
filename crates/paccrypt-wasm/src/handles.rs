@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use wasm_bindgen::JsError;
 
-#[allow(dead_code)] // Key32 and Secret are used from Phase 4 on.
+#[allow(dead_code)] // Secret is reserved for later key types.
 /// Everything that can sit behind a handle. Each variant zeroizes on drop
 /// (RsaPrivateKey implements ZeroizeOnDrop; byte keys use `Zeroizing`).
 pub enum Slot {

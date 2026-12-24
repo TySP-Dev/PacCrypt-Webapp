@@ -16,6 +16,10 @@ import type {
   Strength,
   TotpCode,
   TotpShown,
+  ChatContent,
+  ChatIdentity,
+  ChatOpened,
+  PublicIdentity,
 } from './types';
 import { shareHandlers } from './share';
 
@@ -126,6 +130,46 @@ export const handlers = {
   qrMatrix: (_: Ctx, text: string) => wasm.qr_matrix(text) as QrMatrix,
 
   ...shareHandlers,
+
+  // ---- Secure Chat Share (identity keys stay in WASM)
+  chatIdentity: (_: Ctx, username: string, now: number) => wasm.chat_identity(username, now) as ChatIdentity,
+  chatParseKeycard: (_: Ctx, text: string, from: string) =>
+    wasm.chat_parse_keycard(text, from) as PublicIdentity,
+  chatSafetyNumber: (_: Ctx, me: string, them: string, their: PublicIdentity) =>
+    wasm.chat_safety_number(me, them, their),
+  chatSeal: (
+    _: Ctx,
+    from: string,
+    to: string,
+    rcpt: PublicIdentity,
+    content: ChatContent,
+    maxChunks: number,
+  ) => wasm.chat_seal(from, to, rcpt, content, maxChunks) as { msgId: string; lines: string[] },
+  chatSealPackage: (_: Ctx, from: string, to: string, rcpt: PublicIdentity, content: ChatContent) =>
+    new Blob([wasm.chat_seal_package(from, to, rcpt, content) as BlobPart]),
+  chatOpen: (_: Ctx, from: string, to: string, sender: PublicIdentity, joined: string) =>
+    wasm.chat_open(from, to, sender, joined) as ChatOpened,
+  chatOpenPackage: async (_: Ctx, from: string, to: string, sender: PublicIdentity, data: Blob) =>
+    wasm.chat_open_package(from, to, sender, new Uint8Array(await data.arrayBuffer())) as ChatOpened,
+  chatOffer: (
+    _: Ctx,
+    from: string,
+    to: string,
+    rcpt: PublicIdentity,
+    meta: string,
+    name: string,
+    maxChunks: number,
+    now: number,
+  ) =>
+    wasm.chat_offer(from, to, rcpt, meta, name, maxChunks, now) as {
+      msgId: string;
+      lines: string[];
+      keyHandle: number;
+    },
+  xferSeal: (_: Ctx, h: number, transfer: string, i: number, last: boolean, data: Uint8Array) =>
+    wasm.xfer_seal(h, transfer, i, last, data),
+  xferOpen: (_: Ctx, h: number, transfer: string, i: number, last: boolean, data: Uint8Array) =>
+    wasm.xfer_open(h, transfer, i, last, data),
 };
 
 export type Handlers = typeof handlers;

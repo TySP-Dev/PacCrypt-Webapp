@@ -17,6 +17,7 @@ use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
 
 mod account;
+mod chat;
 mod handles;
 mod share;
 mod vault;

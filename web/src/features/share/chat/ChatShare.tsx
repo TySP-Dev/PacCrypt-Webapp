@@ -1,0 +1,624 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { crypto } from '../../../crypto/client';
+import { describeError } from '../../../crypto/rpc';
+import type { PublicIdentity } from '../../../crypto/types';
+import { isMember, usePlatform } from '../../../patchwork/store';
+import { pw } from '../../../patchwork/pw';
+import { putItem, useProfile } from '../../../account/profile';
+import { fmtBytes, pickFile, saveBlob } from '../../../app/download';
+import { ShinyButton } from '../../../components/rui/effects';
+import { HoldButton } from '../../../components/HoldButton';
+import { useSettings } from '../../../state/settings';
+import { toast } from '../../../state/toasts';
+import {
+  acceptKeyChange,
+  chunksFor,
+  openConversation,
+  pubOf,
+  rejectKeyChange,
+  rotateIdentity,
+  sendContent,
+  sendLines,
+  setVerified,
+  shareMyKey,
+  startChat,
+  useChat,
+  type ChatMsg,
+} from './service';
+import { acceptOffer, clearTransfer, declineOffer, sendLive, useTransfers } from './transfer';
+
+const toB64url = (u: Uint8Array) => {
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const fromB64url = (s: string) =>
+  Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+const NO_MSGS: ChatMsg[] = [];
+const initials = (u: string) =>
+  u
+    .replace(/[^a-z0-9]/gi, '')
+    .slice(0, 2)
+    .toUpperCase();
+const hue = (u: string) => `hsl(${[...u].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360} 90% 60%)`;
+const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+export function ChatShare() {
+  const member = usePlatform((s) => isMember(s));
+  const unlocked = useProfile((s) => s.phase === 'unlocked');
+  const { status, error, friends, active } = useChat();
+  const contacts = useProfile((s) => s.items.contacts);
+
+  useEffect(() => {
+    if (member && unlocked) void startChat();
+  }, [member, unlocked]);
+
+  if (!member)
+    return (
+      <div className="glass card m" id="chatShare">
+        <div className="gate" style={{ position: 'static' }}>
+          <div>
+            <div className="e">💬</div>
+            <h3 style={{ margin: '6px 0' }}>Chat Share needs a Patchwork account</h3>
+            <div className="small muted" style={{ marginBottom: 14 }}>
+              Your identity keys are tied to your account and live in its encrypted vault, and messages travel
+              through Patchwork chat. Neither exists in guest mode. &quot;Share with anyone&quot; below still
+              works.
+            </div>
+            <button className="btn sm y" onClick={() => void pw((s) => s.player.signIn()).catch(() => {})}>
+              Sign in to Patchwork
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+
+  const online = friends.filter((f) => f.presence.state === 'online');
+  return (
+    <div className="glass card m" id="chatShare">
+      <div className="hdr">
+        <h3 style={{ color: 'var(--magenta)' }}>Secure Chat Share</h3>
+        {active && (
+          <button
+            className="pill"
+            id="shareKey"
+            onClick={() => void shareMyKey(active).then(() => toast('Key card sent.'))}
+          >
+            Share my key
+          </button>
+        )}
+      </div>
+      {status === 'ready' && (
+        <div className="row wrap" style={{ justifyContent: 'flex-end', marginBottom: 8 }}>
+          <HoldButton
+            className="pill"
+            id="rotateKey"
+            onHeld={() =>
+              void rotateIdentity().then(
+                () => toast('New chat key made and sent. Friends will be asked to check it.'),
+                (e) => toast(describeError(e), { kind: 'warn' }),
+              )
+            }
+          >
+            Hold for a new chat key
+          </HoldButton>
+        </div>
+      )}
+
+      {status === 'refused' || status === 'unavailable' ? (
+        <div className="explain" id="chatGate" role="status">
+          <span>💬</span>
+          <div>
+            {error}
+            {status === 'refused' && (
+              <div style={{ marginTop: 10 }}>
+                <button
+                  className="btn sm"
+                  id="chatAskAgain"
+                  onClick={() => {
+                    useChat.setState({ status: 'idle' });
+                    void startChat();
+                  }}
+                >
+                  Ask again
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="chattop">
+            <Radar friends={friends.map((f) => ({ u: f.username, on: f.presence.state === 'online' }))} />
+            <div className="friends" id="friends">
+              <div className="tiny dim" style={{ letterSpacing: '.14em', textTransform: 'uppercase' }}>
+                {status === 'loading' ? 'Loading friends…' : `Friends online · ${online.length}`}
+              </div>
+              {status === 'ready' && friends.length === 0 && (
+                <div className="small dim">
+                  No Patchwork friends yet. Add some on Patchwork, then come back.
+                </div>
+              )}
+              {friends.map((f) => {
+                const c = contacts.find((x) => x.username === f.username);
+                const sub = c?.pending
+                  ? { cls: 'x', t: '⚠ key changed' }
+                  : !c
+                    ? { cls: 'x', t: 'no key yet' }
+                    : c.verified
+                      ? { cls: 'v', t: '✓ verified' }
+                      : { cls: '', t: '📌 key pinned' };
+                return (
+                  <button
+                    key={f.username}
+                    className={`friend ${active === f.username ? 'on' : ''}`}
+                    data-friend={f.username}
+                    onClick={() => void openConversation(f.username)}
+                  >
+                    <span className="avatar sm c" style={{ ['--av' as string]: hue(f.username) }}>
+                      {initials(f.username)}
+                      <em className={f.presence.state === 'online' ? 'on' : ''} />
+                    </span>
+                    <span className="grow">
+                      @{f.username}
+                      <small className={sub.cls}>
+                        {sub.t} · {f.presence.state}
+                      </small>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {active && <Conversation peer={active} />}
+        </>
+      )}
+      <Transfers />
+    </div>
+  );
+}
+
+function Radar({ friends }: { friends: { u: string; on: boolean }[] }) {
+  const label = friends.length
+    ? `Radar: ${friends.map((f) => `@${f.u} ${f.on ? 'online' : 'away'}`).join(', ')}`
+    : 'Radar: no friends to show';
+  return (
+    <div className="radar" data-rui="Radar" role="img" aria-label={label}>
+      <div className="sweep" />
+      <span className="me">YOU</span>
+      {friends.slice(0, 8).map((f, i) => {
+        const a = ((i * 137.5 + 20) * Math.PI) / 180;
+        const r = 22 + ((i * 11) % 18);
+        const x = 50 + r * Math.cos(a);
+        return (
+          <span
+            key={f.u}
+            className={`blip ${f.on ? '' : 'away'} ${x > 60 ? 'l' : ''}`}
+            style={{ left: `${x}%`, top: `${50 + r * Math.sin(a)}%`, animationDelay: `${(i * 0.67) % 4}s` }}
+          >
+            <b>@{f.u}</b>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function Conversation({ peer }: { peer: string }) {
+  const msgs = useChat((s) => s.msgs[peer] ?? NO_MSGS);
+  const queued = useChat((s) => s.queued);
+  const contact = useProfile((s) => s.items.contacts.find((c) => c.username === peer));
+  const max = useSettings((s) => s.settings.chatMaxChunks);
+  const me = usePlatform((s) => s.player.username ?? '');
+  const [text, setText] = useState('');
+  const [chunks, setChunks] = useState<number | string>(0);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [safety, setSafety] = useState<string | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const pub = pubOf(contact);
+  const pending = contact?.pending as PublicIdentity | undefined | null;
+
+  useEffect(() => {
+    setSafety(null);
+    setErr(null);
+  }, [peer, contact?.xPub]);
+
+  useEffect(() => {
+    const t = setTimeout(() => void chunksFor(peer, text).then(setChunks), 200);
+    return () => clearTimeout(t);
+  }, [peer, text, contact?.xPub]);
+
+  useEffect(() => {
+    // Braces matter: newer browsers return a Promise from scrollIntoView.
+    void endRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [msgs.length]);
+
+  const run = async (f: () => Promise<void>) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await f();
+    } catch (e) {
+      setErr(describeError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const send = () =>
+    run(async () => {
+      if (!text.trim()) return;
+      await sendContent(peer, { kind: 'text', text, name: '', mime: '', data: '' });
+      setText('');
+    });
+
+  const sendFile = () =>
+    run(async () => {
+      const f = await pickFile('*/*');
+      if (!f) return;
+      if (!pub) throw new Error(`@${peer} hasn't shared a PacCrypt key yet.`);
+      const data = toB64url(new Uint8Array(await f.arrayBuffer()));
+      try {
+        await sendContent(peer, { kind: 'file', text: '', name: f.name, mime: f.type, data });
+      } catch (e) {
+        if (!/chat messages|too long|too large/i.test(describeError(e))) throw e;
+        // Too big for chat: hand it to a live transfer instead.
+        await sendLive(peer, f, pub, (l) => sendLines(peer, l));
+        toast(`${f.name} is too big for chat, so it was offered as a live transfer.`);
+      }
+    });
+
+  const live = () =>
+    run(async () => {
+      const f = await pickFile('*/*');
+      if (!f) return;
+      if (!pub) throw new Error(`@${peer} hasn't shared a PacCrypt key yet.`);
+      await sendLive(peer, f, pub, (l) => sendLines(peer, l));
+    });
+
+  const pkg = () =>
+    run(async () => {
+      if (!pub) throw new Error(`@${peer} hasn't shared a PacCrypt key yet.`);
+      if (!text.trim()) throw new Error('Write the message to package first.');
+      const blob = await crypto.chatSealPackage(me, peer, pub, {
+        kind: 'text',
+        text,
+        name: '',
+        mime: '',
+        data: '',
+        sent: Date.now(),
+      });
+      saveBlob(blob, `for-${peer}.pacmsg`);
+      setText('');
+      toast(`Saved for-${peer}.pacmsg. Only @${peer} can open it, in PacCrypt.`);
+    });
+
+  const showSafety = () =>
+    run(async () => {
+      if (!pub) throw new Error(`@${peer} hasn't shared a PacCrypt key yet.`);
+      setSafety(await crypto.chatSafetyNumber(me, peer, pub));
+    });
+
+  const tooMany = typeof chunks === 'number' && chunks > max;
+  return (
+    <div className="sub" style={{ padding: 14, marginTop: 14 }} id="conversation" data-peer={peer}>
+      <div className="row between wrap" style={{ marginBottom: 8 }}>
+        <b>@{peer}</b>
+        {contact?.verified ? (
+          <span className="tiny" style={{ color: 'var(--green)' }} id="verifiedTag">
+            safety number matched ✓
+          </span>
+        ) : pub ? (
+          <button className="pill" id="safetyBtn" onClick={() => void showSafety()}>
+            Check safety number
+          </button>
+        ) : (
+          <span className="tiny" style={{ color: 'var(--orange)' }}>
+            waiting for their key card
+          </span>
+        )}
+      </div>
+
+      {pending && (
+        <div className="explain warn" id="keyChanged" role="alert">
+          <span>⚠️</span>
+          <div>
+            <b>@{peer}&apos;s PacCrypt key changed.</b> This happens when they reset their profile, and also
+            when someone is pretending to be them. Sending is paused until you decide. Check with them some
+            other way.
+            <div className="row wrap" style={{ marginTop: 10 }}>
+              <button className="btn sm" id="keyAccept" onClick={() => void acceptKeyChange(peer)}>
+                Trust the new key
+              </button>
+              <button className="btn sm ghost" id="keyReject" onClick={() => void rejectKeyChange(peer)}>
+                Keep the old key
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {safety && (
+        <div className="explain" id="safety">
+          <span>🔢</span>
+          <div>
+            <div className="small" style={{ marginBottom: 6 }}>
+              Compare these numbers with @{peer} in person or on a call. If they match, nobody is in the
+              middle.
+            </div>
+            <code
+              className="mono"
+              id="safetyNumber"
+              style={{ display: 'block', letterSpacing: '.08em', lineHeight: 1.7 }}
+            >
+              {safety}
+            </code>
+            <div className="row wrap" style={{ marginTop: 10 }}>
+              <button
+                className="btn sm"
+                id="safetyMatch"
+                onClick={() => void setVerified(peer, true).then(() => setSafety(null))}
+              >
+                They match
+              </button>
+              <button className="btn sm ghost" onClick={() => setSafety(null)}>
+                Not now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="bubbles" id="bubbles" aria-live="polite">
+        {msgs.length === 0 && <div className="small dim">No encrypted messages with @{peer} yet.</div>}
+        {msgs.map((m) => (
+          <Bubble key={m.id} m={m} />
+        ))}
+        <div ref={endRef} />
+      </div>
+
+      <textarea
+        className="field"
+        id="compose"
+        style={{ marginTop: 14 }}
+        aria-label={`Message to @${peer}`}
+        placeholder={pub ? `Encrypted message to @${peer}` : `Waiting for @${peer}'s key card`}
+        value={text}
+        maxLength={4000}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void send();
+        }}
+      />
+      <div className="meter" id="chunkMeter">
+        {Array.from({ length: max }, (_, k) => (
+          <i key={k} className={typeof chunks === 'number' && k < chunks ? 'f' : ''} />
+        ))}
+        <span id="chunkTxt">
+          {typeof chunks === 'string'
+            ? chunks
+            : tooMany
+              ? `Too long: ${chunks} chat messages, max ${max}`
+              : `Sends as ${chunks || 0} chat message${chunks === 1 ? '' : 's'} · max ${max}`}
+          {queued > 0 && ` · ${queued} waiting (6 per 12 s)`}
+        </span>
+      </div>
+      {err && (
+        <div className="small" style={{ color: 'var(--orange)', marginBottom: 8 }} id="chatErr" role="alert">
+          {err}
+        </div>
+      )}
+      <div className="row wrap">
+        <ShinyButton
+          id="chatSend"
+          className="m"
+          disabled={busy || !pub || !!pending || !text.trim() || tooMany}
+          onClick={() => void send()}
+        >
+          🔒 Send encrypted
+        </ShinyButton>
+        <button
+          className="btn ghost"
+          id="chatFile"
+          disabled={busy || !pub || !!pending}
+          onClick={() => void sendFile()}
+        >
+          📎 Small file
+        </button>
+        <button
+          className="btn ghost"
+          id="chatLive"
+          disabled={busy || !pub || !!pending}
+          onClick={() => void live()}
+        >
+          📡 Live transfer
+        </button>
+        <button
+          className="btn ghost"
+          id="chatPackage"
+          disabled={busy || !pub || !!pending}
+          onClick={() => void pkg()}
+        >
+          Save as .pacmsg
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Bubble({ m }: { m: ChatMsg }) {
+  const c = m.content;
+  const keep = async () => {
+    if (!c) return;
+    await putItem('inbox', {
+      type: c.kind,
+      from: m.from,
+      at: m.at,
+      name: c.name || `Message from @${m.from}`,
+      text: c.text,
+      mime: c.mime,
+      data: c.data,
+    });
+    toast('Kept in your encrypted inbox.');
+  };
+  return (
+    <div className={`bub ${m.mine ? 'out' : 'in'}`} data-msg={m.id}>
+      {m.error ? (
+        <span style={{ color: 'var(--orange)' }}>⚠ {m.error}</span>
+      ) : c?.kind === 'text' ? (
+        <span style={{ whiteSpace: 'pre-wrap' }}>{c.text}</span>
+      ) : c?.kind === 'file' ? (
+        <span>
+          📎 <b>{c.name}</b> · {fmtBytes(Math.floor((c.data.length * 3) / 4))}{' '}
+          <button
+            className="pill"
+            onClick={() =>
+              saveBlob(
+                new Blob([fromB64url(c.data) as BlobPart], { type: c.mime || 'application/octet-stream' }),
+                c.name,
+              )
+            }
+          >
+            Save
+          </button>
+        </span>
+      ) : c?.kind === 'offer' ? (
+        <span>
+          📡 Live transfer: <b>{c.name}</b>
+        </span>
+      ) : null}
+      <div className="meta">
+        🔒{' '}
+        {m.mine
+          ? `sent as ${m.chunks} chat message${m.chunks === 1 ? '' : 's'}`
+          : m.error
+            ? 'not opened'
+            : 'signature ok · decrypted here'}{' '}
+        · {time(m.at)}
+        {!m.mine && c && c.kind !== 'offer' && (
+          <button className="pill" style={{ marginLeft: 'auto' }} onClick={() => void keep()}>
+            Keep
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Transfers() {
+  const list = useTransfers((s) => s.list);
+  if (!list.length) return null;
+  return (
+    <div className="sub" style={{ padding: 14, marginTop: 14 }} id="transfers">
+      <div className="hdr" style={{ marginBottom: 8 }}>
+        <b>Live file transfers</b>
+        <span className="pill ok">private relay room</span>
+      </div>
+      {list.map((t) => {
+        const pct = t.segs ? Math.round((t.done / t.segs) * 100) : 0;
+        return (
+          <div
+            key={t.xfer}
+            className="xfer-item"
+            data-xfer={t.xfer}
+            data-state={t.state}
+            style={{ marginBottom: 12 }}
+          >
+            <div className="row between">
+              <b>{t.name}</b>
+              <span className="small" style={{ color: 'var(--yellow)' }}>
+                {t.state === 'complete' ? 'done' : `${pct}%`}
+              </span>
+            </div>
+            <div className="tiny dim">
+              {t.dir === 'in' ? `from @${t.peer}` : `to @${t.peer}`} · {fmtBytes(t.size)} · XChaCha20-Poly1305
+              segments · {t.state === 'waiting' ? `waiting for @${t.peer} to accept` : t.state}
+            </div>
+            {t.error && (
+              <div className="small" style={{ color: 'var(--orange)' }}>
+                {t.error}
+              </div>
+            )}
+            <div
+              className="prog"
+              style={{ marginTop: 8 }}
+              role="progressbar"
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <i style={{ width: `${pct}%` }} />
+            </div>
+            <div className="row wrap" style={{ marginTop: 8 }}>
+              {t.state === 'offered' && (
+                <>
+                  <button className="btn sm" data-accept onClick={() => void acceptOffer(t.xfer)}>
+                    Accept
+                  </button>
+                  <button className="btn sm ghost" onClick={() => void declineOffer(t.xfer)}>
+                    Decline
+                  </button>
+                </>
+              )}
+              {t.state === 'complete' && t.blob && (
+                <button className="btn sm" data-save onClick={() => saveBlob(t.blob!, t.name)}>
+                  Save {t.name}
+                </button>
+              )}
+              {['complete', 'failed', 'declined'].includes(t.state) && (
+                <button className="btn sm ghost" onClick={() => clearTransfer(t.xfer)}>
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Opens a `.pacmsg` package addressed to this account, trying each pinned contact as the sender. */
+export function OpenPackage() {
+  const me = usePlatform((s) => s.player.username ?? '');
+  const contacts = useProfile((s) => s.items.contacts);
+  const [out, setOut] = useState<{ from: string; text: string } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const candidates = useMemo(() => contacts.filter((c) => pubOf(c)), [contacts]);
+  const open = async () => {
+    setErr(null);
+    setOut(null);
+    const f = await pickFile('.pacmsg');
+    if (!f) return;
+    for (const c of candidates) {
+      try {
+        const r = await crypto.chatOpenPackage(String(c.username), me, pubOf(c)!, f);
+        setOut({ from: String(c.username), text: r.text });
+        return;
+      } catch {
+        /* try the next contact */
+      }
+    }
+    setErr("This package isn't for you, or it's from someone whose key you haven't pinned.");
+  };
+  return (
+    <div style={{ marginTop: 14 }}>
+      <button className="btn sm ghost" id="openPacmsg" onClick={() => void open()}>
+        Open a .pacmsg package
+      </button>
+      {err && (
+        <div className="small" style={{ color: 'var(--orange)', marginTop: 8 }} role="alert">
+          {err}
+        </div>
+      )}
+      {out && (
+        <div className="bub in" style={{ marginTop: 10, maxWidth: '100%' }} id="pacmsgOut">
+          <span style={{ whiteSpace: 'pre-wrap' }}>{out.text}</span>
+          <div className="meta">🔒 from @{out.from} · signature ok</div>
+        </div>
+      )}
+    </div>
+  );
+}

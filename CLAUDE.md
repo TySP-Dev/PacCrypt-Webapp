@@ -11,7 +11,7 @@ PacCrypt encrypts text and files, generates passwords and TOTP codes, and shares
 
 ## Current state (update as phases land)
 
-- **Phases 0–6 are done:** plan and scaffold, core crypto with the v1 vectors, the Arcade Pocket shell, and the encrypted profile (keyring, slot envelopes, sync, lock screen, PIN quick unlock, recovery, backup, guest mode), the vault (TOTP, logins, notes, RSA keys), and files plus PacShare v2 (`crates/paccrypt-core/src/pacshare.rs`, pickup mode in `web/src/features/share/`).
+- **Phases 0–7 are done:** plan and scaffold, core crypto with the v1 vectors, the Arcade Pocket shell, and the encrypted profile (keyring, slot envelopes, sync, lock screen, PIN quick unlock, recovery, backup, guest mode), the vault (TOTP, logins, notes, RSA keys), and files plus PacShare v2 (`crates/paccrypt-core/src/pacshare.rs`, pickup mode in `web/src/features/share/`), and Secure Chat Share (`crates/paccrypt-core/src/chat.rs`, `web/src/features/share/chat/`: key cards, TOFU contacts, chunked envelopes, live transfer over `pw.mp`).
 - The profile lives in WASM (`crates/paccrypt-wasm/src/account.rs`). JS drives it through `web/src/account/profile.ts`, which only moves ciphertext and redacted views. Read secret fields with `reveal`.
 - Progress is tracked in [CHECKLIST.md](CHECKLIST.md). Items marked **You:** or ⛔ need someone outside the code (Patchwork Dev Login, blockers B1–B6).
 - **Design direction: mock 7, Arcade Pocket** (`mockups/mock-7-arcade-pocket.html`). It is the visual spec for the v2 UI. Tokens and the 24-component Reverse UI map are in PLAN §9.
@@ -78,6 +78,7 @@ pnpm e2e                                         # Playwright against the built 
 - `web/dev/__pw/sdk/v1/patchwork.js` is a **dev mock** of the SDK written from the docs. Two tabs with `?as=pixelfox` and `?as=ghostbyte` can chat through it. e2e tests inject it with `page.route`.
 - New worker calls go in `web/src/crypto/handlers.ts`; the UI calls them through the typed `crypto` client.
 - Crypto runs in a **web worker**. React receives only display data.
+- Give `useEffect` a block body: newer Chromium returns a Promise from `scrollIntoView`, and React then crashes calling it as a cleanup. Zustand selectors must not return a fresh `[]`/`{}` (use a constant).
 - CI is `.gitea/workflows/build-web-zip.yml`. It produces `web.zip` for Patchwork Dev Login, with guards (PLAN §10).
 
 ## Hard rules for v2 code

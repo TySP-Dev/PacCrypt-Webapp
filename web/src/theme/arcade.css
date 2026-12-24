@@ -3877,3 +3877,7 @@ body.locked .ruipanel {
     display: none;
   }
 }
+.explain.warn {
+  border-color: var(--orange);
+  color: var(--txt, #fff);
+}

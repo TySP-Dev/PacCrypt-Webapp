@@ -4,6 +4,7 @@ import { useNav } from '../../state/nav';
 import { MyShares, PacShareSend } from './PacShareSend';
 import { Pickup } from './Pickup';
 import { takeShareFragment } from './fragment';
+import { ChatShare, OpenPackage } from './chat/ChatShare';
 
 export default function ShareTab() {
   const pane = useNav((s) => s.pane);
@@ -19,7 +20,8 @@ export default function ShareTab() {
         </h2>
         <p>Send encrypted text and files to friends in Patchwork chat, or to anyone with a link.</p>
       </div>
-      <div className="glass card y" id="pacshare">
+      <ChatShare />
+      <div className="glass card y" id="pacshare" style={{ marginTop: 16 }}>
         <div className="hdr">
           <div>
             <h3 style={{ color: 'var(--yellow)' }}>Share with anyone · PacShare</h3>
@@ -60,7 +62,10 @@ export default function ShareTab() {
             <MyShares />
           </>
         ) : (
-          <Pickup initial={fragment} />
+          <>
+            <Pickup initial={fragment} />
+            <OpenPackage />
+          </>
         )}
       </div>
     </section>
