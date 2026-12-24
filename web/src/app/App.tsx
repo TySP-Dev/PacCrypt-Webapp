@@ -1,23 +1,18 @@
-import { useEffect, useState } from 'react';
-import { crypto } from '../crypto/client';
+import { EncryptTool } from '../features/encrypt/EncryptTool';
 
 export function App() {
-  const [msg, setMsg] = useState('Loading the crypto core…');
-  useEffect(() => {
-    crypto.hello('Patchwork').then(setMsg, (e: Error) => setMsg(`Crypto core failed: ${e.message}`));
-  }, []);
   return (
     <main
       style={{
         fontFamily: 'ui-monospace, monospace',
-        color: '#ffd400',
+        color: '#e8ecff',
         background: '#05060f',
         minHeight: '100vh',
         padding: 24,
       }}
     >
-      <h1>PacCrypt</h1>
-      <p id="hello">{msg}</p>
+      <h1 style={{ color: '#ffd400' }}>PacCrypt</h1>
+      <EncryptTool />
     </main>
   );
 }

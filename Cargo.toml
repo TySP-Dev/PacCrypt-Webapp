@@ -16,7 +16,6 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 panic = "abort"
-strip = true
 
 # Argon2id and PBKDF2 at 200k are painfully slow unoptimised; keep tests usable.
 [profile.dev.package."*"]

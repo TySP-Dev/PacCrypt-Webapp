@@ -49,15 +49,15 @@ The phased build checklist for the v2 rewrite: a React front end over a Rust/WAS
 
 ## Phase 2: Core crypto (M1)
 
-- [ ] Generate **v1 test vectors** with the Python engines in `v1/paccrypt_algos` (text and files, every algorithm)
-- [ ] AES-GCM: same layout as v1 (`salt‖iv‖ct‖tag`, PBKDF2-SHA256 at 200k)
-- [ ] AES-CBC + HMAC-SHA256: same layout as v1 (`salt‖iv‖ct‖hmac`)
-- [ ] XChaCha20-Poly1305: same layout as v1 (`salt‖nonce‖ct‖tag`)
-- [ ] RSA-4096 hybrid (OAEP + inner engine), with PEM import and export
-- [ ] Argon2id and HKDF helpers, and `zeroize` on every key type
-- [ ] Password generator in Rust: sets, exclusions, entropy estimate
-- [ ] `paccrypt-wasm` API with opaque key handles, so no raw key bytes reach JavaScript
-- [ ] File encryption streamed in chunks inside the worker
+- [x] Generate **v1 test vectors** with the Python engines in `v1/paccrypt_algos` (text and files, every algorithm): `crates/paccrypt-core/tests/vectors/`. The reverse direction (v1 opens v2 output) is checked by `check_v2_in_v1.py`
+- [x] AES-GCM: same layout as v1 (`salt‖iv‖ct‖tag`, PBKDF2-SHA256 at 200k)
+- [x] AES-CBC + HMAC-SHA256: same layout as v1 (`salt‖iv‖ct‖hmac`)
+- [x] XChaCha20-Poly1305: same layout as v1 (`salt‖nonce‖ct‖tag`). v1 quirk kept: its PBKDF2 took the password as **Latin-1**, not UTF-8
+- [x] RSA-4096 hybrid (OAEP + inner engine), with PEM import and export (v1 passed the AES key's hex string as the inner password; v2 does the same)
+- [x] Argon2id and HKDF helpers, and `zeroize` on every key type
+- [x] Password generator in Rust: sets, exclusions, entropy estimate, plus a strength meter for passphrases
+- [x] `paccrypt-wasm` API with opaque key handles, so no raw key bytes reach JavaScript (`keys_clear` on lock; private PEM only through an explicit export)
+- [x] File encryption streamed in chunks inside the worker: new **PCF2** format (Argon2id + chunked AEAD with counter and last-chunk flag). AES-CBC and v1-compatible files use the v1 single-shot layout
 
 **Done when:** `cargo test` passes every v1 vector, and the web app can encrypt and decrypt text with all four algorithms.
 

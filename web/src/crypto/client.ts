@@ -1,13 +1,22 @@
-/** Typed RPC client for the crypto worker: `await crypto.hello('pixelfox')`. */
+/**
+ * Typed RPC client for the crypto worker: `await crypto.encryptText('aes_gcm', text, pw, 200000)`.
+ * For progress, use `withProgress(onProgress).encryptFile(...)`.
+ */
 import type { Handlers } from './handlers';
 import { CryptoError, splitError, type RpcRequest, type RpcResponse } from './rpc';
 
-type Async<F> = F extends (...a: infer A) => infer R ? (...a: A) => Promise<Awaited<R>> : never;
-export type CryptoClient = { [K in keyof Handlers]: Async<Handlers[K]> };
+type DropCtx<F> = F extends (ctx: never, ...a: infer A) => infer R ? (...a: A) => Promise<Awaited<R>> : never;
+export type CryptoClient = { [K in keyof Handlers]: DropCtx<Handlers[K]> };
+
+interface Pending {
+  resolve: (v: unknown) => void;
+  reject: (e: unknown) => void;
+  onProgress?: (p: number) => void;
+}
 
 let worker: Worker | null = null;
 let nextId = 1;
-const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: unknown) => void }>();
+const pending = new Map<number, Pending>();
 
 function getWorker(): Worker {
   if (worker) return worker;
@@ -16,6 +25,10 @@ function getWorker(): Worker {
     const msg = ev.data;
     const p = pending.get(msg.id);
     if (!p) return;
+    if ('progress' in msg) {
+      p.onProgress?.(msg.progress);
+      return;
+    }
     pending.delete(msg.id);
     if (msg.ok) p.resolve(msg.result);
     else {
@@ -31,26 +44,34 @@ function getWorker(): Worker {
   return worker;
 }
 
-function invoke(method: string, args: unknown[]): Promise<unknown> {
+function invoke(method: string, args: unknown[], onProgress?: (p: number) => void): Promise<unknown> {
   const id = nextId++;
-  const transfer: Transferable[] = [];
-  for (const a of args)
-    if (a instanceof Uint8Array && a.byteOffset === 0) transfer.push(a.buffer as ArrayBuffer);
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
+    pending.set(id, { resolve, reject, onProgress });
     const req: RpcRequest = { id, method, args };
-    getWorker().postMessage(req, transfer);
+    getWorker().postMessage(req);
   });
 }
 
-export const crypto: CryptoClient = new Proxy({} as CryptoClient, {
-  get:
-    (_t, method: string) =>
-    (...args: unknown[]) =>
-      invoke(method, args),
-});
+function client(onProgress?: (p: number) => void): CryptoClient {
+  return new Proxy({} as CryptoClient, {
+    get:
+      (_t, method: string) =>
+      (...args: unknown[]) =>
+        invoke(method, args, onProgress),
+  });
+}
 
-/** Stops the worker, which drops every key handle it holds (used by panic lock). */
+export const crypto: CryptoClient = client();
+
+export function withProgress(onProgress: (p: number) => void): CryptoClient {
+  return client(onProgress);
+}
+
+/**
+ * Panic lock: stops the worker, which wipes every key handle and stream in WASM memory.
+ * The next call starts a fresh worker.
+ */
 export function terminateCrypto(): void {
   worker?.terminate();
   worker = null;

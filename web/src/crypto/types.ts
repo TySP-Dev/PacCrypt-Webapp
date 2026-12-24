@@ -1,0 +1,57 @@
+/** Display-only types shared by the UI and the crypto worker. No key material in here. */
+export type AlgId = 'aes_gcm' | 'aes_cbc' | 'xchacha';
+export type TextAlg = AlgId | 'rsa_hybrid';
+
+export const ALGORITHMS: { id: TextAlg; label: string; note: string }[] = [
+  { id: 'aes_gcm', label: 'AES-GCM', note: 'Fast, authenticated. The default.' },
+  { id: 'xchacha', label: 'XChaCha20', note: 'Authenticated, long random nonces.' },
+  { id: 'aes_cbc', label: 'AES-CBC', note: 'With HMAC-SHA256, for v1 compatibility.' },
+  { id: 'rsa_hybrid', label: 'RSA Hybrid', note: 'Public key in, private key out.' },
+];
+
+export interface Decrypted {
+  algorithm: AlgId;
+  text: string;
+}
+
+export interface RsaInfo {
+  hasPrivate: boolean;
+  bits: number;
+  fingerprint: string;
+  publicPem: string;
+}
+
+export interface PasswordOptions {
+  length: number;
+  lower: boolean;
+  upper: boolean;
+  digits: boolean;
+  symbols: boolean;
+  excludeAmbiguous: boolean;
+  exclude: string;
+}
+
+export interface Strength {
+  score: 0 | 1 | 2 | 3 | 4;
+  bits: number;
+  label: string;
+  warning: string | null;
+}
+
+export type FileFormat = 'v2' | 'v1';
+
+export interface FileEncryptOptions {
+  password: string;
+  algorithm: AlgId;
+  /** v2 = chunked PCF2 (Argon2id, any size). v1 = single-shot v1 layout (AES-CBC always uses it). */
+  format: FileFormat;
+  iterations: number;
+  memoryMiB: number;
+}
+
+export interface FileResult {
+  blob: Blob;
+  name: string;
+  format: FileFormat;
+  algorithm: AlgId;
+}
