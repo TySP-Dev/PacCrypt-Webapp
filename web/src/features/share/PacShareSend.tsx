@@ -273,7 +273,7 @@ export function PacShareSend() {
                 <div className="lpcard" aria-hidden="true">
                   <div className="lpthumb">
                     <svg width="40" height="40">
-                      <use href="#i-pac" />
+                      <use href="#i-logo" />
                     </svg>
                   </div>
                   <div className="lpbody">

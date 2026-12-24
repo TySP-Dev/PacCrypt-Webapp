@@ -4,7 +4,7 @@ Guidance for Claude Code in this repo. Keep it short and current: when a phase l
 
 ## What this is
 
-PacCrypt encrypts text and files, generates passwords and TOTP codes, and shares files securely. v1 has a hidden Pac-Man game; v2 replaces it with Bit Heist, an original maze-chase game (don't copy Pac-Man's maze, characters or art).
+PacCrypt encrypts text and files, generates passwords and TOTP codes, and shares files securely. v1 has a hidden Pac-Man game; v2 replaces it with Bit Heist, an original maze-chase game (don't copy Pac-Man's maze, characters or art: Pac-Man isn't public domain, so no yellow wedge, ghosts or power pellets anywhere).
 
 - **v1** (legacy, maintenance only) is a Flask app in `v1/`.
 - **v2** (in progress) is a rewrite: a **React front end over a Rust core compiled to WebAssembly**, running entirely inside **Patchwork Studios** as a hosted app. There is no server, API or admin panel. Patchwork's SDK provides accounts, cloud saves, chat, leaderboards and achievements.
@@ -37,6 +37,7 @@ When editing PLAN.md:
 PLAN.md, CHECKLIST.md, README.md (v2), SECURITY.md (v2), REVIEWER-NOTES.md (for Patchwork review)
 PatchworkDOCS/        Patchwork SDK docs + OpenAPI (reference only)
 mockups/              mock 7, Arcade Pocket: the chosen v2 design (mocks 1–6 were explored and removed)
+art/                  original pixel art and the scripts that draw it: cover.gif/png, achievement badges (SVG), README screenshots. Not shipped, except the badge PNGs it writes to web/public/icons/
 v1/                   legacy Flask app (app.py, paccrypt_algos/, templates/, static/, application_data/) and its archived README.md, SECURITY.md, API.md
 reverse-ui/           PRIVATE licensed component library: a separate git repo. Never commit it (see below)
 ```
@@ -70,6 +71,7 @@ pnpm wasm                                        # wasm-pack build → web/src/c
 pnpm dev                                         # http://localhost:5173/?pw=framed  (also ?pw=off, signedout, direct, direct-signedout, &as=ghostbyte, &set.<setting>=<value>)
 pnpm lint && pnpm format:check && pnpm typecheck && pnpm test
 pnpm build && pnpm guard && pnpm zip             # dist/ → guards → ../web.zip
+uv run --with pillow --with numpy python ../art/make_cover.py   # redraws the cover; art/make_icons.py redraws the badges and logo
 pnpm e2e                                         # Playwright against the built app, phone + desktop
 pnpm test:smoke | test:features | test:cyber | test:security | test:ui   # one suite at a time (run pnpm build first)
 ```

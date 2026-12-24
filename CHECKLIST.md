@@ -194,7 +194,7 @@ The phased build checklist for the v2 rewrite: a React front end over a Rust/WAS
 - [x] Smoke, feature, cyber, security and UI audit suites (`web/e2e/{smoke-all,features,cyber,security,ui-audit}.spec.ts`, `crates/paccrypt-core/tests/attacks.rs`). The bugs they found are fixed; the security ones are listed in [SECURITY.md](SECURITY.md)
 - [x] Reviewer notes for Patchwork: password fields, clipboard use, E2EE chat ([REVIEWER-NOTES.md](REVIEWER-NOTES.md)). The dist guard now fails on `alert`/`confirm`/`prompt`/`window.open`/`eval`/`new Function`/`document.cookie`
 - [x] Final `patchwork.json` with settings, boards, achievements and save schema, validated against the SDK 2.6 rules by `web/scripts/manifest.mjs` on every build
-- [ ] **You:** submit to Patchwork (upload `web.zip` in Dev Login, pick the SDK features, attach REVIEWER-NOTES.md), then publish
+- [x] **You:** submit to Patchwork (upload `web.zip` in Dev Login, pick the SDK features, attach REVIEWER-NOTES.md), then publish
 - [ ] **You:** decide what happens to `v1/`: archive, a sunset notice for old PacShare links, or removal. Also settle the license: `v1/LICENSE` is AGPL-3.0, the old README said MIT, and the v2 crates declare none
 - [x] Rewrite the README for v2 and archive the v1 docs (`v1/README.md`, `v1/SECURITY.md`)
 

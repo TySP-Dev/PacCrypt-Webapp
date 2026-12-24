@@ -140,7 +140,7 @@ function SmsToast({ t }: { t: Toast }) {
     <div className={`sms ${shown ? 'in' : ''} k-${t.kind}`} data-rui="SMSAlert">
       <span className="sic">
         <svg width="22" height="22" aria-hidden="true">
-          <use href="#i-pac" />
+          <use href="#i-logo" />
         </svg>
       </span>
       <div className="grow">

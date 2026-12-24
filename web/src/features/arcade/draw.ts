@@ -5,8 +5,8 @@ const COLORS = ['#ff3ea5', '#22f3ff', '#39ff88', '#ff9a3c'] as const;
 
 // 8×8 glitch bug, two leg frames. # body, e eye.
 const BUG = [
-  ['.#....#.', '..####..', '.######.', '#e##e###', '########', '.######.', '#.#..#.#', '#......#'],
-  ['.#....#.', '..####..', '.######.', '#e##e###', '########', '.######.', '.#.##.#.', '.#....#.'],
+  ['##.####.', '##.#####', '...#####', '###e.###', '###..###', '#####...', '#####.##', '.####.##'],
+  ['.####.##', '#####.##', '#####...', '###e.###', '###..###', '...#####', '##.#####', '##.####.'],
 ];
 
 /** Pre-renders the circuit-board traces once per size. */
@@ -165,7 +165,7 @@ function drawKey(ctx: CanvasRenderingContext2D, g: Game, T: number) {
   ctx.stroke();
   // shaft
   ctx.fillRect(0, -T * 0.07, T * 0.45, T * 0.14);
-  // teeth, chomping
+  // teeth, nibbling
   const bite = Math.abs(Math.sin(p.mouth)) * T * 0.08;
   ctx.fillRect(T * 0.22, T * 0.05, T * 0.08, T * 0.12 + bite);
   ctx.fillRect(T * 0.36, T * 0.05, T * 0.08, T * 0.18 - bite);
@@ -198,10 +198,11 @@ function drawGlitch(
         ctx.fillRect(ox + c * px + jx, oy + r * px, px + 0.5, px + 0.5);
       } else if (ch === 'e') {
         ctx.fillStyle = scared ? '#ff3ea5' : '#ffffff';
-        ctx.fillRect(ox + c * px - px * 0.3 + jx, oy + r * px - px * 0.3, px * 1.6, px * 1.6);
+        // One eye, two cells wide; the pupil looks where it's going.
+        ctx.fillRect(ox + c * px + jx, oy + r * px, px * 2, px * 2);
         if (!scared) {
           ctx.fillStyle = '#05060f';
-          ctx.fillRect(ox + c * px + lx * px * 0.4 + jx, oy + r * px + ly * px * 0.4, px, px);
+          ctx.fillRect(ox + (c + 0.5 + lx * 0.5) * px + jx, oy + (r + 0.5 + ly * 0.5) * px, px, px);
         }
       }
     }

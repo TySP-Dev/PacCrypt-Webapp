@@ -352,3 +352,9 @@ input[type='range'] {
 .tile:hover {
   transform: none;
 }
+/* Sent messages also match .out, the ciphertext box: wrap them between words. */
+.bub.in,
+.bub.out {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}

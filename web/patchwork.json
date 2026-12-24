@@ -210,52 +210,62 @@
     {
       "id": "first-encrypt",
       "name": "First encrypt",
-      "description": "Encrypt something for the first time."
+      "description": "Encrypt something for the first time.",
+      "icon": "icons/first-encrypt.png"
     },
     {
       "id": "first-totp",
       "name": "Two factors",
-      "description": "Add your first authenticator account."
+      "description": "Add your first authenticator account.",
+      "icon": "icons/first-totp.png"
     },
     {
       "id": "vault-created",
       "name": "Vault keeper",
-      "description": "Set a passphrase and save your vault."
+      "description": "Set a passphrase and save your vault.",
+      "icon": "icons/vault-created.png"
     },
     {
       "id": "profile-secured",
       "name": "Profile secured",
-      "description": "Confirm your recovery code."
+      "description": "Confirm your recovery code.",
+      "icon": "icons/profile-secured.png"
     },
     {
       "id": "backup-made",
       "name": "Belt and braces",
-      "description": "Export an encrypted backup."
+      "description": "Export an encrypted backup.",
+      "icon": "icons/backup-made.png"
     },
     {
       "id": "key-master",
       "name": "Key master",
-      "description": "Generate your first RSA key pair."
+      "description": "Generate your first RSA key pair.",
+      "icon": "icons/key-master.png"
     },
     {
       "id": "pacshare-sent",
       "name": "Special delivery",
-      "description": "Create your first PacShare."
+      "description": "Create your first PacShare.",
+      "icon": "icons/pacshare-sent.png"
     },
     {
       "id": "secure-message",
       "name": "For your eyes only",
-      "description": "Send an encrypted message in chat."
+      "description": "Send an encrypted message in chat.",
+      "icon": "icons/secure-message.png"
     },
     {
       "id": "verified-contact",
       "name": "Trust, verified",
-      "description": "Confirm a contact's safety number."
+      "description": "Confirm a contact's safety number.",
+      "icon": "icons/verified-contact.png"
     },
     {
       "id": "pacman-1000",
-      "name": "Power pellet",
+      "name": "Bit bandit",
       "description": "Score 1,000 in Bit Heist.",
+      "icon": "icons/pacman-1000.png",
       "trigger": {
         "type": "score",
         "board": "pacman-high-score",
@@ -266,6 +276,7 @@
       "id": "completionist",
       "name": "Completionist",
       "description": "Unlock every other achievement.",
+      "icon": "icons/completionist.png",
       "trigger": {
         "type": "event",
         "event": "all"

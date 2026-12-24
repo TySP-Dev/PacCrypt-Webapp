@@ -180,7 +180,7 @@ export function Pickup({ initial }: { initial?: string | null }) {
       <div className="pkbody">
         <div className="row" style={{ gap: 12, marginBottom: 6 }}>
           <svg width="34" height="34" aria-hidden="true" style={{ flex: 'none' }}>
-            <use href="#i-pac" />
+            <use href="#i-logo" />
           </svg>
           <div>
             <b style={{ fontSize: 15, color: 'var(--yellow)' }}>Someone sent you something private</b>

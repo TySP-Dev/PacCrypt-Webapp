@@ -1713,12 +1713,14 @@ body.guest .member-only {
   box-shadow: none;
   border: 1px dotted #3a3f6a;
 }
-.pellets .pac {
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: conic-gradient(from 60deg, transparent 0 60deg, var(--yellow) 60deg);
-  animation: chomp 0.3s infinite alternate;
+.pellets .pkey {
+  width: 22px;
+  height: 10px;
+  color: var(--yellow);
+  animation: nibble 0.3s infinite alternate;
+}
+.pellets.warn .pkey {
+  color: var(--magenta);
 }
 .pellets.warn i {
   background: var(--magenta);
@@ -1728,9 +1730,9 @@ body.guest .member-only {
   background: transparent;
   box-shadow: none;
 }
-@keyframes chomp {
+@keyframes nibble {
   to {
-    background: conic-gradient(from 80deg, transparent 0 20deg, var(--yellow) 20deg);
+    transform: translateX(3px);
   }
 }
 .deckbar {

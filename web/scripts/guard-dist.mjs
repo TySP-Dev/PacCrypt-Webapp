@@ -99,7 +99,10 @@ else {
   try {
     const raw = readFileSync(mf, 'utf8');
     if (raw.length > 64 * 1024) fail('patchwork.json over 64 KB');
-    for (const e of validateManifest(JSON.parse(raw))) fail(`patchwork.json: ${e}`);
+    const manifest = JSON.parse(raw);
+    for (const e of validateManifest(manifest)) fail(`patchwork.json: ${e}`);
+    for (const a of manifest.achievements ?? [])
+      if (a.icon && !existsSync(join(dist, a.icon))) fail(`achievement ${a.id}: ${a.icon} is missing`);
   } catch (e) {
     fail(`patchwork.json is not valid JSON: ${e.message}`);
   }

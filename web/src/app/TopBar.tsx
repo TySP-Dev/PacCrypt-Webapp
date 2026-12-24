@@ -20,7 +20,7 @@ export function TopBar() {
       <header className="top">
         <div className="brand">
           <svg width="34" height="34" aria-hidden="true" style={{ flex: 'none' }}>
-            <use href="#i-pac" />
+            <use href="#i-logo" />
           </svg>
           <div style={{ minWidth: 0 }}>
             <div id="logo" data-rui="ShinyText">

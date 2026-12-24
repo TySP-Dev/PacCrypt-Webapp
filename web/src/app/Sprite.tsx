@@ -77,9 +77,23 @@ export function Sprite() {
         <path d="M9 6.5A2.5 2.5 0 1 0 6.5 9H9V6.5ZM15 6.5A2.5 2.5 0 1 1 17.5 9H15V6.5ZM9 17.5A2.5 2.5 0 1 1 6.5 15H9v2.5ZM15 17.5a2.5 2.5 0 1 0 2.5-2.5H15v2.5Z" />
         <rect x="9" y="9" width="6" height="6" />
       </symbol>
-      <symbol id="i-pac" viewBox="0 0 46 46">
-        <path d="M23 23 L44 10 A22 22 0 1 0 44 36 Z" fill="#ffd400" stroke="none" />
-        <circle cx="25" cy="12" r="3" fill="#05060f" stroke="none" />
+      {/* The mascot, a padlock that is also a skull. Drawn from the grid in art/pixels.py. */}
+      <symbol id="i-logo" viewBox="-1 0 17 17">
+        <path
+          d="M4 0h7v1h-7zM3 1h9v1h-9zM2 2h3v1h-3zM10 2h3v1h-3zM2 3h2v1h-2zM11 3h2v1h-2zM2 4h2v1h-2zM11 4h2v1h-2zM1 5h13v1h-13zM0 6h15v1h-15zM0 7h15v1h-15zM0 8h3v1h-3zM6 8h3v1h-3zM12 8h3v1h-3zM0 9h3v1h-3zM6 9h3v1h-3zM12 9h3v1h-3zM0 10h4v1h-4zM5 10h5v1h-5zM11 10h4v1h-4zM0 11h3v1h-3zM6 11h3v1h-3zM12 11h3v1h-3zM0 12h7v1h-7zM8 12h7v1h-7zM1 13h13v1h-13zM2 14h11v1h-11zM2 15h2v1h-2zM5 15h2v1h-2zM8 15h2v1h-2zM11 15h2v1h-2zM2 16h2v1h-2zM5 16h2v1h-2zM8 16h2v1h-2zM11 16h2v1h-2z"
+          fill="#ffd400"
+          stroke="none"
+          shapeRendering="crispEdges"
+        />
+        <path d="M4 8h1v1h-1zM10 8h1v1h-1z" fill="#ff3ea5" stroke="none" shapeRendering="crispEdges" />
+      </symbol>
+      <symbol id="i-pixkey" viewBox="0 0 11 5">
+        <path
+          d="M1 0h3v1h-3zM0 1h2v1h-2zM3 1h2v1h-2zM0 2h1v1h-1zM4 2h7v1h-7zM0 3h2v1h-2zM3 3h2v1h-2zM7 3h1v1h-1zM9 3h1v1h-1zM1 4h3v1h-3zM7 4h1v1h-1zM9 4h1v1h-1z"
+          fill="currentColor"
+          stroke="none"
+          shapeRendering="crispEdges"
+        />
       </symbol>
     </svg>
   );

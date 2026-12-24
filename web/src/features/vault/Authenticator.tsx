@@ -21,7 +21,9 @@ function Pellets({ left, period }: { left: number; period: number }) {
   const rem = Math.ceil((left / period) * total);
   return (
     <div className={`pellets${left <= 5 ? ' warn' : ''}`} aria-hidden="true">
-      <span className="pac" />
+      <svg className="pkey" viewBox="0 0 11 5">
+        <use href="#i-pixkey" />
+      </svg>
       {Array.from({ length: total }, (_, k) => (
         <i key={k} className={`${k >= rem ? 'eaten' : ''} ${k === total - 1 ? 'big' : ''}`} />
       )).reverse()}

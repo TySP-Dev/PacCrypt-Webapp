@@ -78,6 +78,8 @@ export function validateManifest(m) {
     if (achIds.has(a.id)) err(`duplicate achievement ${a.id}`);
     achIds.add(a.id);
     if (a.description && a.description.length > 200) err(`achievement ${a.id}: description over 200`);
+    if (a.icon && !/^icons\/[\w-]+\.(png|jpe?g|webp)$/.test(a.icon))
+      err(`achievement ${a.id}: bad icon ${a.icon}`);
     const t = a.trigger;
     if (t?.type === 'score' && !boards.has(t.board)) err(`achievement ${a.id}: unknown board ${t.board}`);
     if (t?.type === 'stat' && !stats.has(t.stat)) err(`achievement ${a.id}: unknown stat ${t.stat}`);

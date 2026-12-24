@@ -420,7 +420,7 @@ PacCrypt/
 - **Surfaces and type:**
   - Surfaces are dark glass with neon edges (backdrop blur) over a faint maze grid, with a slow neon glow and scanlines behind.
   - Display text uses a **5×7 pixel font** drawn as SVG: the logo, section titles, TOTP codes and release codes. In v2 this becomes a `<PixelText>` component covering A–Z and 0–9. It is not a font file, so nothing needs licensing or loading.
-  - Pac-Man, pellet and ghost motifs appear throughout. TOTP countdowns are pellets being eaten.
+  - The mascot is a padlock that is also a skull (`art/pixels.py`), with keys, bits and glitches as the motifs. Nothing borrows from Pac-Man: no wedge, ghosts or power pellets. A TOTP countdown is a key eating bits.
 - **Motion:** every animated effect turns off under `prefers-reduced-motion`.
 - **Reverse UI component map.** The mock re-implements these 24 components and tags each one with `data-rui`. All 24 are in the local `reverse-ui` copy.
 
