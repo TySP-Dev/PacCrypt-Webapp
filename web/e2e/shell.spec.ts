@@ -90,6 +90,13 @@ test('hover tips are themed, reachable by keyboard and never the browser’s own
   await page.keyboard.press('Tab');
   await expect(tip).toHaveText('Report a bug');
   await expect(page.locator('#bugBtn')).toHaveAttribute('aria-describedby', 'tip');
+  // Focusing can scroll the page, or move it under a resting mouse. Neither may close the tip.
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('scroll'));
+    document.body.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+  });
+  await page.waitForTimeout(200);
+  await expect(tip).toHaveText('Report a bug');
   for (const t of ['home', 'vault', 'share', 'tools', 'me'] as const) {
     await openTab(page, t);
     await expect(page.locator('#root [title]')).toHaveCount(0);

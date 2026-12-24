@@ -2,17 +2,20 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
  * Themed hover tips. Put `data-tip="..."` on any element instead of `title`, which browsers draw
- * themselves. A tip shows after a short hover, or at once on keyboard focus. Esc, a press or a
- * scroll hides it.
+ * themselves. A tip shows after a short hover, or at once on keyboard focus. Esc or a press hides
+ * it. A scroll hides a hover tip, but a keyboard tip stays with its element until focus moves on:
+ * focusing something can itself scroll the page.
  */
 export function Tips() {
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const [text, setText] = useState('');
+  const [moved, setMoved] = useState(0);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let current: HTMLElement | null = null;
+    let byKeyboard = false;
     const show = (el: HTMLElement | null, wait: number) => {
       if (el === current) return;
       clearTimeout(timer);
@@ -25,34 +28,44 @@ export function Tips() {
     // Moving onto the tip itself keeps it open, so it can be read at high zoom.
     const onOver = (e: PointerEvent) => {
       if (e.pointerType === 'touch' || (e.target instanceof Element && e.target.closest('#tip'))) return;
-      show(find(e), 350);
+      const el = find(e);
+      if (byKeyboard && !el) return;
+      if (el !== current) byKeyboard = false;
+      show(el, 350);
     };
     const onFocus = (e: FocusEvent) => {
       const el = find(e);
-      if (el?.matches(':focus-visible')) show(el, 0);
+      if (!el?.matches(':focus-visible')) return;
+      byKeyboard = true;
+      show(el, 0);
     };
     const hide = () => {
       clearTimeout(timer);
       setTarget(null);
     };
-    const onBlur = () => show(null, 0);
+    const onLeave = () => !byKeyboard && show(null, 0);
+    const onBlur = () => {
+      byKeyboard = false;
+      show(null, 0);
+    };
+    const onScroll = () => (byKeyboard ? setMoved((n) => n + 1) : hide());
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && hide();
     document.addEventListener('pointerover', onOver);
-    document.documentElement.addEventListener('pointerleave', onBlur);
+    document.documentElement.addEventListener('pointerleave', onLeave);
     document.addEventListener('pointerdown', hide);
     document.addEventListener('focusin', onFocus);
     document.addEventListener('focusout', onBlur);
     document.addEventListener('keydown', onKey);
-    document.addEventListener('scroll', hide, true);
+    document.addEventListener('scroll', onScroll, true);
     return () => {
       clearTimeout(timer);
       document.removeEventListener('pointerover', onOver);
-      document.documentElement.removeEventListener('pointerleave', onBlur);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('pointerdown', hide);
       document.removeEventListener('focusin', onFocus);
       document.removeEventListener('focusout', onBlur);
       document.removeEventListener('keydown', onKey);
-      document.removeEventListener('scroll', hide, true);
+      document.removeEventListener('scroll', onScroll, true);
     };
   }, []);
 
@@ -87,7 +100,7 @@ export function Tips() {
     el.style.setProperty('--nub', `${Math.round(Math.max(12, Math.min(mid - left, b.width - 12)))}px`);
     el.dataset.side = below ? 'below' : 'above';
     el.style.visibility = 'visible';
-  }, [target, text]);
+  }, [target, text, moved]);
 
   if (!target || !text) return null;
   return (
