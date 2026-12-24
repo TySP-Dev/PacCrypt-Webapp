@@ -122,6 +122,24 @@ test.describe('Secure Chat Share', () => {
     await ctx.close();
   });
 
+  test('the radar sweeps, friends drift, and it all holds still with reduced motion', async ({ page }) => {
+    await openApp(page, '?pw=framed');
+    await openTab(page, 'share');
+    const dot = page.locator('.blip[data-u="ghostbyte"]');
+    const spot = () => dot.evaluate((e) => (e as HTMLElement).style.transform);
+    await expect(dot.locator('.keyed')).toBeVisible();
+    const from = await spot();
+    await expect.poll(spot).not.toBe(from);
+    // The beam comes round and decrypts the name.
+    await expect(dot.locator('b')).toHaveText('@ghostbyte', { timeout: 15_000 });
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(dot.locator('b')).toBeVisible();
+    const held = await spot();
+    await page.waitForTimeout(400);
+    expect(await spot()).toBe(held);
+  });
+
   test('refused consent explains and can ask again', async ({ page }) => {
     await openApp(page, '?pw=framed&consent=no');
     await openTab(page, 'share');

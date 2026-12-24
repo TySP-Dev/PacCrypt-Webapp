@@ -26,6 +26,8 @@ import {
 import { usePlatform, isMember } from '../../patchwork/store';
 import { toast } from '../../state/toasts';
 import { Face, Pix } from '../../components/Pix';
+import type { PixName } from '../../components/pix-art';
+import { KeyDial } from './KeyDial';
 import { FACES } from '../../components/pix-art';
 
 const ACCENTS = ['#ffd400', '#22f3ff', '#ff3ea5', '#39ff88', '#a78bfa', '#ff8a3d'];
@@ -48,6 +50,15 @@ const SECTION: Record<'keyring' | DataSlot, string> = {
   contacts: 'Contacts',
   history: 'Activity',
   inbox: 'Inbox',
+};
+const SECTION_ICON: Record<'keyring' | DataSlot, PixName> = {
+  keyring: 'lock',
+  profile: 'user',
+  vault: 'vault',
+  notes: 'note',
+  contacts: 'chat',
+  history: 'scroll',
+  inbox: 'mail',
 };
 
 function take(r: React.MutableRefObject<HTMLInputElement | null>) {
@@ -251,57 +262,12 @@ function Security() {
         <div className="tiny dim" style={{ marginBottom: 4, textAlign: 'center' }}>
           How your profile is locked
         </div>
-        <div
-          className="orbit"
-          data-rui="OrbitRings"
-          role="img"
-          aria-label="Key hierarchy: account key and passphrase derive the master key, which locks the data key and a key for each section"
-        >
-          <div className="oring r1">
-            {[
-              ['Account key', '#ffd400', 0],
-              ['Passphrase', '#ff3ea5', 120],
-              ['Data key', '#22f3ff', 240],
-            ].map(([n, c, a]) => (
-              <span key={n} className="onode" style={{ '--a': `${a}deg` } as React.CSSProperties}>
-                <span style={{ '--nc': c } as React.CSSProperties}>{n}</span>
-              </span>
-            ))}
-          </div>
-          <div className="oring r2">
-            {(['keyring', ...DATA_SLOTS] as const).map((n, i) => (
-              <span key={n} className="onode" style={{ '--a': `${(i * 360) / 7}deg` } as React.CSSProperties}>
-                <span>{SECTION[n]}</span>
-              </span>
-            ))}
-          </div>
-          <div className="core">
-            MASTER
-            <br />
-            KEY
-            <br />
-            <Pix id="lock" size={24} />
-          </div>
-        </div>
-        <div className="keymap">
-          <span className="k">
-            Account key
-            <br />
-            <em>private save</em>
-          </span>
-          <em>+</em>
-          <span className="k">
-            Passphrase
-            <br />
-            <em>Argon2id</em>
-          </span>
-          <em>→</em>
-          <span>Master key</span>
-          <em>→</em>
-          <span>Data key</span>
-          <em>→</em>
-          <span>Your data</span>
-        </div>
+        <KeyDial
+          sections={(['keyring', ...DATA_SLOTS] as const).map((n) => ({
+            name: SECTION[n],
+            icon: SECTION_ICON[n],
+          }))}
+        />
       </div>
 
       <div className="set">

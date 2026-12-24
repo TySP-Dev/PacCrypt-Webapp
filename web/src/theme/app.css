@@ -213,10 +213,6 @@
 .chip .pwlogo,
 .pwlogo,
 .tile,
-.radar .me,
-.blip b,
-.onode > span,
-.r2 .onode > span,
 .logs .lv,
 .mini .c small {
   font-size: 10px;
@@ -268,7 +264,7 @@ input[type='range'] {
   }
 }
 
-/* ---- card deck, radar and lock screen ---- */
+/* ---- card deck and lock screen ---- */
 .dcard {
   overflow: hidden;
 }
@@ -280,16 +276,6 @@ input[type='range'] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.blip b,
-.blip.l b {
-  left: 50%;
-  right: auto;
-  top: 13px;
-  transform: translateX(-50%);
-  max-width: 76px;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .lockfoot .chip {
   flex: 0 1 auto;

@@ -1963,113 +1963,131 @@ body.guest .member-only {
   align-items: center;
   flex-wrap: wrap;
 }
-/* Reverse UI: Radar (re-implemented) */
+/* Reverse UI: Radar (re-implemented): a cipher dial round the field. Radar.tsx moves the parts. */
 .radar {
   position: relative;
-  width: 200px;
-  height: 200px;
+  width: 240px;
+  height: 240px;
   border-radius: 50%;
   flex: none;
   margin: 0 auto;
   overflow: hidden;
-  border: 2px solid rgba(57, 255, 136, 0.45);
-  background:
-    repeating-radial-gradient(circle, transparent 0 31px, rgba(57, 255, 136, 0.2) 31px 32px),
-    radial-gradient(circle, #082418 0, #040a10 72%);
+  border: 2px solid var(--line);
+  background: radial-gradient(circle, #0d1130 0 92px, #070a22 93px);
   box-shadow:
-    0 0 24px rgba(57, 255, 136, 0.2),
-    inset 0 0 30px rgba(57, 255, 136, 0.15);
+    0 0 0 4px rgba(34, 243, 255, 0.07),
+    0 0 28px rgba(34, 243, 255, 0.18);
 }
-.radar::before,
-.radar::after {
-  content: '';
+.radar .dial {
   position: absolute;
-  background: rgba(57, 255, 136, 0.18);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: spin 160s linear infinite reverse;
 }
-.radar::before {
-  left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 1px;
+.radar .dial text {
+  font: 800 10px var(--mono);
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--dim);
 }
-.radar::after {
-  top: 50%;
-  left: 0;
-  right: 0;
-  height: 1px;
+.radar .scope {
+  position: absolute;
+  inset: 22px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(34, 243, 255, 0.45);
+  background:
+    linear-gradient(rgba(34, 243, 255, 0.14), rgba(34, 243, 255, 0.14)) center / 1px 100% no-repeat,
+    linear-gradient(rgba(34, 243, 255, 0.14), rgba(34, 243, 255, 0.14)) center / 100% 1px no-repeat,
+    radial-gradient(
+      circle,
+      transparent 31px,
+      rgba(34, 243, 255, 0.2) 32px 33px,
+      transparent 34px 62px,
+      rgba(34, 243, 255, 0.2) 63px 64px,
+      transparent 65px
+    ),
+    radial-gradient(circle, #10184a, #060820 75%);
+  box-shadow: inset 0 0 26px rgba(34, 243, 255, 0.16);
 }
 .sweep {
   position: absolute;
   inset: 0;
   border-radius: 50%;
+  will-change: transform;
   background: conic-gradient(
-    from 0deg,
-    transparent 0 270deg,
-    rgba(57, 255, 136, 0.06) 300deg,
-    rgba(57, 255, 136, 0.5) 360deg
+    transparent 0 250deg,
+    rgba(34, 243, 255, 0.05) 270deg,
+    rgba(34, 243, 255, 0.4) 357deg,
+    var(--yellow) 358.5deg 360deg
   );
-  animation: spin 4s linear infinite;
+}
+.blip,
+.echo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  will-change: transform;
+}
+.echo {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: var(--c);
+  opacity: 0;
 }
 .blip {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-  border-radius: 50%;
-  background: var(--green);
-  opacity: 0.35;
-  animation: ping 4s linear infinite;
+  width: 0;
+  height: 0;
   z-index: 1;
 }
+.blip .keyed,
+.blip i {
+  position: absolute;
+  left: -11px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid var(--c);
+}
+.blip .keyed {
+  display: grid;
+  place-items: center;
+  background: #070a22;
+  color: var(--c);
+}
 .blip.away {
-  background: var(--orange);
-  animation: none;
-  opacity: 0.6;
+  --c: var(--dim) !important;
+}
+.blip.on .keyed {
+  background: var(--c);
+  color: #05060f;
 }
 .blip b {
   position: absolute;
-  left: 13px;
-  top: -3px;
-  font-size: 9px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(5, 6, 15, 0.8);
+  font-size: 10px;
+  line-height: 14px;
   font-weight: 800;
-  color: var(--green);
+  color: var(--c);
   white-space: nowrap;
-  text-shadow: 0 0 4px #000;
-}
-.blip.l b {
-  left: auto;
-  right: 13px;
-}
-.blip.away b {
-  color: var(--orange);
 }
 .radar .me {
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  font-size: 9px;
+  display: grid;
+  justify-items: center;
+  font-size: 10px;
+  line-height: 12px;
   font-weight: 900;
-  color: #05060f;
-  background: var(--yellow);
-  border-radius: 4px;
-  padding: 1px 4px;
-  z-index: 1;
-}
-@keyframes ping {
-  0% {
-    opacity: 1;
-    transform: scale(1.5);
-    box-shadow: 0 0 0 0 rgba(57, 255, 136, 0.7);
-  }
-  35% {
-    opacity: 0.6;
-    transform: scale(1);
-    box-shadow: 0 0 0 12px rgba(57, 255, 136, 0);
-  }
-  100% {
-    opacity: 0.35;
-  }
+  color: var(--yellow);
+  filter: drop-shadow(0 0 6px rgba(255, 212, 0, 0.45));
 }
 .friends {
   display: grid;
@@ -3111,117 +3129,211 @@ table.hs tr.gap td {
   font-size: 12px;
   font-weight: 900;
 }
-/* Reverse UI: OrbitRings (re-implemented) */
+/* Reverse UI: OrbitRings (re-implemented): a vault dial. Nodes ride an offset-path, so they stay upright and sharp. */
 .orbit {
+  --r1: 78px;
+  --r2: 136px;
+  --core: 40px;
   position: relative;
-  width: 270px;
-  height: 270px;
-  max-width: 100%;
-  margin: 6px auto 12px;
+  width: 100%;
+  height: calc(var(--r2) * 2 + 60px);
+  margin: -10px auto 0;
 }
 .orbit .core {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 86px;
-  height: 86px;
-  margin: -43px 0 0 -43px;
+  width: calc(var(--core) * 2);
+  height: calc(var(--core) * 2);
+  transform: translate(-50%, -50%);
   border-radius: 50%;
-  display: grid;
-  place-items: center;
-  text-align: center;
-  font-size: 9.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  line-height: 12px;
   font-weight: 900;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   color: #05060f;
-  background: radial-gradient(circle at 35% 30%, #fff6b0, var(--yellow) 45%, #b89400);
+  background: radial-gradient(circle at 38% 30%, #ffe96b, var(--yellow) 60%, #e0b400);
   box-shadow:
-    0 0 30px rgba(255, 212, 0, 0.6),
-    0 0 0 6px rgba(255, 212, 0, 0.12);
-  z-index: 2;
+    0 0 0 4px #070a22,
+    0 0 0 6px rgba(255, 212, 0, 0.55),
+    0 0 32px rgba(255, 212, 0, 0.4);
+}
+.orbit .core .pix {
+  margin-bottom: 2px;
 }
 .oring {
   position: absolute;
   left: 50%;
   top: 50%;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
   border-radius: 50%;
-  border: 1px dashed rgba(34, 243, 255, 0.4);
+  border: 2px solid var(--line);
   animation: spin var(--d) linear infinite;
 }
-.oring.r1 {
-  width: 160px;
-  height: 160px;
-  margin: -80px 0 0 -80px;
-  --d: 22s;
-  --r: 80px;
+.oring.r1,
+.onode.k {
+  --r: var(--r1);
+  --d: 60s;
 }
-.oring.r2 {
-  width: 262px;
-  height: 262px;
-  margin: -131px 0 0 -131px;
-  --d: 48s;
-  --r: 131px;
+.oring.r2,
+.onode.s {
+  --r: var(--r2);
+  --d: 120s;
+}
+.oring.r2,
+.onode.s {
   animation-direction: reverse;
-  border-color: rgba(255, 62, 165, 0.35);
+}
+/* Lines between the rings, with a light running the way the key is used. */
+.ray {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 1px);
+  width: var(--r);
+  height: 2px;
+  transform-origin: 0 50%;
+  transform: rotate(var(--turn));
+  --from: var(--core);
+  background: linear-gradient(90deg, transparent var(--from), var(--line) var(--from));
+  overflow: hidden;
+}
+.r2 .ray {
+  --from: var(--r1);
+}
+.ray::after {
+  content: '';
+  position: absolute;
+  left: var(--from);
+  top: 0;
+  width: 14px;
+  height: 2px;
+  background: var(--c, var(--cyan));
+  animation: ray 3s linear infinite;
+}
+.ray.in::after {
+  animation-direction: reverse;
+}
+@keyframes ray {
+  from {
+    transform: translateX(-14px);
+  }
+  to {
+    transform: translateX(80px);
+  }
 }
 .onode {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0;
-  height: 0;
-  transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) rotate(calc(var(--a) * -1));
-}
-.onode > span {
-  position: absolute;
-  display: block;
-  white-space: nowrap;
-  font-size: 9.5px;
-  font-weight: 800;
-  padding: 3px 7px;
-  border-radius: 6px;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 2px solid var(--c, var(--cyan));
   background: #0a0d26;
-  border: 2px solid var(--nc, var(--cyan));
-  color: var(--nc, var(--cyan));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--nc, var(--cyan)) 40%, transparent);
-  animation: cspin var(--d) linear infinite;
+  color: var(--c, var(--cyan));
+  offset-path: circle(var(--r) at 50% 50%);
+  offset-rotate: 0deg;
+  offset-distance: var(--at);
+  animation: orbit var(--d) linear infinite;
 }
-.r2 .onode > span {
-  animation-direction: reverse;
-  padding: 1px 5px;
-  font-size: 8.5px;
-  border-width: 1px;
+.onode.k {
+  border-radius: 50%;
+  background: var(--c);
+  color: #05060f;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent);
 }
-@keyframes cspin {
+.onode b {
+  position: absolute;
+  top: 31px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #060820;
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+  color: var(--text);
+}
+@keyframes orbit {
   from {
-    transform: translate(-50%, -50%) rotate(0);
+    offset-distance: var(--at);
   }
   to {
-    transform: translate(-50%, -50%) rotate(-360deg);
+    offset-distance: calc(var(--at) + 100%);
   }
 }
-.keymap {
+.keymap,
+.kgroup {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 6px;
-  flex-wrap: wrap;
-  font-size: 11px;
-  font-weight: 700;
-  justify-content: center;
 }
-.keymap span {
-  padding: 6px 9px;
-  border-radius: 8px;
+.keymap {
+  margin-top: 10px;
+}
+.kgroup {
+  flex: 3;
+}
+.kgroup:first-child {
+  flex: 2;
+}
+.kstep {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  padding: 10px 2px 8px;
+  border-radius: 10px;
   background: #070a22;
   border: 2px solid var(--line);
+  color: var(--c);
+  text-align: center;
+  line-height: 1.3;
 }
-.keymap span.k {
-  border-color: var(--yellow);
-  color: var(--yellow);
+.kstep b {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text);
+}
+.kstep small {
+  font-size: 10px;
+  color: var(--dim);
 }
 .keymap em {
+  align-self: center;
   font-style: normal;
+  font-weight: 900;
   color: var(--dim);
+}
+@media (max-width: 560px) {
+  .orbit {
+    --r1: 60px;
+    --r2: 112px;
+    --core: 33px;
+  }
+  .keymap {
+    flex-direction: column;
+  }
+  .kgroup {
+    gap: 3px;
+  }
+  .kstep {
+    padding-inline: 0;
+  }
+  .kdown {
+    transform: rotate(90deg);
+  }
 }
 .slots {
   display: grid;
@@ -3858,7 +3970,8 @@ body.locked .ruipanel {
   .lane i,
   .rseq,
   .oring,
-  .onode > span,
+  .onode,
+  .ray::after,
   .cs-cloud i,
   .cs-line b,
   .shiny::after,

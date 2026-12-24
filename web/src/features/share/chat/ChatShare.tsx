@@ -27,6 +27,7 @@ import {
 } from './service';
 import { acceptOffer, clearTransfer, declineOffer, sendLive, useTransfers } from './transfer';
 import { Pix } from '../../../components/Pix';
+import { Radar } from './Radar';
 
 const toB64url = (u: Uint8Array) => {
   let s = '';
@@ -135,7 +136,18 @@ export function ChatShare() {
       ) : (
         <>
           <div className="chattop">
-            <Radar friends={friends.map((f) => ({ u: f.username, on: f.presence.state === 'online' }))} />
+            <Radar
+              friends={friends.map((f) => {
+                const c = contacts.find((x) => x.username === f.username);
+                return {
+                  u: f.username,
+                  on: f.presence.state === 'online',
+                  color: hue(f.username),
+                  icon: !c ? 'lock' : c.pending ? 'warn' : c.verified ? 'shield' : 'key',
+                  active: active === f.username,
+                };
+              })}
+            />
             <div className="friends" id="friends">
               <div className="tiny dim" style={{ letterSpacing: '.14em', textTransform: 'uppercase' }}>
                 {status === 'loading' ? 'Loading friends…' : `Friends online · ${online.length}`}
@@ -180,33 +192,6 @@ export function ChatShare() {
         </>
       )}
       <Transfers />
-    </div>
-  );
-}
-
-function Radar({ friends }: { friends: { u: string; on: boolean }[] }) {
-  const label = friends.length
-    ? `Radar: ${friends.map((f) => `@${f.u} ${f.on ? 'online' : 'away'}`).join(', ')}`
-    : 'Radar: no friends to show';
-  return (
-    <div className="radar" data-rui="Radar" role="img" aria-label={label}>
-      <div className="sweep" />
-      <span className="me">YOU</span>
-      {friends.slice(0, 8).map((f, i) => {
-        const a = ((i * 137.5 + 20) * Math.PI) / 180;
-        const r = 24 + ((i * 11) % 16);
-        const x = 50 + r * Math.cos(a);
-        return (
-          <span
-            key={f.u}
-            className={`blip ${f.on ? '' : 'away'} ${x > 60 ? 'l' : ''}`}
-            style={{ left: `${x}%`, top: `${50 + r * Math.sin(a)}%`, animationDelay: `${(i * 0.67) % 4}s` }}
-          >
-            {/* The list beside the radar names everyone; more labels than this would collide. */}
-            {i < 3 && <b>@{f.u}</b>}
-          </span>
-        );
-      })}
     </div>
   );
 }
