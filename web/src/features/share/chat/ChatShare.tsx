@@ -13,6 +13,8 @@ import { toast } from '../../../state/toasts';
 import {
   acceptKeyChange,
   chunksFor,
+  isOnline,
+  presenceText,
   openConversation,
   pubOf,
   rejectKeyChange,
@@ -28,6 +30,7 @@ import {
 import { acceptOffer, clearTransfer, declineOffer, sendLive, useTransfers } from './transfer';
 import { Pix } from '../../../components/Pix';
 import { Radar } from './Radar';
+import { Icon } from '../../../app/Sprite';
 
 const toB64url = (u: Uint8Array) => {
   let s = '';
@@ -44,7 +47,7 @@ const initials = (u: string) =>
     .slice(0, 2)
     .toUpperCase();
 const hue = (u: string) => `hsl(${[...u].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360} 90% 60%)`;
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 export function ChatShare() {
   const member = usePlatform((s) => isMember(s));
@@ -78,23 +81,11 @@ export function ChatShare() {
       </div>
     );
 
-  const online = friends.filter((f) => f.presence.state === 'online');
   return (
     <div className="glass card m" id="chatShare">
       <div className="hdr">
         <h3 style={{ color: 'var(--magenta)' }}>Secure Chat Share</h3>
-        {active && (
-          <button
-            className="pill"
-            id="shareKey"
-            onClick={() => void shareMyKey(active).then(() => toast('Key card sent.'))}
-          >
-            Share my key
-          </button>
-        )}
-      </div>
-      {status === 'ready' && (
-        <div className="row wrap" style={{ justifyContent: 'flex-end', marginBottom: 8 }}>
+        {status === 'ready' && (
           <HoldButton
             className="pill"
             id="rotateKey"
@@ -107,8 +98,8 @@ export function ChatShare() {
           >
             Hold for a new chat key
           </HoldButton>
-        </div>
-      )}
+        )}
+      </div>
 
       {status === 'refused' || status === 'unavailable' ? (
         <div className="explain" id="chatGate" role="status">
@@ -141,57 +132,110 @@ export function ChatShare() {
                 const c = contacts.find((x) => x.username === f.username);
                 return {
                   u: f.username,
-                  on: f.presence.state === 'online',
+                  on: isOnline(f),
                   color: hue(f.username),
                   icon: !c ? 'lock' : c.pending ? 'warn' : c.verified ? 'shield' : 'key',
                   active: active === f.username,
                 };
               })}
             />
-            <div className="friends" id="friends">
-              <div className="tiny dim" style={{ letterSpacing: '.14em', textTransform: 'uppercase' }}>
-                {status === 'loading' ? 'Loading friends…' : `Friends online · ${online.length}`}
-              </div>
-              {status === 'ready' && friends.length === 0 && (
-                <div className="small dim">
-                  No Patchwork friends yet. Add some on Patchwork, then come back.
-                </div>
-              )}
-              {friends.map((f) => {
-                const c = contacts.find((x) => x.username === f.username);
-                const sub = c?.pending
-                  ? { cls: 'x', i: 'warn' as const, t: 'key changed' }
-                  : !c
-                    ? { cls: 'x', i: null, t: 'no key yet' }
-                    : c.verified
-                      ? { cls: 'v', i: 'check' as const, t: 'verified' }
-                      : { cls: '', i: 'pin' as const, t: 'key pinned' };
-                return (
-                  <button
-                    key={f.username}
-                    className={`friend ${active === f.username ? 'on' : ''}`}
-                    data-friend={f.username}
-                    onClick={() => void openConversation(f.username)}
-                  >
-                    <span className="avatar sm c" style={{ ['--av' as string]: hue(f.username) }}>
-                      {initials(f.username)}
-                      <em className={f.presence.state === 'online' ? 'on' : ''} />
-                    </span>
-                    <span className="grow">
-                      @{f.username}
-                      <small className={sub.cls}>
-                        {sub.i && <Pix id={sub.i} />} {sub.t} · {f.presence.state}
-                      </small>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <Friends />
           </div>
           {active && <Conversation peer={active} />}
         </>
       )}
       <Transfers />
+    </div>
+  );
+}
+
+/** Past this many friends the list gets a search box. */
+const SEARCH_FROM = 6;
+
+function Friends() {
+  const { status, friends, active, cardSent } = useChat();
+  const contacts = useProfile((s) => s.items.contacts);
+  const [q, setQ] = useState('');
+  const find = q.trim().replace(/^@/, '').toLowerCase();
+  const list = friends
+    .filter((f) => f.username.toLowerCase().includes(find) || f.displayName.toLowerCase().includes(find))
+    .sort((a, b) => Number(isOnline(b)) - Number(isOnline(a)) || a.username.localeCompare(b.username));
+
+  const share = (u: string) =>
+    void shareMyKey(u).then(
+      () => toast(`Key card sent to @${u}.`),
+      (e) => toast(describeError(e), { kind: 'warn', title: 'Key card not sent' }),
+    );
+
+  return (
+    <div className="friends" id="friends">
+      <div className="tiny dim" style={{ letterSpacing: '.14em', textTransform: 'uppercase' }}>
+        {status === 'loading'
+          ? 'Loading friends…'
+          : `Friends online · ${friends.filter(isOnline).length} of ${friends.length}`}
+      </div>
+      {friends.length >= SEARCH_FROM && (
+        <div className="search">
+          <Icon id="search" small />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search friends"
+            aria-label="Search friends"
+            id="friendSearch"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </div>
+      )}
+      {status === 'ready' && friends.length === 0 && (
+        <div className="small dim">No Patchwork friends yet. Add some on Patchwork, then come back.</div>
+      )}
+      {friends.length > 0 && list.length === 0 && (
+        <div className="small dim">No friends match your search.</div>
+      )}
+      <div className="friendlist">
+        {list.map((f) => {
+          const c = contacts.find((x) => x.username === f.username);
+          const sub = c?.pending
+            ? { cls: 'x', i: 'warn' as const, t: 'key changed' }
+            : !c
+              ? { cls: 'x', i: null, t: 'no key' }
+              : c.verified
+                ? { cls: 'v', i: 'check' as const, t: 'verified' }
+                : { cls: '', i: 'pin' as const, t: 'key pinned' };
+          return (
+            <div key={f.username} className={`friend ${active === f.username ? 'on' : ''}`}>
+              <button
+                className="pick"
+                data-friend={f.username}
+                onClick={() => void openConversation(f.username)}
+              >
+                <span className="avatar sm c" style={{ ['--av' as string]: hue(f.username) }}>
+                  {initials(f.username)}
+                  <em className={isOnline(f) ? 'on' : ''} />
+                </span>
+                <span className="who">
+                  <span>@{f.username}</span>
+                  <small className={sub.cls}>
+                    {sub.i && <Pix id={sub.i} />} {sub.t} · {presenceText(f)}
+                  </small>
+                </span>
+              </button>
+              {status === 'ready' && !c?.cardSent && !cardSent[f.username] && (
+                <button
+                  className="pill"
+                  data-share={f.username}
+                  aria-label={`Share key with @${f.username}`}
+                  onClick={() => share(f.username)}
+                >
+                  <Pix id="key" /> Share key
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -450,7 +494,7 @@ function Bubble({ m }: { m: ChatMsg }) {
     await putItem('inbox', {
       type: c.kind,
       from: m.from,
-      at: m.at,
+      at: new Date(m.at).toISOString(),
       name: c.name || `Message from @${m.from}`,
       text: c.text,
       mime: c.mime,

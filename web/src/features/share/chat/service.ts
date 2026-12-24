@@ -6,10 +6,18 @@ import { create } from 'zustand';
 import { crypto } from '../../../crypto/client';
 import { describeError } from '../../../crypto/rpc';
 import type { ChatContent, ChatOpened, PublicIdentity } from '../../../crypto/types';
-import { describePwError, pw, sdk, toPwError } from '../../../patchwork/pw';
+import { describePwError, pw, PwError, sdk, toPwError } from '../../../patchwork/pw';
 import type { PwChatMessage, PwFriend } from '../../../patchwork/types';
 import { usePlatform } from '../../../patchwork/store';
-import { deleteItem, logActivity, mutate, putItem, useProfile, type Item } from '../../../account/profile';
+import {
+  deleteItem,
+  flush,
+  logActivity,
+  mutate,
+  putItem,
+  useProfile,
+  type Item,
+} from '../../../account/profile';
 import { unlock as unlockAchievement } from '../../../app/rewards';
 import { onLock } from '../../../state/session';
 import { useSettings } from '../../../state/settings';
@@ -25,7 +33,8 @@ export interface ChatMsg {
   id: string;
   from: string;
   mine: boolean;
-  at: string;
+  /** milliseconds since 1970 */
+  at: number;
   content?: ChatOpened;
   error?: string;
   /** how many chat messages it took */
@@ -40,6 +49,8 @@ interface ChatState {
   convs: Record<string, string>;
   /** username → decrypted messages, oldest first */
   msgs: Record<string, ChatMsg[]>;
+  /** Friends who have our current key card but whose own hasn't arrived, so they aren't contacts yet. */
+  cardSent: Record<string, true>;
   /** messages waiting in the send queue */
   queued: number;
   active: string | null;
@@ -51,15 +62,24 @@ export const useChat = create<ChatState>(() => ({
   friends: [],
   convs: {},
   msgs: {},
+  cardSent: {},
   queued: 0,
   active: null,
 }));
 
+/** Short, so it fits a friend card beside the Share key button. */
+export const presenceText = ({ presence: p }: PwFriend) =>
+  p.state === 'playing' && p.game === 'paccrypt' ? 'here now' : p.state;
+/** Patchwork says `playing` for a friend who is in a game, PacCrypt included. */
+export const isOnline = (f: PwFriend) => f.presence.state !== 'offline';
+
 const me = () => usePlatform.getState().player.username ?? '';
+
+const hasIdentity = () => useProfile.getState().items.vault.some((i) => i.type === 'identity');
 
 /** This account's chat identity. Creating it goes through `mutate` so the vault syncs. */
 export function myIdentity() {
-  const has = useProfile.getState().items.vault.some((i) => i.type === 'identity');
+  const has = hasIdentity();
   const make = () => crypto.chatIdentity(me(), Date.now());
   return has ? make() : mutate('vault', make);
 }
@@ -75,6 +95,15 @@ export function pubOf(c: Item | undefined): PublicIdentity | null {
 }
 
 // ---------------------------------------------------------------- send queue (6 per 12 s)
+
+const FILTERED =
+  "Patchwork's word filter changed it on the way, by chance, so your friend can't read it. Send it again.";
+
+function describeSendError(e: PwError) {
+  return e.code === 'refused'
+    ? "Patchwork wouldn't deliver it. Your friend may not accept direct messages, or messages may be off for you or for PacCrypt."
+    : describePwError(e.code);
+}
 
 const sent: number[] = [];
 const queue: { conv: string; text: string; resolve: () => void; reject: (e: unknown) => void }[] = [];
@@ -95,10 +124,13 @@ async function pump() {
       useChat.setState({ queued: queue.length });
       sent.push(Date.now());
       try {
-        await pw((s) => s.chat.send(job.conv, job.text));
+        const m = await pw((s) => s.chat.send(job.conv, job.text));
+        // The word filter can star out part of our random-looking text, or hold it for review.
+        // Either way the friend never gets a line they can open.
+        if (m.held || m.text !== job.text) throw new Error(FILTERED);
         job.resolve();
       } catch (e) {
-        job.reject(e);
+        job.reject(e instanceof PwError ? new Error(describeSendError(e)) : e);
       }
     }
   } finally {
@@ -120,15 +152,15 @@ function enqueue(conv: string, lines: string[]): Promise<void> {
 
 const partial = new Map<
   string,
-  { total: number; parts: Map<number, string>; from: string; at: string; mine: boolean; conv: string }
+  { total: number; parts: Map<number, string>; from: string; at: number; mine: boolean; conv: string }
 >();
 const seenMsg = new Set<string>();
-const seenLine = new Set<string>();
+const seenLine = new Set<number>();
 
 function addMsg(peer: string, m: ChatMsg) {
   useChat.setState((s) => {
     const list = (s.msgs[peer] ?? []).filter((x) => x.id !== m.id);
-    return { msgs: { ...s.msgs, [peer]: [...list, m].sort((a, b) => a.at.localeCompare(b.at)) } };
+    return { msgs: { ...s.msgs, [peer]: [...list, m].sort((a, b) => a.at - b.at) } };
   });
 }
 
@@ -193,13 +225,27 @@ async function decryptMsg(peer: string, key: string, id: string) {
   }
 }
 
+/** One line at a time per friend: two key cards read at once would both look like the first. */
+const inbox = new Map<string, Promise<void>>();
+function processLine(peer: string, m: PwChatMessage): Promise<void> {
+  const next = (inbox.get(peer) ?? Promise.resolve()).then(() => readLine(peer, m));
+  inbox.set(
+    peer,
+    next.catch(() => undefined),
+  );
+  return next;
+}
+
 /** Handles one chat line from `peer`'s conversation. */
-async function processLine(peer: string, m: PwChatMessage) {
-  if (seenLine.has(m.id)) return;
+async function readLine(peer: string, m: PwChatMessage) {
+  // No sender (their account is gone) means nothing to check a signature against.
+  if (!m.from || seenLine.has(m.id)) return;
   seenLine.add(m.id);
   const text = m.text.trim();
   if (text.startsWith(KEYCARD_PREFIX)) {
     if (!m.mine) await pinCard(m.from.username, text);
+    // Our current card is already in this chat (not one from before a key change).
+    else if (!hasMyKey(peer) && hasIdentity() && (await myIdentity()).card === text) await markShared(peer);
     return;
   }
   if (!text.startsWith(CHUNK_PREFIX)) return;
@@ -227,7 +273,94 @@ async function processLine(peer: string, m: PwChatMessage) {
 
 // ---------------------------------------------------------------- lifecycle
 
-let unsub: (() => void) | null = null;
+let unsub: (() => void)[] = [];
+
+/** Conversations that aren't a direct message with someone, so they aren't looked up again. */
+const otherConvs = new Set<string>();
+
+async function loadConvs() {
+  const convs = await pw((x) => x.chat.conversations());
+  const map: Record<string, string> = {};
+  for (const c of convs) {
+    if (c.kind === 'dm' && c.with) map[c.with.username] = c.id;
+    else otherConvs.add(c.id);
+  }
+  useChat.setState({ convs: map });
+}
+
+/** The chat with `peer` if there is one, asking Patchwork again if we don't know it. */
+async function findConv(peer: string): Promise<string | undefined> {
+  if (!useChat.getState().convs[peer]) await loadConvs();
+  return useChat.getState().convs[peer];
+}
+
+/**
+ * The chat with `peer`, started if there isn't one. Patchwork then asks the player to confirm, so
+ * only call this for something they pressed. It waits for their answer, up to a few minutes.
+ */
+async function needConv(peer: string): Promise<string> {
+  const known = useChat.getState().convs[peer];
+  if (known) return known;
+  try {
+    // No retries: `busy` means another prompt is still open, and that takes as long as it takes.
+    const { id } = await pw((s) => s.chat.openDm(peer), 0);
+    useChat.setState((s) => ({ convs: { ...s.convs, [peer]: id } }));
+    return id;
+  } catch (e) {
+    throw new Error(describeStartError(peer, toPwError(e)), { cause: e });
+  }
+}
+
+function describeStartError(peer: string, e: PwError) {
+  switch (e.code) {
+    case 'refused':
+      return `The chat with @${peer} wasn't started. Either you said no, or their privacy settings don't allow it.`;
+    case 'busy':
+      return 'Patchwork is still waiting for your answer about another chat.';
+    case 'timeout':
+      return "Patchwork didn't get an answer in time. Try again.";
+    case 'rate_limited':
+      return 'You started a lot of chats just now. Wait a moment and try again.';
+    default:
+      return describePwError(e.code);
+  }
+}
+
+async function onLine(conversation: string, m: PwChatMessage) {
+  const peerOf = () => Object.entries(useChat.getState().convs).find(([, id]) => id === conversation)?.[0];
+  if (!peerOf() && !otherConvs.has(conversation)) await loadConvs();
+  const peer = peerOf();
+  if (!peer) return void otherConvs.add(conversation);
+  await processLine(peer, m);
+  notify(peer, m);
+}
+
+/** Reads the chat with `peer`. Goes back a few pages while their key card hasn't turned up. */
+async function readHistory(peer: string, conv: string) {
+  let lines = await pw((s) => s.chat.history(conv));
+  let first = lines[0];
+  const hasCard = () =>
+    contactOf(peer) || lines.some((m) => !m.mine && m.text.trim().startsWith(KEYCARD_PREFIX));
+  for (let page = 0; page < 4 && first && !hasCard(); page++) {
+    const before = first.id;
+    const older = await pw((s) => s.chat.history(conv, before));
+    if (!older.length) break;
+    lines = [...older, ...lines];
+    first = older[0];
+  }
+  for (const m of lines) await processLine(peer, m);
+}
+
+/** Picks up key cards friends sent while we were away, so nobody has to open each chat for it. */
+async function collectCards() {
+  const { friends, convs } = useChat.getState();
+  for (const f of friends) {
+    const conv = convs[f.username];
+    if (!conv || contactOf(f.username)) continue;
+    if (useChat.getState().status !== 'ready') return;
+    await readHistory(f.username, conv).catch(() => undefined);
+  }
+}
 
 /** Starts chat: consent, friends, conversations, live messages. Safe to call again. */
 export async function startChat() {
@@ -237,19 +370,19 @@ export async function startChat() {
     return useChat.setState({ status: 'unavailable', error: 'Chat Share is turned off for this game.' });
   useChat.setState({ status: 'loading', error: null });
   try {
-    const [friends, convs] = await Promise.all([
-      pw((x) => x.friends.list()),
-      pw((x) => x.chat.conversations()),
-    ]);
-    const map: Record<string, string> = {};
-    for (const c of convs) if (c.kind === 'dm' && c.with) map[c.with] = c.id;
-    useChat.setState({ status: 'ready', friends, convs: map });
-    unsub?.();
-    unsub =
-      sdk()?.chat.onMessage((e) => {
-        const peer = Object.entries(useChat.getState().convs).find(([, id]) => id === e.conversation)?.[0];
-        if (peer) void processLine(peer, e.message).then(() => notify(peer, e.message));
-      }) ?? null;
+    const [friends] = await Promise.all([pw((x) => x.friends.list()), loadConvs()]);
+    // Locked while Patchwork was answering: stay stopped.
+    if (useChat.getState().status !== 'loading') return;
+    useChat.setState({ status: 'ready', friends });
+    for (const off of unsub) off();
+    const s = sdk();
+    unsub = s
+      ? [
+          s.chat.onMessage((e) => void onLine(e.conversation, e.message).catch(() => undefined)),
+          s.friends.onChange((list) => useChat.setState({ friends: list })),
+        ]
+      : [];
+    void collectCards();
   } catch (e) {
     const err = toPwError(e);
     useChat.setState({
@@ -270,43 +403,61 @@ function notify(peer: string, m: PwChatMessage) {
 /** Opens a conversation: loads and decrypts its history, and sends our key card once. */
 export async function openConversation(peer: string) {
   useChat.setState({ active: peer });
-  const conv = useChat.getState().convs[peer];
-  if (!conv) return;
   try {
-    const hist = await pw((s) => s.chat.history(conv));
-    for (const m of hist) await processLine(peer, m);
+    const conv = await findConv(peer);
+    if (conv) await readHistory(peer, conv);
   } catch (e) {
-    useChat.setState({ error: describePwError(toPwError(e).code) });
+    toast(describePwError(toPwError(e).code), { kind: 'warn', title: 'Chat Share' });
+    return;
   }
-  await ensureCardSent(peer);
+  await ensureCardSent(peer).catch((e) =>
+    toast(describeError(e), { kind: 'warn', title: 'Your key card was not sent' }),
+  );
 }
 
 async function ensureCardSent(peer: string) {
-  const c = contactOf(peer);
-  if (c?.cardSent || cardSentBeforePin.has(peer)) return;
-  await shareMyKey(peer);
+  if (!hasMyKey(peer)) await shareMyKey(peer);
 }
 
-export async function shareMyKey(peer: string) {
-  const conv = useChat.getState().convs[peer];
-  if (!conv) return;
-  const mine = await myIdentity();
-  await enqueue(conv, [mine.card]);
+/** Whether `peer` was sent our current key card. */
+export const hasMyKey = (peer: string) => !!contactOf(peer)?.cardSent || !!useChat.getState().cardSent[peer];
+
+async function markShared(peer: string) {
   const c = contactOf(peer);
   if (c) await putItem('contacts', { ...c, cardSent: true });
-  else cardSentBeforePin.add(peer);
+  else useChat.setState((s) => ({ cardSent: { ...s.cardSent, [peer]: true } }));
 }
 
-/** Cards we sent before having a contact record for that friend. */
-const cardSentBeforePin = new Set<string>();
+const sharing = new Map<string, Promise<void>>();
+
+/** Sends our key card to `peer`. Throws, with a message for the player, if it can't. */
+export function shareMyKey(peer: string): Promise<void> {
+  // Pressing the button while opening the chat already sends it must not send it twice.
+  const running = sharing.get(peer);
+  if (running) return running;
+  const job = (async () => {
+    const conv = await needConv(peer);
+    const isNew = !hasIdentity();
+    const mine = await myIdentity();
+    // Save a new key before anyone gets its card: closing the tab now would lose it for good.
+    if (isNew) await flush();
+    await enqueue(conv, [mine.card]);
+    await markShared(peer);
+  })().finally(() => sharing.delete(peer));
+  sharing.set(peer, job);
+  return job;
+}
+
+// Once a friend becomes a contact, the vault remembers that they have our card.
 useProfile.subscribe((s, prev) => {
   if (s.items.contacts === prev.items.contacts) return;
-  for (const peer of cardSentBeforePin) {
-    const c = s.items.contacts.find((x) => x.username === peer);
-    if (c && !c.cardSent) {
-      cardSentBeforePin.delete(peer);
-      void putItem('contacts', { ...c, cardSent: true });
-    }
+  const early = useChat.getState().cardSent;
+  for (const c of s.items.contacts) {
+    const peer = String(c.username);
+    if (!early[peer]) continue;
+    const { [peer]: _, ...rest } = useChat.getState().cardSent;
+    useChat.setState({ cardSent: rest });
+    if (!c.cardSent) void putItem('contacts', { ...c, cardSent: true });
   }
 });
 
@@ -318,7 +469,9 @@ export async function sendContent(peer: string, content: Omit<ChatContent, 'sent
       `@${peer} hasn't shared a PacCrypt key yet. Your key card was sent; ask them to open PacCrypt.`,
     );
   if (c?.pending) throw new Error(`@${peer}'s key changed. Accept or reject the new key first.`);
-  const conv = useChat.getState().convs[peer]!;
+  const conv = await needConv(peer);
+  // They can't check our signature without our card, so it has to arrive first.
+  await ensureCardSent(peer);
   const max = useSettings.getState().settings.chatMaxChunks;
   const sealed = await crypto.chatSeal(me(), peer, pub, { ...content, sent: Date.now() }, max);
   // Show it straight away; the queue paces the actual sends.
@@ -327,18 +480,25 @@ export async function sendContent(peer: string, content: Omit<ChatContent, 'sent
     id: sealed.msgId,
     from: me(),
     mine: true,
-    at: new Date().toISOString(),
+    at: Date.now(),
     chunks: sealed.lines.length,
     content: { ...content, sent: Date.now(), keyHandle: null },
   });
-  await enqueue(conv, sealed.lines);
+  try {
+    await enqueue(conv, sealed.lines);
+  } catch (e) {
+    // It didn't arrive, so don't leave it looking sent.
+    useChat.setState((s) => ({
+      msgs: { ...s.msgs, [peer]: (s.msgs[peer] ?? []).filter((x) => x.id !== sealed.msgId) },
+    }));
+    throw e;
+  }
   void unlockAchievement('secure-message');
   logActivity('share', `Sent an encrypted ${content.kind === 'file' ? 'file' : 'message'} to @${peer}`);
 }
 
 export async function sendLines(peer: string, lines: string[]) {
-  const conv = useChat.getState().convs[peer];
-  if (conv) await enqueue(conv, lines);
+  await enqueue(await needConv(peer), lines);
 }
 
 /** Replaces this account's chat identity and sends the new key card to every pinned contact. */
@@ -347,13 +507,16 @@ export async function rotateIdentity() {
   if (old) await deleteItem('vault', String(old.id));
   // Friends who got the old card but whose own card hasn't arrived yet aren't contacts, so they
   // need the new key as well.
-  const early = [...cardSentBeforePin];
-  cardSentBeforePin.clear();
+  await Promise.allSettled(sharing.values());
+  const early = Object.keys(useChat.getState().cardSent);
+  useChat.setState({ cardSent: {} });
   const contacts = useProfile.getState().items.contacts;
   for (const c of contacts) if (c.cardSent) await putItem('contacts', { ...c, cardSent: false });
   await myIdentity();
+  await flush();
   for (const peer of new Set([...contacts.map((c) => String(c.username)), ...early]))
-    if (useChat.getState().convs[peer]) await shareMyKey(peer);
+    // One that fails keeps its Share key button in the friends list.
+    if (useChat.getState().convs[peer]) await shareMyKey(peer).catch(() => undefined);
   logActivity('key', 'Made a new chat identity key');
 }
 
@@ -401,12 +564,14 @@ export async function chunksFor(peer: string, text: string): Promise<number | st
 }
 
 onLock(() => {
-  unsub?.();
-  unsub = null;
+  for (const off of unsub) off();
+  unsub = [];
+  inbox.clear();
+  otherConvs.clear();
   partial.clear();
   seenMsg.clear();
   seenLine.clear();
   queue.length = 0;
-  cardSentBeforePin.clear();
-  useChat.setState({ status: 'idle', msgs: {}, active: null, error: null });
+  sharing.clear();
+  useChat.setState({ status: 'idle', msgs: {}, cardSent: {}, active: null, error: null });
 });

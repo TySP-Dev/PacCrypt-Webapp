@@ -3,7 +3,7 @@ import { lockNow, useProfile } from '../account/profile';
 import { deviceId, deviceName } from '../account/device';
 import { totpItems } from '../features/vault/codes';
 import { CodeRow } from '../features/vault/Authenticator';
-import { useChat } from '../features/share/chat/service';
+import { presenceText, useChat } from '../features/share/chat/service';
 import { isMember, usePlatform } from '../patchwork/store';
 import { useNav } from '../state/nav';
 import { ago, fmtBytes } from './download';
@@ -112,7 +112,8 @@ function Contacts() {
       </div>
       {contacts.length ? (
         contacts.slice(0, 3).map((c) => {
-          const at = friends.find((f) => f.username === c.username)?.presence.state;
+          const friend = friends.find((f) => f.username === c.username);
+          const at = friend && presenceText(friend);
           return (
             <Row
               key={c.id}

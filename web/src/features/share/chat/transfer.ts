@@ -17,6 +17,8 @@ import { onLock } from '../../../state/session';
 /** Plaintext per segment: 8 KiB → ~11 KB of base64 ciphertext, under the 16 KB relay cap. */
 const SEG = 8 * 1024;
 const WINDOW = 4;
+/** The relay drops anything past 30 messages a second without an error, so stay well under it. */
+const GAP_MS = 50;
 const OFFER_TTL = 10 * 60_000;
 
 export interface Transfer {
@@ -125,14 +127,23 @@ export async function sendLive(
 
   let next = 0;
   let acked = -1;
+  let pumping = false;
   const pump = async () => {
-    const t = get(xfer);
-    if (!t || t.state !== 'sending') return;
-    while (next < segs && next - acked <= WINDOW) {
+    if (pumping) return;
+    pumping = true;
+    try {
+      await sendWindow();
+    } finally {
+      pumping = false;
+    }
+  };
+  const sendWindow = async () => {
+    while (next < segs && next - acked <= WINDOW && get(xfer)?.state === 'sending') {
       const i = next++;
       const plain = new Uint8Array(await file.slice(i * SEG, (i + 1) * SEG).arrayBuffer());
       const ct = await crypto.xferSeal(offer.keyHandle, xfer, i, i === segs - 1, plain);
       await pw((s) => s.mp.send({ t: 'seg', xfer, i, last: i === segs - 1, d: b64(ct) } satisfies Wire));
+      await new Promise((r) => setTimeout(r, GAP_MS));
     }
   };
   handlers.set(xfer, (w) => {

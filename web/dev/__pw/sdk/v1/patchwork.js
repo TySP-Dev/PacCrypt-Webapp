@@ -1,6 +1,6 @@
 /*
  * PacCrypt DEV-ONLY mock of the Patchwork SDK (window.Patchwork), written from the public
- * SDK 2.6 reference in PatchworkDOCS/. It is served by `vite dev` at /__pw/sdk/v1/patchwork.js
+ * SDK 2.7 reference in PatchworkDOCS/api/. It is served by `vite dev` at /__pw/sdk/v1/patchwork.js
  * and is NEVER part of a build: CI fails if dist/ contains __pw/.
  *
  * Pick a mode with the query string:
@@ -11,6 +11,12 @@
  *   ?pw=direct-signedout  direct play, signed out (PacShare pickup mode)
  *   ?as=ghostbyte         sign in as another sample persona (open two tabs to test chat)
  *   &unverified=1         signed in but email not confirmed
+ *   &friends=15           pad the friends list out to this many
+ *   &dm=none              no direct-message chats exist until openDm() makes one
+ *   &newchat=no           the player says no to every new chat
+ *
+ * Social shapes follow the launcher, not just the docs: `with` is an object, message `id` and
+ * `at` are numbers, a friend in a game is `playing`, and mp `me`/`from` are member ids.
  *
  * Data lives in localStorage under "pwmock:". Chat, invites and pw.mp rooms work between
  * tabs of the same browser through BroadcastChannel.
@@ -27,6 +33,14 @@
     cherrybit: { displayName: 'Cherry Bit', memberSince: '2026-01-20' },
   };
   var me = q.get('as') && personas[q.get('as')] ? q.get('as') : 'pixelfox';
+  // Extra friends to fill a list: long, short and offline ones.
+  ('nullbyte salted_hash ciphermonk a_very_long_name_020 kilo vector_vex ada_loop moss tapeworm99 ' +
+    'quietstorm zed hexadecimalina paperclip orbit_owl')
+    .split(' ')
+    .slice(0, Math.max(0, Number(q.get('friends') || 0) - 2))
+    .forEach(function (u, i) {
+      personas[u] = { displayName: u, memberSince: '2026-02-01', state: ['offline', 'online', 'playing'][i % 3] };
+    });
   var signedIn = framed && mode.indexOf('signedout') < 0;
   var verified = q.get('unverified') !== '1';
   var LIMITS = { slots: Number(q.get('slots') || 8), slotBytes: Number(q.get('slotBytes') || 2 * 1024 * 1024) };
@@ -297,7 +311,7 @@
           return u !== me;
         })
         .map(function (u) {
-          return { username: u, displayName: personas[u].displayName, presence: { state: 'online', game: 'PacCrypt' } };
+          return { username: u, displayName: personas[u].displayName, presence: personas[u].state ? { state: personas[u].state } : { state: 'playing', game: 'paccrypt' } };
         });
     }),
     request: call(true, false, function () {
@@ -312,15 +326,25 @@
       if (!consent()) return { __error: 'refused' };
       return Object.keys(personas)
         .filter(function (u) {
-          return u !== me;
+          return u !== me && (q.get('dm') !== 'none' || ls('dm-open:' + convId(me, u)));
         })
         .map(function (u) {
-          return { id: convId(me, u), kind: 'dm', title: personas[u].displayName, with: u, unread: 0 };
+          return {
+            id: convId(me, u),
+            kind: 'dm',
+            title: personas[u].displayName,
+            with: { username: u, displayName: personas[u].displayName },
+            unread: 0,
+          };
         });
     }),
-    history: call(true, false, function (id) {
+    // 50 to a page, oldest first, ending before message `before`.
+    history: call(true, false, function (id, before) {
       if (!consent()) return { __error: 'refused' };
-      return (ls('chat:' + id) || []).map(function (m) {
+      var all = (ls('chat:' + id) || []).filter(function (m) {
+        return !before || m.id < before;
+      });
+      return all.slice(-50).map(function (m) {
         return Object.assign({}, m, { mine: m.from.username === me });
       });
     }),
@@ -329,10 +353,11 @@
       if (typeof text !== 'string' || text.length > 500) return { __error: 'invalid' };
       if (!rate('chat', 6, 12000)) return { __error: 'rate_limited' };
       var msg = {
-        id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        id: Date.now() * 1000 + Math.floor(Math.random() * 1000),
         from: { username: me, displayName: personas[me].displayName },
-        text: text,
-        at: new Date().toISOString(),
+        // The launcher's word filter stars out the whole word: ?mask=PCKEY1 imitates that.
+        text: q.get('mask') && text.indexOf(q.get('mask')) >= 0 ? '***' : text,
+        at: Date.now(),
       };
       var hist = ls('chat:' + id) || [];
       hist.push(msg);
@@ -348,6 +373,22 @@
         });
       };
     },
+    // The launcher asks the player before it makes a new chat; here they say yes unless newchat=no.
+    openDm: call(true, false, function (u) {
+      if (!consent()) return { __error: 'refused' };
+      if (!personas[u] || u === me) return { __error: 'not_found' };
+      var id = convId(me, u);
+      if (q.get('dm') === 'none' && !ls('dm-open:' + id)) {
+        if (q.get('newchat') === 'no') return { __error: 'refused' };
+        ls('dm-open:' + id, true);
+      }
+      return { id: id };
+    }),
+    createGroup: call(true, false, function (title, users) {
+      if (!consent() || q.get('newchat') === 'no') return { __error: 'refused' };
+      if (!title || !Array.isArray(users) || users.length < 1 || users.length > 9) return { __error: 'invalid' };
+      return { id: 'group:' + Date.now().toString(36) };
+    }),
     open: call(true, false, function () {
       return null;
     }),
@@ -383,19 +424,26 @@
     });
   }
   function mpSelf() {
-    return { id: me, username: me, displayName: signedIn ? personas[me].displayName : 'Guest' };
+    var host = !!mpRoom && mpRoom.host === me;
+    return { id: host ? 'm1' : 'm2', username: me, displayName: signedIn ? personas[me].displayName : 'Guest', host: host, connected: true };
+  }
+  function mpHostId() {
+    return mpRoom && mpRoom.host ? 'm1' : null;
   }
   var mp = {
     create: call(true, true, function (opts) {
-      var code = Math.random().toString(36).slice(2, 8).toUpperCase();
-      mpRoom = { code: code, members: [mpSelf()], host: me, max: (opts && opts.max) || 2 };
+      var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      var code = '';
+      while (code.length < 6) code += abc[Math.floor(Math.random() * abc.length)];
+      mpRoom = { code: code, members: [], host: me, max: (opts && opts.max) || 2 };
+      mpRoom.members = [mpSelf()];
       if (bus) bus.postMessage({ t: 'mp-open', code: code, host: me });
-      return { code: code, mode: 'default', model: 'relay', private: true, max: mpRoom.max, data: null, me: mpSelf(), members: mpRoom.members };
+      return { code: code, mode: 'default', model: 'relay', private: true, max: mpRoom.max, data: null, me: mpSelf().id, members: mpRoom.members };
     }),
     join: call(true, true, function (code) {
       mpRoom = { code: code, members: [mpSelf()], host: null, max: 2 };
       if (bus) bus.postMessage({ t: 'mp-join', code: code, who: mpSelf() });
-      return { code: code, mode: 'default', model: 'relay', private: true, max: 2, data: null, me: mpSelf(), members: mpRoom.members };
+      return { code: code, mode: 'default', model: 'relay', private: true, max: 2, data: null, me: mpSelf().id, members: mpRoom.members };
     }),
     leave: call(true, false, function () {
       if (mpRoom && bus) bus.postMessage({ t: 'mp-leave', code: mpRoom.code, who: me });
@@ -409,7 +457,8 @@
     }),
     send: call(true, false, function (data, opts) {
       if (!mpRoom) return { __error: 'invalid' };
-      if (JSON.stringify(data).length > 16 * 1024) return { __error: 'too_large' };
+      // Over the size or 30 a second, the server drops the message without an error.
+      if (JSON.stringify(data).length > 16 * 1024 || !rate('mp', 30, 1000)) return null;
       if (bus) bus.postMessage({ t: 'mp-msg', code: mpRoom.code, from: mpSelf(), to: opts && opts.to, data: data });
       return null;
     }),
@@ -417,7 +466,7 @@
       return mpRoom ? mpRoom.members : [];
     },
     me: function () {
-      return mpSelf();
+      return mpRoom ? mpSelf().id : null;
     },
     isHost: function () {
       return !!mpRoom && mpRoom.host === me;
@@ -466,26 +515,26 @@
         if (m.t === 'mp-join' && m.who.username !== me) {
           mpRoom.members = mpRoom.members.concat([m.who]);
           bus.postMessage({ t: 'mp-hello', code: mpRoom.code, who: mpSelf(), host: mpRoom.host });
-          mpEmit('members', { me: mpSelf(), host: mpRoom.host, members: mpRoom.members });
+          mpEmit('members', { me: mpSelf().id, host: mpHostId(), members: mpRoom.members });
         } else if (m.t === 'mp-hello' && m.who.username !== me) {
           if (!mpRoom.members.some(function (x) { return x.username === m.who.username; })) mpRoom.members = mpRoom.members.concat([m.who]);
           if (m.host) mpRoom.host = m.host;
-          mpEmit('members', { me: mpSelf(), host: mpRoom.host, members: mpRoom.members });
+          mpEmit('members', { me: mpSelf().id, host: mpHostId(), members: mpRoom.members });
         } else if (m.t === 'mp-leave') {
           mpRoom.members = mpRoom.members.filter(function (x) { return x.username !== m.who; });
-          mpEmit('members', { me: mpSelf(), host: mpRoom.host, members: mpRoom.members });
+          mpEmit('members', { me: mpSelf().id, host: mpHostId(), members: mpRoom.members });
         } else if (m.t === 'mp-close') {
           mpRoom = null;
           mpEmit('close', { reason: 'closed', kicked: false });
-        } else if (m.t === 'mp-msg' && m.from.username !== me && (!m.to || m.to === me)) {
-          mpEmit('message', { from: m.from, data: m.data });
+        } else if (m.t === 'mp-msg' && m.from.username !== me && (!m.to || m.to === mpSelf().id)) {
+          mpEmit('message', { from: m.from.id, data: m.data });
         }
       }
     };
   }
 
   var api = {
-    version: '2.6.0-devmock',
+    version: '2.7.1-devmock',
     ready: function () {
       return delay({ framed: framed, direct: framed && direct, signedIn: signedIn, player: player(), settings: framed ? Object.assign({}, settingsDefaults) : {} });
     },

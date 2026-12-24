@@ -9,7 +9,7 @@ Rebuild PacCrypt as a **React front end over a Rust core compiled to WebAssembly
 
 ## 2. Platform constraints
 
-These come from [`PatchworkDOCS/patchwork-sdk-docs.md`](PatchworkDOCS/patchwork-sdk-docs.md). Each one shapes a design decision below.
+These come from [`PatchworkDOCS/api/`](PatchworkDOCS/api/) (SDK 2.7.1). Each one shapes a design decision below.
 
 | Constraint | Consequence for PacCrypt |
 |---|---|
@@ -78,7 +78,7 @@ These come from [`PatchworkDOCS/patchwork-sdk-docs.md`](PatchworkDOCS/patchwork-
 | `pw.settings.get / onChange` | App defaults (see §8) |
 | `pw.support.open({ category, context })` | "Report a bug" button. Context is the app version, the active tool and the algorithm, **never user data** |
 | `pw.friends.list / onChange` | Recipient picker for Secure Chat Share, with presence ("online in PacCrypt" lets a live file transfer start) |
-| `pw.chat.conversations / history / send / onMessage / open` | Secure Chat Share: sends key cards and encrypted messages, and reads and decrypts the inbox (§6) |
+| `pw.chat.conversations / history / send / onMessage / openDm` | Secure Chat Share: sends key cards and encrypted messages, and reads and decrypts the inbox (§6) |
 | `pw.invites.send / onInvite` | Secure Chat Share: an encrypted file offer (≤ 1 KB payload) that opens PacCrypt on the recipient's side straight into the transfer room |
 | `pw.mp.create / join / send / onMessage / onMembers` | Secure Chat Share: a private 2-player `relay` room that streams encrypted file chunks |
 
@@ -222,7 +222,9 @@ These come from the SDK docs, "Social" and "Multiplayer":
   - `sig` is an Ed25519 signature over `"paccrypt-keycard-v1" ‖ username ‖ keys ‖ created`.
   - Patchwork authenticates `from.username` on every message, so the card is bound to that account.
   - The recipient's app pins it (trust on first use) in their own vault's **contacts**.
-- **Key exchange:** a card is sent automatically before the first encrypted message to a contact who hasn't received one yet, or by hand with **Share my key**.
+- **Key exchange:** a card is sent automatically before the first encrypted message to a contact who hasn't received one yet, or by hand with **Share key** on the friend's card. The button shows only while that friend doesn't have the current card. A new identity key is saved before its card goes out.
+- **First contact:** if the two have no direct message yet, **Share key**, opening the friend or sending starts one with `pw.chat.openDm()` (SDK 2.7). Patchwork asks the player to confirm. A no leaves the **Share key** button in place.
+- **Word filter:** Patchwork can star out or hold a line that happens to contain a listed word. `pw.chat.send` returns the stored text, so PacCrypt compares it and reports the message as not sent.
 - **Safety number:** a 60-digit number derived from SHA-256 of both identity keys. Players compare it out of band and mark the contact **verified**.
 - **Key change:** a new card for a pinned contact triggers a blocking warning. The new key is not used until the player accepts it.
 - **Rotation:** a new card can be signed by the old key, which lets contacts accept it silently. Without the old key (passphrase lost), the card goes out unsigned and contacts see the warning.
@@ -246,7 +248,7 @@ These come from the SDK docs, "Social" and "Multiplayer":
 | Path | When | How |
 |---|---|---|
 | **Inline** | The file fits the chunk cap (≤ ~2.5 KB) | The same envelope as text with `type = file`, plus the filename and MIME in the encrypted meta |
-| **Live transfer** | Both players are online | 1. The sender opens a private 2-player `relay` room with `pw.mp.create({ private: true, max: 2 })`.<br>2. The sender posts an encrypted **file offer** in chat: a normal `PCMSG1` envelope of kind `offer` carrying the name, size, room code, a transfer id and a fresh 32-byte transfer key. A `pw.invites.send` nudge (no secrets in it) tells the recipient to look.<br>3. The recipient accepts and joins with `pw.mp.join`. An offer older than 10 minutes is shown as expired.<br>4. The file streams as XChaCha20-Poly1305 segments (8 KiB plaintext, ~11 KB base64, under the 16 KB limit). The nonce binds the transfer id, the index and a last-segment flag, and the AAD is the transfer id. A window of 4 unacknowledged segments, because `send` drops messages over the limits without reporting it.<br>5. **Resume is not built yet:** a dropped room fails the transfer and it is sent again.<br>Size cap: the `liveTransferMaxMB` setting |
+| **Live transfer** | Both players are online | 1. The sender opens a private 2-player `relay` room with `pw.mp.create({ private: true, max: 2 })`.<br>2. The sender posts an encrypted **file offer** in chat: a normal `PCMSG1` envelope of kind `offer` carrying the name, size, room code, a transfer id and a fresh 32-byte transfer key. A `pw.invites.send` nudge (no secrets in it) tells the recipient to look.<br>3. The recipient accepts and joins with `pw.mp.join`. An offer older than 10 minutes is shown as expired.<br>4. The file streams as XChaCha20-Poly1305 segments (8 KiB plaintext, ~11 KB base64, under the 16 KB limit). The nonce binds the transfer id, the index and a last-segment flag, and the AAD is the transfer id. A window of 4 unacknowledged segments, and at most 20 segments a second, because `send` drops messages over the limits (30 a second) without reporting it.<br>5. **Resume is not built yet:** a dropped room fails the transfer and it is sent again.<br>Size cap: the `liveTransferMaxMB` setting |
 | **Offline** | The recipient isn't online | A **recipient-targeted `.pacmsg`** package (`PCMSG1` + the same signed envelope as chat), wrapped to the recipient's and the sender's identity keys instead of passwords. It is shared outside Patchwork and opened from Share → Open. It currently carries text; files go by live transfer or a password PacShare |
 
 ### 6.5 Security notes

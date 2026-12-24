@@ -1,4 +1,7 @@
-/** Types for window.Patchwork (SDK 2.6), from PatchworkDOCS/patchwork-sdk-docs.md. */
+/**
+ * Types for window.Patchwork (SDK 2.7), from PatchworkDOCS/api/sdk.md. The docs leave
+ * the social and mp shapes vague; those below match what the launcher really sends.
+ */
 export type PwErrorCode =
   | 'unavailable'
   | 'not_signed_in'
@@ -39,31 +42,42 @@ export interface PwSaveInfo {
 }
 
 export interface PwChatMessage {
-  id: string;
-  from: { username: string; displayName: string };
+  id: number;
+  /** null when the account is gone */
+  from: { username: string; displayName: string } | null;
   text: string;
-  at: string;
+  /** milliseconds since 1970 */
+  at: number;
   mine: boolean;
+  /** Only on the sender's own message: a moderator has to let it through first. */
+  held?: true;
+  /** Taken down by a moderator; the text is empty. */
+  removed?: true;
 }
 
 export interface PwConversation {
   id: string;
   kind: 'dm' | 'group';
   title: string;
-  with?: string;
+  /** DMs: the other player */
+  with?: { username: string; displayName: string };
   unread: number;
 }
 
 export interface PwFriend {
   username: string;
   displayName: string;
-  presence: { state: string; game?: string; status?: string; joinable?: boolean };
+  /** `game` is the game's slug */
+  presence: { state: 'offline' | 'online' | 'playing'; game?: string; status?: string; joinable?: boolean };
 }
 
 export interface PwMember {
-  id?: string;
+  /** Room-local id (`m1`, `m2`…) */
+  id: string;
   username: string;
   displayName: string;
+  host: boolean;
+  connected: boolean;
 }
 
 export interface PwScoreRow {
@@ -94,7 +108,7 @@ export interface PatchworkSDK {
   };
   leaderboards: {
     submitScore(board: string, score: number): Promise<{ best: number; improved: boolean; rank: number }>;
-    top(board: string, opts?: { limit?: number }): Promise<{ board: string; scores: PwScoreRow[] }>;
+    top(board: string, opts?: { limit?: number }): Promise<{ scores: PwScoreRow[] }>;
     around(
       board: string,
       opts?: { range?: number },
@@ -116,9 +130,13 @@ export interface PatchworkSDK {
   friends: { list(): Promise<PwFriend[]>; onChange(cb: (f: PwFriend[]) => void): Unsub };
   chat: {
     conversations(): Promise<PwConversation[]>;
-    history(id: string, before?: string): Promise<PwChatMessage[]>;
+    history(id: string, before?: number): Promise<PwChatMessage[]>;
     send(id: string, text: string): Promise<PwChatMessage>;
     onMessage(cb: (e: { conversation: string; message: PwChatMessage }) => void): Unsub;
+    /** The player's DM with `username`. A new one is confirmed by the player first. */
+    openDm(username: string): Promise<{ id: string }>;
+    /** A new group with 1–9 others, confirmed by the player first. Title up to 40 characters. */
+    createGroup(title: string, usernames: string[]): Promise<{ id: string }>;
     open(): Promise<null>;
   };
   invites: {
@@ -136,13 +154,13 @@ export interface PatchworkSDK {
       max?: number;
       private?: boolean;
       model?: 'relay';
-    }): Promise<{ code: string; me: PwMember; members: PwMember[] }>;
-    join(code: string): Promise<{ code: string; me: PwMember; members: PwMember[] }>;
+    }): Promise<{ code: string; me: string; members: PwMember[] }>;
+    join(code: string): Promise<{ code: string; me: string; members: PwMember[] }>;
     leave(): Promise<null>;
     close(): Promise<null>;
     send(data: unknown, opts?: { to?: string }): Promise<null>;
-    onMessage(cb: (e: { from: PwMember; data: unknown }) => void): Unsub;
-    onMembers(cb: (e: { me: PwMember; host: string | null; members: PwMember[] }) => void): Unsub;
+    onMessage(cb: (e: { from: string | null; data: unknown }) => void): Unsub;
+    onMembers(cb: (e: { me: string; host: string | null; members: PwMember[] }) => void): Unsub;
     onClose(cb: (e: { reason: string; kicked: boolean }) => void): Unsub;
   };
 }

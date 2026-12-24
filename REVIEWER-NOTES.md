@@ -82,6 +82,6 @@ The first friends or chat call shows Patchwork's consent prompt. If the player r
   - `eval` or `new Function`
   - a source map
   - the dev SDK mock
-  - an invalid `patchwork.json`, checked against the SDK 2.6 rules
+  - an invalid `patchwork.json`, checked against the SDK 2.7 rules
 - Automated accessibility checks (axe, WCAG 2.1 A/AA) run on every tab, on phone and desktop.
 - Security invariants are listed in [SECURITY.md](SECURITY.md).

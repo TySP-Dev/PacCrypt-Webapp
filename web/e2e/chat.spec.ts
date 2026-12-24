@@ -1,4 +1,5 @@
-import { test, expect, openApp, openTab } from './fixtures';
+import { test, expect, openApp, openTab, PASS } from './fixtures';
+import { unlock } from './helpers';
 
 test.describe('Secure Chat Share', () => {
   test('two players swap key cards, chat encrypted and send a live file', async ({ browser }) => {
@@ -12,7 +13,7 @@ test.describe('Secure Chat Share', () => {
 
     await openTab(a, 'share');
     await a.locator('[data-friend="ghostbyte"]').click();
-    await expect(a.locator('[data-friend="ghostbyte"]')).toContainText('no key yet');
+    await expect(a.locator('[data-friend="ghostbyte"]')).toContainText('no key');
 
     await openTab(b, 'share');
     await b.locator('[data-friend="pixelfox"]').click();
@@ -44,7 +45,8 @@ test.describe('Secure Chat Share', () => {
     await expect(a.locator('#verifiedTag')).toBeVisible();
 
     // Live transfer through a relay room.
-    const body = 'sprite pack '.repeat(3000); // ~36 KB → 5 segments
+    // ~1 MB, 129 segments: enough to hit the relay's 30-a-second cap if sending isn't paced.
+    const body = 'sprite pack '.repeat(88_000);
     const chooser = a.waitForEvent('filechooser');
     await a.locator('#chatLive').click();
     await (
@@ -63,6 +65,121 @@ test.describe('Secure Chat Share', () => {
     const { readFileSync } = await import('node:fs');
     expect(readFileSync((await file.path())!, 'utf8')).toBe(body);
     await ctx.close();
+  });
+
+  test('sharing a key with a friend you never chatted with starts the chat', async ({ browser }) => {
+    test.setTimeout(90_000);
+    const ctx = await browser.newContext();
+    const a = await ctx.newPage();
+    const b = await ctx.newPage();
+    await openApp(a, '?pw=framed&as=pixelfox&dm=none');
+    await openApp(b, '?pw=framed&as=ghostbyte&dm=none');
+    await openTab(b, 'share');
+    await expect(b.locator('#friends')).toContainText('Friends online · 2 of 2');
+
+    await openTab(a, 'share');
+    await a.locator('[data-share="ghostbyte"]').click();
+    await expect(a.getByText('Key card sent to @ghostbyte.')).toBeVisible();
+    // Shared, so its button is gone; the friend nobody shared with still has one.
+    await expect(a.locator('[data-share="ghostbyte"]')).toHaveCount(0);
+    await expect(a.locator('[data-share="cherrybit"]')).toBeVisible();
+    // ghostbyte only has the tab open: the card arrives in a chat it hadn't heard of.
+    await expect(b.locator('[data-friend="pixelfox"]')).toContainText('key pinned', { timeout: 15_000 });
+    await b.locator('[data-share="pixelfox"]').click();
+    await expect(a.locator('[data-friend="ghostbyte"]')).toContainText('key pinned');
+    await ctx.close();
+  });
+
+  test('saying no to the new chat is reported, and can be tried again', async ({ page }) => {
+    await openApp(page, '?pw=framed&dm=none&newchat=no');
+    await openTab(page, 'share');
+    await page.locator('[data-share="ghostbyte"]').click();
+    await expect(page.getByText('Key card not sent')).toBeVisible();
+    await expect(page.getByText("The chat with @ghostbyte wasn't started.")).toBeVisible();
+    await expect(page.locator('[data-share="ghostbyte"]')).toBeVisible();
+    await expect(page.getByText('Key card sent to')).toHaveCount(0);
+  });
+
+  test('a card sent while you were away, 60 messages back, is still picked up', async ({ browser }) => {
+    test.setTimeout(90_000);
+    const ctx = await browser.newContext();
+    const b = await ctx.newPage();
+    await openApp(b, '?pw=framed&as=ghostbyte');
+    await openTab(b, 'share');
+    await b.locator('[data-share="pixelfox"]').click();
+    await expect(b.getByText('Key card sent to @pixelfox.')).toBeVisible();
+    await expect(b.locator('[data-share="pixelfox"]')).toHaveCount(0);
+    // Remembered after a reload, though pixelfox isn't a contact yet: the card is in the chat.
+    await b.reload();
+    await unlock(b, PASS);
+    await openTab(b, 'share');
+    await expect(b.locator('[data-share="cherrybit"]')).toBeVisible();
+    await expect(b.locator('[data-share="pixelfox"]')).toHaveCount(0);
+    await b.evaluate(() => {
+      const k = 'pwmock:chat:dm:ghostbyte+pixelfox';
+      const list = JSON.parse(localStorage.getItem(k)!) as { id: number; text: string }[];
+      const last = list.at(-1)!;
+      for (let i = 1; i <= 60; i++) list.push({ ...last, id: last.id + i * 1000, text: `hi ${i}` });
+      localStorage.setItem(k, JSON.stringify(list));
+    });
+    const a = await ctx.newPage();
+    await openApp(a, '?pw=framed&as=pixelfox');
+    await openTab(a, 'share');
+    // Without opening the chat.
+    await expect(a.locator('[data-friend="ghostbyte"]')).toContainText('key pinned', { timeout: 15_000 });
+    await ctx.close();
+  });
+
+  test('a key card the word filter changed is not called sent', async ({ page }) => {
+    await openApp(page, '?pw=framed&mask=PCKEY1');
+    await openTab(page, 'share');
+    await page.locator('[data-friend="ghostbyte"]').click();
+    await expect(page.getByText('Your key card was not sent')).toBeVisible();
+    await page.locator('[data-share="ghostbyte"]').click();
+    await expect(page.getByText('Key card not sent')).toBeVisible();
+    await expect(page.getByText('Key card sent to')).toHaveCount(0);
+  });
+
+  test('fifteen friends: even cards, a scrolling list and a search', async ({ page }) => {
+    await openApp(page, '?pw=framed&friends=15');
+    await openTab(page, 'share');
+    const cards = page.locator('#friends .friend');
+    await expect(cards).toHaveCount(15);
+    const boxes = await cards.evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return `${Math.round(r.width)}x${Math.round(r.height)}`;
+      }),
+    );
+    expect(new Set(boxes).size).toBe(1);
+    // Names may be shortened, the status under them never is.
+    expect(
+      await cards.locator('small').evaluateAll((els) => els.every((e) => e.scrollWidth <= e.clientWidth)),
+    ).toBe(true);
+    const list = page.locator('.friendlist');
+    expect(await list.evaluate((e) => e.scrollHeight > e.clientHeight && e.clientHeight < 300)).toBe(true);
+    expect(await list.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    // Every button sits at the same right edge, inside its list and the card.
+    expect(
+      await page.evaluate(() => {
+        const right = (q: string) => document.querySelector(q)!.getBoundingClientRect().right;
+        return (
+          right('#friends [data-share]') < right('.friendlist') && right('.friendlist') < right('#chatShare')
+        );
+      }),
+    ).toBe(true);
+    const edges = await cards
+      .locator('[data-share]')
+      .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
+    expect(new Set(edges).size).toBe(1);
+
+    await page.locator('#friendSearch').fill('@MOSS');
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText('@moss');
+    await page.locator('#friendSearch').fill('nobody');
+    await expect(page.locator('#friends')).toContainText('No friends match your search.');
+    await page.locator('#friendSearch').fill('');
+    await expect(cards).toHaveCount(15);
   });
 
   test('a changed key pauses sending until it is accepted', async ({ browser }) => {

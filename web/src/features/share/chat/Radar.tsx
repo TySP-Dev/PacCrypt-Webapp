@@ -48,7 +48,9 @@ export function Radar({ friends }: { friends: RadarFriend[] }) {
   const root = useRef<HTMLDivElement>(null);
   const eyes = useRef<SVGPathElement>(null);
   const bodies = useRef(new Map<string, Body>());
-  const shown = [...friends].sort((a, b) => Number(b.on) - Number(a.on)).slice(0, MAX);
+  // Room for eight: the friend you're chatting with, then whoever is online.
+  const rank = (f: RadarFriend) => Number(f.active) * 2 + Number(f.on);
+  const shown = [...friends].sort((a, b) => rank(b) - rank(a)).slice(0, MAX);
   const crew = shown
     .map((f) => `${f.u}:${f.on ? 1 : 0}`)
     .sort()

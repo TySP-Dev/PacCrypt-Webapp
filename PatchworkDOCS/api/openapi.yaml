@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Patchwork Labs game API
-  version: 2.6.0
+  version: 2.7.1
   description: |
     The HTTP API behind the Patchwork SDK (`/__pw/sdk/v1/patchwork.js`). It is called
     **same-origin by the player page** with the signed-in player's session cookie; games reach it
@@ -592,6 +592,34 @@ paths:
       summary: The player's DMs and group chats (pw.chat.conversations)
       responses:
         '200': { description: '`{ conversations: [{ id, kind, title, with?, unread, … }] }`' }
+    post:
+      tags: [social]
+      summary: Open a DM (pw.chat.openDm) or create a group chat (pw.chat.createGroup)
+      description: >-
+        For a game, the launcher asks the player to confirm before it sends this. A DM that already
+        exists is returned as it is.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [kind, username]
+                  properties:
+                    kind: { type: string, enum: [dm] }
+                    username: { type: string }
+                - type: object
+                  required: [kind, title, usernames]
+                  properties:
+                    kind: { type: string, enum: [group] }
+                    title: { type: string, description: Cut to 40 characters }
+                    usernames: { type: array, minItems: 1, maxItems: 10, items: { type: string } }
+      responses:
+        '200': { description: '`{ id }`' }
+        '403': { description: Blocked, or not allowed by the other player's privacy settings }
+        '404': { description: No player with that username }
+        '429': { description: Too many new conversations }
   /api/v1/social/conversations/{id}:
     get:
       tags: [social]

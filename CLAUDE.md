@@ -23,7 +23,7 @@ PacCrypt encrypts text and files, generates passwords and TOTP codes, and shares
 |---|---|
 | [PLAN.md](PLAN.md) | The v2 design. `§` numbers are referenced everywhere: §5 accounts and profile, §6 Secure Chat Share, §7 PacShare + direct play, §8 `patchwork.json`, §9 architecture, §10 CI, §11 risks |
 | [CHECKLIST.md](CHECKLIST.md) | Phased build checklist (Phase N = milestone M(N−1)) and the outside blockers B1–B6. Tick items when they're done |
-| [PatchworkDOCS/patchwork-sdk-docs.md](PatchworkDOCS/patchwork-sdk-docs.md), [openapi.yaml](PatchworkDOCS/openapi.yaml) | Patchwork SDK 2.6 reference. **Check limits and semantics here before using any `pw.*` call.** Don't guess |
+| [PatchworkDOCS/api/](PatchworkDOCS/api/) (start with [sdk.md](PatchworkDOCS/api/sdk.md) and [limits.md](PatchworkDOCS/api/limits.md)) | Patchwork SDK 2.7 reference. **Check limits and semantics here before using any `pw.*` call.** Don't guess |
 | [mockups/mock-7-arcade-pocket.html](mockups/mock-7-arcade-pocket.html) | **The chosen design**, Arcade Pocket. Match it when building the UI. Its RUI button shows which Reverse UI component goes where |
 | [v1/API.md](v1/API.md) | v1 REST API, which is dropped in v2 |
 
@@ -79,7 +79,7 @@ pnpm test:smoke | test:features | test:cyber | test:security | test:ui   # one s
 - `crates/paccrypt-core`: pure Rust crypto with no web dependencies (RustCrypto, `argon2`, `x25519-dalek`/`ed25519-dalek`, `zeroize`).
 - `crates/paccrypt-wasm`: wasm-bindgen bindings. Keys stay behind opaque handles.
 - `web/`: React 18.3 + TypeScript + Vite (`base: './'`, `sourcemap: false`), Zustand, Vitest, Playwright.
-- `web/dev/__pw/sdk/v1/patchwork.js` is a **dev mock** of the SDK written from the docs. Two tabs with `?as=pixelfox` and `?as=ghostbyte` can chat through it. e2e tests inject it with `page.route`.
+- `web/dev/__pw/sdk/v1/patchwork.js` is a **dev mock** of the SDK. The docs leave the social and `pw.mp` shapes vague, so the mock follows the launcher (`with` is an object, message `id`/`at` are numbers, a friend in a game is `playing`); check there before trusting a shape. `?dm=none` starts with no chats (`openDm` makes one), `&newchat=no` refuses new ones. Two tabs with `?as=pixelfox` and `?as=ghostbyte` can chat through it. e2e tests inject it with `page.route`.
 - New worker calls go in `web/src/crypto/handlers.ts`; the UI calls them through the typed `crypto` client.
 - Crypto runs in a **web worker**. React receives only display data.
 - **No emojis in the UI.** Use `<Pix id="…" />` (12×12 grids in `web/src/components/pix-art.ts`; a unit test fails on any emoji). Saved avatars keep their old emoji as the key. Chat lines start with `PCKEY1.` (key card) or `PCMSG1.` (message chunk): wire format, set in both `chat.rs` and `chat/service.ts`.
