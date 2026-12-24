@@ -59,7 +59,8 @@ Before submission, a separate reviewer read the key hierarchy, the envelopes, Pa
 4. **"Delete all data"** claimed success even when Patchwork refused. It now removes the keyring first and reports anything left behind.
 5. **Copied secrets** stayed on the clipboard if another window had focus when the timer ran out. They are now cleared when PacCrypt gets focus back. If the player never returns, the browser doesn't allow it.
 6. **A new chat key** wasn't sent to a friend whose own key card hadn't arrived yet, so they kept using the old key.
-7. **Deleting items, revoking a share and making a new recovery code** took a single tap. They now need a press and hold.
+7. **Failed saves.** An edit whose save failed was never retried, and the status said "Synced" before a save had finished. Unsaved edits are now kept and retried, the status only says "Synced" once Patchwork has confirmed, and the lock screen says if changes couldn't be saved.
+8. **Deleting items, revoking a share and making a new recovery code** took a single tap. They now need a press and hold.
 
 ## Known limitations
 

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { writeFileSync } from 'node:fs';
@@ -325,4 +326,65 @@ test('an outage at startup never offers to replace an existing profile', async (
   await pane(p, 'notes');
   await expect(p.locator('#notes .note', { hasText: 'Precious' })).toBeVisible();
   await ctx.close();
+});
+
+type Saves = { save: (slot: string, data: unknown) => Promise<unknown> };
+const savedNotes = (page: Page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem('pwmock:saves:pixelfox') ?? '{}').notes?.data?.ct);
+
+test('an edit whose save fails is kept, reported and saved once Patchwork is back', async ({
+  page,
+  browser,
+}) => {
+  await openApp(page);
+  await addNote(page, 'First', 'one');
+  await synced(page);
+  const before = await savedNotes(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { Patchwork: { saves: Saves }; __save: Saves['save'] };
+    w.__save = w.Patchwork.saves.save;
+    w.Patchwork.saves.save = () =>
+      Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
+  });
+  await addNote(page, 'Written offline', 'two');
+  await expect(page.locator('#syncChip')).toHaveAttribute('title', 'Not saved yet', { timeout: 15_000 });
+  // Coming back to the tab must not claim everything is saved.
+  await page.evaluate(() => void window.dispatchEvent(new Event('focus')));
+  await page.waitForTimeout(1000);
+  await expect(page.locator('#syncChip')).not.toHaveAttribute('title', 'Synced');
+  await page.evaluate(() => {
+    const w = window as unknown as { Patchwork: { saves: Saves }; __save: Saves['save'] };
+    w.Patchwork.saves.save = w.__save;
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect.poll(() => savedNotes(page), { timeout: 25_000 }).not.toBe(before);
+  await synced(page);
+  const ctx = await browser.newContext({ storageState: await page.context().storageState() });
+  const p = await ctx.newPage();
+  await openApp(p, '?pw=framed', '', { profile: false });
+  await unlock(p, PASS);
+  await pane(p, 'notes');
+  await expect(p.locator('#notes .note', { hasText: 'Written offline' })).toBeVisible();
+  await ctx.close();
+});
+
+test('the status never says Synced while an edit is still being saved', async ({ page }) => {
+  await openApp(page);
+  await synced(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { Patchwork: { saves: Saves }; __seen: string[] };
+    const save = w.Patchwork.saves.save;
+    w.__seen = [];
+    w.Patchwork.saves.save = async (slot, data) => {
+      const look = () => w.__seen.push(document.querySelector('#syncChip')!.getAttribute('title')!);
+      look();
+      await new Promise((r) => setTimeout(r, 600));
+      look();
+      return save(slot, data);
+    };
+  });
+  await addNote(page, 'n', 'b');
+  const seen = () => page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+  await expect.poll(async () => (await seen()).length, { timeout: 15_000 }).toBeGreaterThan(1);
+  expect(await seen()).not.toContain('Synced');
 });

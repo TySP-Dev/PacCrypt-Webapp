@@ -387,16 +387,24 @@ export async function recoverProfile(code: string, newPassphrase: string) {
 
 /** Saves pending changes, then locks (wipes keys and documents from memory). */
 export async function lockNow(reason = 'Locked. Keys were wiped from memory.') {
+  let lost = false;
   if (useProfile.getState().phase === 'unlocked') {
-    await Promise.race([flush().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
+    // An edit made while a save was running needs a second pass.
+    const save = async () => {
+      await flush();
+      if (await hasUnsaved()) await flush();
+    };
+    await Promise.race([save().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
+    lost = await hasUnsaved().catch(() => false);
   }
-  hardLock(reason);
+  hardLock(lost ? `${reason} Your last changes couldn't be saved.` : reason);
 }
 
 /** Locks at once without writing (account switched: never write with the old keys). */
 export function hardLock(reason: string) {
   stopSync();
   blocked.clear();
+  unsaved.clear();
   useProfile.setState({
     phase: keyringJson ? 'locked' : useProfile.getState().phase,
     fields: {},
@@ -412,11 +420,25 @@ let flushTimer: ReturnType<typeof setTimeout> | null = null;
 const writeTimes: number[] = [];
 const WRITES_PER_MIN = 25;
 
-function scheduleFlush(ms = 2500) {
-  if (flushTimer) clearTimeout(flushTimer);
+/** Slots sealed for a save that hasn't been confirmed. Sealing marks a slot clean in WASM, so
+ *  without this a failed save would never be retried. */
+const unsaved = new Set<string>();
+
+async function hasUnsaved(): Promise<boolean> {
+  if (keyringDirty || unsaved.size) return true;
+  return (await crypto.profileDirty()).some((slot) => !blocked.has(slot));
+}
+
+function showSaving() {
   useSync
     .getState()
     .set({ state: 'syncing', label: backend?.kind === 'cloud' ? 'Saving…' : 'Saving on this device…' });
+}
+
+/** `quiet` keeps the status as it is ("Not saved yet") while a retry waits. */
+function scheduleFlush(ms = 2500, quiet = false) {
+  if (flushTimer) clearTimeout(flushTimer);
+  if (!quiet) showSaving();
   flushTimer = setTimeout(() => void flush(), ms);
 }
 
@@ -441,20 +463,28 @@ async function doFlush() {
   if (flushTimer) clearTimeout(flushTimer);
   flushTimer = null;
   if (useProfile.getState().phase !== 'unlocked' || !backend) return;
-  // Pull first, so we never overwrite another device's newer changes.
-  await pull().catch(() => undefined);
-  const dirty = await crypto.profileDirty();
-  const jobs: [string, () => Promise<string>][] = [];
-  if (keyringDirty) jobs.push(['keyring', () => crypto.profileKeyring()]);
-  for (const slot of dirty) if (!blocked.has(slot)) jobs.push([slot, () => crypto.profileSeal(slot, now())]);
   try {
+    // Pull first, so we never overwrite another device's newer changes. If Patchwork can't be
+    // reached, stop here and try again later.
+    await pull().catch((e: unknown) => {
+      if (e instanceof PwError) throw e;
+    });
+    if (useProfile.getState().phase !== 'unlocked') return;
+    const slots = new Set([...(await crypto.profileDirty()), ...unsaved]);
+    const jobs: [string, () => Promise<string>][] = [];
+    if (keyringDirty) jobs.push(['keyring', () => crypto.profileKeyring()]);
+    for (const slot of slots)
+      if (!blocked.has(slot)) jobs.push([slot, () => crypto.profileSeal(slot, now())]);
+    if (jobs.length) showSaving();
     for (const [slot, make] of jobs) {
       if (!takeWriteToken()) {
         scheduleFlush(15_000);
         return;
       }
+      if (slot !== 'keyring') unsaved.add(slot);
       const json = await make();
       const info = await backend.save(slot, json);
+      unsaved.delete(slot);
       known[slot] = info.updatedAt;
       useProfile.setState((s) => ({ slotBytes: { ...s.slotBytes, [slot]: info.bytes } }));
       if (slot === 'keyring') {
@@ -462,19 +492,23 @@ async function doFlush() {
         keyringDirty = false;
       }
     }
+    // Something was edited while this ran: it isn't saved yet.
+    if (await hasUnsaved()) return scheduleFlush();
     useSync.getState().set({
       state: backend.kind === 'cloud' ? 'synced' : 'local',
       label: backend.kind === 'cloud' ? 'Synced' : 'Saved on this device',
       lastSync: now(),
     });
   } catch (e) {
+    // Locked while saving: the documents are gone, so there is nothing to retry.
+    if (useProfile.getState().phase !== 'unlocked') return unsaved.clear();
     const err = e instanceof PwError ? e : toPwError(e);
     useSync
       .getState()
       .set({ state: 'error', label: err.code === 'too_large' ? 'Save is full' : 'Not saved yet' });
     if (err.code === 'too_large') toast(describePwError('too_large'), { kind: 'error' });
     else if (err.code === 'not_verified') toast(describePwError('not_verified'), { kind: 'warn' });
-    else scheduleFlush(20_000);
+    else scheduleFlush(20_000, true);
   }
 }
 
@@ -485,9 +519,14 @@ export async function mutate<T>(slot: DataSlot, fn: () => Promise<T>): Promise<T
       'locked',
       `Your ${slot} data couldn't be opened on this device, so it can't be changed here.`,
     );
-  const r = await fn();
-  await refresh(slot);
+  const { state, label } = useSync.getState();
+  showSaving();
+  const r = await fn().catch((e: unknown) => {
+    useSync.getState().set({ state, label });
+    throw e;
+  });
   scheduleFlush();
+  await refresh(slot);
   return r;
 }
 
@@ -577,8 +616,11 @@ export async function pull(): Promise<boolean> {
       }
     }
   }
-  if ((await crypto.profileDirty()).length && !flushTimer && !flushing) scheduleFlush();
-  useSync.getState().set({ state: 'synced', label: 'Synced', lastSync: now() });
+  // Only a finished save may say "Synced" while something is waiting to be written.
+  if (await hasUnsaved()) {
+    // Patchwork just answered, so don't sit out a long retry delay.
+    if (!flushing && (!flushTimer || useSync.getState().state === 'error')) scheduleFlush(500);
+  } else if (!flushing) useSync.getState().set({ state: 'synced', label: 'Synced', lastSync: now() });
   return changed;
 }
 

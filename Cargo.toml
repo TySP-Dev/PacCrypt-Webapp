@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/paccrypt-core", "crates/paccrypt-wasm"]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0-beta"
 edition = "2021"
 publish = false
 rust-version = "1.80"

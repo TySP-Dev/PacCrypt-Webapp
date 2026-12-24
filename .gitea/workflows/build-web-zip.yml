@@ -1,12 +1,13 @@
 # Builds web.zip for Patchwork Dev Login (PLAN §10).
-# Pushes to main publish a pre-release (build-N) with web.zip, tags v* a full release. Manual runs
-# only upload the artifact, and pull requests run the checks only.
+# Pushes to main publish a pre-release, v<version>.<run number> (v1.0.0-beta.7), with web.zip. The
+# version comes from web/package.json. Tags such as v1.0.0 publish a full release. Manual runs only
+# upload the artifact, and pull requests run the checks only.
 name: build-web-zip
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', '!v*-beta.*'] # beta tags are made by this workflow
   pull_request:
   workflow_dispatch:
 
@@ -144,14 +145,20 @@ jobs:
           name: web
           path: web/dist/
 
-      # main: a pre-release per build. It is tagged build-N, which doesn't match v*, so it can't
-      # start another run.
+      - name: Work out the beta version
+        id: version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          version=$(node -p "require('./web/package.json').version")
+          case "$version" in *-beta) ;; *) echo "web/package.json must be x.y.z-beta on main, not $version"; exit 1 ;; esac
+          echo "tag=v$version.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
       - name: Publish build
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: akkuman/gitea-release-action@v1
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Build ${{ github.run_number }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: PacCrypt ${{ steps.version.outputs.tag }}
           body: Automatic build of ${{ github.sha }}. Upload web.zip in Patchwork Dev Login.
           target_commitish: ${{ github.sha }}
           prerelease: true
