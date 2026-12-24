@@ -1400,34 +1400,6 @@ body.guest .csync b {
   background: var(--yellow);
   box-shadow: 0 0 8px var(--yellow);
 }
-.nitip {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%) scale(0.4);
-  opacity: 0;
-  filter: blur(5px);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  color: var(--yellow);
-  background: #0a0d26;
-  border: 1px solid var(--line);
-  padding: 3px 8px;
-  border-radius: 6px;
-  white-space: nowrap;
-  pointer-events: none;
-  transition:
-    opacity 0.15s 0.09s,
-    transform 0.15s 0.09s,
-    filter 0.15s 0.09s;
-}
-@media (hover: hover) {
-  .dock button:hover .nitip {
-    opacity: 1;
-    filter: none;
-    transform: translateX(-50%) scale(1);
-  }
-}
 @media (min-width: 900px) {
   .dock {
     left: 50%;

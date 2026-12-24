@@ -28,9 +28,6 @@ export function Dock() {
               <Icon id={t} />
               {LABEL[t]}
             </span>
-            <span className="nitip">
-              {i + 1} · {LABEL[t].toUpperCase()}
-            </span>
           </button>
         );
       })}

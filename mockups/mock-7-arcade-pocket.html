@@ -254,11 +254,9 @@
   .dock button{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 8px 4px;border-radius:14px;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);min-width:58px;transition:color .18s}
   .dock button.on{color:var(--yellow)}
   .dock button.on svg{filter:drop-shadow(0 0 6px var(--yellow))}
-  /* Reverse UI: NavigationIndicator (re-implemented) — bars scale by distance to the hovered item, label blurs in */
+  /* Reverse UI: NavigationIndicator (re-implemented) — bars scale by distance to the hovered item */
   .ni{display:block;width:30px;height:4px;border-radius:4px;background:#3a4482;transform:scaleX(.4);transition:transform .4s var(--spring),background .2s,box-shadow .2s}
   .dock button.on .ni{background:var(--yellow);box-shadow:0 0 8px var(--yellow)}
-  .nitip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%) scale(.4);opacity:0;filter:blur(5px);font-size:10px;letter-spacing:.12em;color:var(--yellow);background:#0a0d26;border:1px solid var(--line);padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;transition:opacity .15s .09s,transform .15s .09s,filter .15s .09s}
-  @media (hover:hover){.dock button:hover .nitip{opacity:1;filter:none;transform:translateX(-50%) scale(1)}}
   @media (min-width:900px){
     .dock{left:50%;right:auto;bottom:20px;transform:translateX(-50%);border-radius:22px;border-bottom:2px solid rgba(34,243,255,.26);padding:8px 10px;gap:4px}
     .dock button{font-size:12px;padding:8px 16px 6px;min-width:86px}
@@ -1333,11 +1331,11 @@
 
 <!-- Reverse UI: NavigationIndicator (re-implemented) -->
 <nav class="dock glass" id="dock" data-rui="NavigationIndicator">
-  <button class="on" data-tab="home"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-home"/></svg>Home</span><span class="nitip">1 · HOME</span></button>
-  <button data-tab="vault"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-vault"/></svg>Vault</span><span class="nitip">2 · VAULT</span></button>
-  <button data-tab="share"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-share"/></svg>Share</span><span class="nitip">3 · SHARE</span></button>
-  <button data-tab="tools"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-tools"/></svg>Tools</span><span class="nitip">4 · TOOLS</span></button>
-  <button data-tab="me"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-me"/></svg>Me</span><span class="nitip">5 · ME</span></button>
+  <button class="on" data-tab="home"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-home"/></svg>Home</span></button>
+  <button data-tab="vault"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-vault"/></svg>Vault</span></button>
+  <button data-tab="share"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-share"/></svg>Share</span></button>
+  <button data-tab="tools"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-tools"/></svg>Tools</span></button>
+  <button data-tab="me"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-me"/></svg>Me</span></button>
 </nav>
 
 <!-- Reverse UI: CommandK (re-implemented) -->

@@ -393,13 +393,6 @@ svg.pix.face {
   display: block;
   margin: 0 auto;
 }
-/* Hover tips (components/Tips.tsx), and the dock's own */
-.dock .nitip {
-  border: 2px solid var(--yellow);
-  border-radius: 9px;
-  background: #070a22;
-  box-shadow: 0 0 14px rgba(255, 212, 0, 0.28);
-}
 .tip {
   position: fixed;
   left: 0;
