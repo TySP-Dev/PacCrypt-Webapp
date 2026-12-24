@@ -88,6 +88,29 @@ export function contactOf(username: string): Item | undefined {
   return useProfile.getState().items.contacts.find((c) => c.username === username);
 }
 
+let contactQueue: Promise<unknown> = Promise.resolve();
+let session = 0;
+
+/**
+ * Changes one contact. Changes run one at a time and each starts from the saved copy, so a slow one
+ * (our card was sent) can't undo another (their new key was accepted). `change` returns what to
+ * save, or null for nothing. Resolves true if it saved.
+ */
+function changeContact(
+  peer: string,
+  change: (c: Item | undefined) => Record<string, unknown> | null,
+): Promise<boolean> {
+  const mine = session;
+  const job = contactQueue.then(async () => {
+    if (mine !== session) return false; // locked since: this may be another account
+    const next = change(contactOf(peer));
+    if (next) await putItem('contacts', next);
+    return !!next;
+  });
+  contactQueue = job.catch(() => undefined);
+  return job;
+}
+
 export function pubOf(c: Item | undefined): PublicIdentity | null {
   return c && typeof c.xPub === 'string'
     ? { xPub: c.xPub, edPub: String(c.edPub), created: Number(c.created ?? 0) }
@@ -171,25 +194,19 @@ async function pinCard(from: string, text: string) {
   } catch {
     return; // forged or damaged: ignore
   }
-  const c = contactOf(from);
-  if (!c) {
-    await putItem('contacts', {
-      id: `u-${from}`,
-      username: from,
-      ...card,
-      verified: false,
-      firstSeen: Date.now(),
-    });
-    return;
-  }
-  if (c.xPub === card.xPub && c.edPub === card.edPub) return;
-  // An older card replayed from history is not a key change.
-  if (card.created < Number(c.created ?? 0)) return;
-  const pend = c.pending as PublicIdentity | null | undefined;
-  if (pend && card.created < pend.created) return;
-  if (c.pending && (c.pending as PublicIdentity).xPub === card.xPub) return;
-  // A different key for someone we already pinned: hold it until the player accepts it.
-  await putItem('contacts', { ...c, pending: card });
+  let changed = false;
+  await changeContact(from, (c) => {
+    if (!c) return { id: `u-${from}`, username: from, ...card, verified: false, firstSeen: Date.now() };
+    if (c.xPub === card.xPub && c.edPub === card.edPub) return null;
+    // An older card replayed from history is not a key change.
+    if (card.created < Number(c.created ?? 0)) return null;
+    const pend = c.pending as PublicIdentity | null | undefined;
+    if (pend && (card.created < pend.created || pend.xPub === card.xPub)) return null;
+    // A different key for someone we already pinned: hold it until the player accepts it.
+    changed = true;
+    return { ...c, pending: card };
+  });
+  if (!changed) return;
   toast(`@${from}'s PacCrypt key changed. Check it before you trust it.`, {
     kind: 'warn',
     title: 'Key changed',
@@ -425,9 +442,8 @@ async function ensureCardSent(peer: string) {
 export const hasMyKey = (peer: string) => !!contactOf(peer)?.cardSent || !!useChat.getState().cardSent[peer];
 
 async function markShared(peer: string) {
-  const c = contactOf(peer);
-  if (c) await putItem('contacts', { ...c, cardSent: true });
-  else useChat.setState((s) => ({ cardSent: { ...s.cardSent, [peer]: true } }));
+  if (!(await changeContact(peer, (c) => (c ? { ...c, cardSent: true } : null))))
+    useChat.setState((s) => ({ cardSent: { ...s.cardSent, [peer]: true } }));
 }
 
 const sharing = new Map<string, Promise<void>>();
@@ -459,7 +475,7 @@ useProfile.subscribe((s, prev) => {
     if (!early[peer]) continue;
     const { [peer]: _, ...rest } = useChat.getState().cardSent;
     useChat.setState({ cardSent: rest });
-    if (!c.cardSent) void putItem('contacts', { ...c, cardSent: true });
+    if (!c.cardSent) void markShared(peer);
   }
 });
 
@@ -548,7 +564,8 @@ export async function rotateIdentity() {
   const early = Object.keys(useChat.getState().cardSent);
   useChat.setState({ cardSent: {} });
   const contacts = useProfile.getState().items.contacts;
-  for (const c of contacts) if (c.cardSent) await putItem('contacts', { ...c, cardSent: false });
+  for (const { username } of contacts)
+    await changeContact(String(username), (c) => (c?.cardSent ? { ...c, cardSent: false } : null));
   await myIdentity();
   await flush();
   for (const peer of new Set([...contacts.map((c) => String(c.username)), ...early]))
@@ -558,29 +575,25 @@ export async function rotateIdentity() {
 }
 
 export async function acceptKeyChange(peer: string) {
-  const c = contactOf(peer);
-  if (!c?.pending) return;
-  const p = c.pending as PublicIdentity;
-  await putItem('contacts', {
-    ...c,
-    xPub: p.xPub,
-    edPub: p.edPub,
-    created: p.created,
-    pending: null,
-    verified: false,
-  });
+  // Only the key the player was asked about, not one that came in since.
+  const p = contactOf(peer)?.pending as PublicIdentity | null | undefined;
+  if (!p) return;
+  await changeContact(peer, (c) =>
+    (c?.pending as PublicIdentity | null | undefined)?.xPub === p.xPub
+      ? { ...c, xPub: p.xPub, edPub: p.edPub, created: p.created, pending: null, verified: false }
+      : null,
+  );
 }
 
 export async function rejectKeyChange(peer: string) {
-  const c = contactOf(peer);
-  if (c) await putItem('contacts', { ...c, pending: null });
+  await changeContact(peer, (c) => (c ? { ...c, pending: null } : null));
 }
 
 export async function setVerified(peer: string, verified: boolean) {
-  const c = contactOf(peer);
-  if (!c) return;
-  await putItem('contacts', { ...c, verified });
-  if (verified) void unlockAchievement('verified-contact');
+  // The safety number shown belongs to this key.
+  const key = contactOf(peer)?.xPub;
+  const saved = await changeContact(peer, (c) => (c && c.xPub === key ? { ...c, verified } : null));
+  if (saved && verified) void unlockAchievement('verified-contact');
 }
 
 export async function chunksFor(peer: string, text: string): Promise<number | string> {
@@ -601,6 +614,7 @@ export async function chunksFor(peer: string, text: string): Promise<number | st
 }
 
 onLock(() => {
+  session++;
   for (const off of unsub) off();
   unsub = [];
   inbox.clear();

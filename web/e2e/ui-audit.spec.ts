@@ -313,10 +313,12 @@ test('reduced motion stops animation', async ({ page }) => {
 });
 
 test('nothing jitters when the pointer rests on its edge', async ({ page }) => {
+  test.slow();
   await openApp(page);
   for (const tab of ['home', 'tools'] as const) {
     await openTab(page, tab);
-    await page.waitForTimeout(500);
+    // The tab fades in by sliding up. On a busy machine that can take seconds.
+    await page.locator('.sec.on').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
     const tiles = page.locator('#main .tile');
     for (let i = 0; i < (await tiles.count()); i++) {
       const box = (await tiles.nth(i).boundingBox())!;
@@ -337,7 +339,7 @@ test('nothing jitters when the pointer rests on its edge', async ({ page }) => {
                 look();
               }),
           );
-        await expect.poll(spots, { message: `${tab} tile ${i}`, timeout: 4000 }).toBe(1);
+        await expect.poll(spots, { message: `${tab} tile ${i}`, timeout: 15_000 }).toBe(1);
       }
     }
   }

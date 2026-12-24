@@ -190,9 +190,20 @@ test('logo: one click chomps, five break the vault open, and nothing gets in the
   await expect(skull.locator('svg')).toHaveClass('chomp');
   await expect(page.locator('.heist')).toHaveCount(0);
   await page.waitForTimeout(2100);
-  for (let i = 0; i < 5; i++) await skull.click();
-  await expect(page.locator('.heist span').first()).toBeAttached();
-  await expect(skull).toHaveClass(/open/);
+  // Clicked and checked inside the page: five separate clicks can take over 2 s on a busy machine.
+  const during = await skull.evaluate(async (b) => {
+    for (let i = 0; i < 5; i++) {
+      (b as HTMLElement).click();
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    const layer = document.querySelector('.heist');
+    return {
+      loot: layer?.children.length ?? 0,
+      open: document.querySelector('#mascot')!.classList.contains('open'),
+      blocks: !!document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('.heist'),
+    };
+  });
+  expect(during).toEqual({ loot: 44, open: true, blocks: false });
   // The page still works underneath, and the burst makes nothing scroll.
   await openTab(page, 'tools');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -204,7 +215,9 @@ test('logo: one click chomps, five break the vault open, and nothing gets in the
 test('logo: reduced motion gets the message without the burst', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page);
-  for (let i = 0; i < 5; i++) await page.locator('#mascot').click();
+  await page.locator('#mascot').evaluate((b) => {
+    for (let i = 0; i < 5; i++) (b as HTMLElement).click();
+  });
   await expect(page.locator('.sms', { hasText: 'cracked the lock' }).first()).toBeVisible();
   await expect(page.locator('.heist')).toHaveCount(0);
 });
