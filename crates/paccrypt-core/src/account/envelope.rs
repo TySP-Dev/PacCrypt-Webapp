@@ -39,6 +39,13 @@ pub fn seal(key: &Key32, slot: &str, b: &Binding, rev: u64, doc: &Value) -> Enve
     }
 }
 
+/// About how many bytes `doc` takes once sealed and written as JSON (never less).
+pub fn sealed_len(doc: &Value) -> usize {
+    let json = zeroize::Zeroizing::new(serde_json::to_vec(doc).expect("JSON value serialises"));
+    let packed = zeroize::Zeroizing::new(miniz_oxide::deflate::compress_to_vec(&json, 6));
+    packed.len() * 4 / 3 + 256
+}
+
 pub fn open(key: &Key32, slot: &str, b: &Binding, env: &Envelope) -> Result<Value> {
     if env.v != 1 {
         return Err(Error::Unsupported(format!("slot envelope v{}", env.v)));

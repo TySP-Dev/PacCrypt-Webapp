@@ -89,9 +89,11 @@ export function Notes({ q }: { q: string }) {
     <div className="glass card m">
       <div className="hdr">
         <h3 style={{ color: 'var(--magenta)' }}>Secure notes</h3>
-        <button className="pill" id="noteNew" onClick={() => setEditing('new')}>
-          + New
-        </button>
+        {notes.length > 0 && !editing && (
+          <button className="pill" id="noteNew" onClick={() => setEditing('new')}>
+            + New
+          </button>
+        )}
       </div>
       {tags.length > 0 && (
         <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>

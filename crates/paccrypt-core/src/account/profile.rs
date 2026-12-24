@@ -62,7 +62,7 @@ impl Drop for Profile {
     }
 }
 
-fn wipe(v: &mut Value) {
+pub(crate) fn wipe(v: &mut Value) {
     match v {
         Value::String(s) => zeroize::Zeroize::zeroize(s),
         Value::Array(a) => a.iter_mut().for_each(wipe),
@@ -248,6 +248,30 @@ impl Profile {
         Ok(id)
     }
 
+    /// Adds many items at once, or none if the slot would then be too big to save.
+    pub fn add_items(&mut self, slot: &str, items: Vec<Value>, now: u64, max_bytes: usize) -> Result<()> {
+        let was_dirty = self.dirty.contains(slot);
+        let mut ids = vec![];
+        for it in items {
+            ids.push(self.put_item(slot, it, now)?);
+        }
+        if envelope::sealed_len(&self.docs[slot]) <= max_bytes {
+            return Ok(());
+        }
+        let map = self.docs.get_mut(slot).unwrap()["items"].as_object_mut().unwrap();
+        for id in ids {
+            if let Some(mut v) = map.remove(&id) {
+                wipe(&mut v);
+            }
+        }
+        if !was_dirty {
+            self.dirty.remove(slot);
+        }
+        Err(Error::invalid(
+            "there isn't enough room in your vault for all of that, so nothing was imported",
+        ))
+    }
+
     pub fn delete_item(&mut self, slot: &str, id: &str, now: u64) -> Result<()> {
         Self::check_slot(slot)?;
         let items = self.docs.get_mut(slot).unwrap()["items"].as_object_mut().unwrap();
@@ -408,6 +432,23 @@ mod tests {
         p.delete_item("vault", &id, 12).unwrap();
         assert_eq!(p.view("vault").unwrap().as_array().unwrap().len(), 0);
         assert!(p.reveal("vault", &id, "password").is_err());
+    }
+
+    #[test]
+    fn add_items_is_all_or_nothing() {
+        let (mut p, _) = new_profile("A");
+        let many = || -> Vec<Value> {
+            (0..50)
+                .map(|i| json!({"type": "login", "name": format!("n{i}"), "password": new_id()}))
+                .collect()
+        };
+        assert!(p.add_items("vault", many(), 1, 500).is_err());
+        assert_eq!(p.view("vault").unwrap().as_array().unwrap().len(), 0);
+        assert!(p.dirty().is_empty());
+        p.add_items("vault", many(), 1, 100_000).unwrap();
+        assert_eq!(p.view("vault").unwrap().as_array().unwrap().len(), 50);
+        let real = serde_json::to_string(&p.seal("vault", 1).unwrap()).unwrap().len();
+        assert!(envelope::sealed_len(&p.docs["vault"]) >= real);
     }
 
     #[test]

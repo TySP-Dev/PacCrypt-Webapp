@@ -100,23 +100,25 @@ test('password generator saves a login; the password stays hidden until asked', 
   await expect(row).toContainText('from the password generator');
   expect(await page.content()).not.toContain(pw);
   await row.getByRole('button', { name: 'Show password' }).click();
-  await expect(row.getByRole('button', { name: 'Hide password' })).toHaveText(pw);
+  await expect(row.locator('[data-pw]')).toHaveText(pw);
 
   // Editing without a new password keeps the old one.
   await row.getByRole('button', { name: 'Edit itch.io' }).click();
   await page.locator('#loginUser').fill('pixel.fox');
   await page.locator('#loginSave').click();
   const edited = page.locator('#logins li', { hasText: 'pixel.fox' });
-  await edited.getByRole('button', { name: 'Hide password' }).click();
   await edited.getByRole('button', { name: 'Show password' }).click();
-  await expect(edited.locator('.masked')).toHaveText(pw);
+  await expect(edited.locator('[data-pw]')).toHaveText(pw);
+  await edited.getByRole('button', { name: 'Hide password' }).click();
+  await expect(edited.locator('[data-pw]')).not.toHaveText(pw);
 });
 
 test('notes: create, filter by tag, edit, and render as text', async ({ page }) => {
   await openApp(page);
   await openTab(page, 'vault');
   await page.locator('#vseg [data-pane="notes"]').click();
-  await page.locator('#noteNew').click();
+  await expect(page.locator('#noteNew')).toHaveCount(0);
+  await page.locator('#s-vault').getByRole('button', { name: '+ Write a note' }).click();
   await page.locator('#noteTitle').fill('Jam server');
   await page.locator('#noteBody').fill('<img src=x onerror=alert(1)> ports 22, 8080');
   await page.getByLabel('Tags').fill('jam, ops');
@@ -164,4 +166,88 @@ test('vault syncs to a second device', async ({ browser }) => {
   await openTab(b, 'vault');
   await expect(b.locator('#totp .acct', { hasText: 'GitHub' })).toBeVisible();
   await expectCode((await b.locator('#totp [data-code]').first().textContent())!, 'JBSWY3DPEHPK3PXP');
+});
+
+test('logins: one add button at a time, and both parts can be copied', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openApp(page);
+  await openTab(page, 'vault');
+  await page.locator('#vseg [data-pane="logins"]').click();
+  const top = page.locator('#loginNew');
+  const middle = page.locator('#s-vault').getByRole('button', { name: '+ Add a login' });
+  // Empty: only the one in the middle. In the form: neither. With a login: only the top one.
+  await expect(middle).toBeVisible();
+  await expect(top).toHaveCount(0);
+  await middle.click();
+  await expect(page.locator('#loginForm')).toBeVisible();
+  await expect(middle).toHaveCount(0);
+  await expect(top).toHaveCount(0);
+  await page.locator('#loginName').fill('itch.io');
+  await page.locator('#loginUser').fill('pixelfox');
+  await page.locator('#loginPass').fill('s3cret one');
+  await page.locator('#loginSave').click();
+  await expect(top).toBeVisible();
+  await expect(middle).toHaveCount(0);
+  // A search with no matches isn't an empty vault.
+  await page.locator('#vaultSearch').fill('zzz');
+  await expect(top).toBeVisible();
+  await expect(middle).toHaveCount(0);
+  await page.locator('#vaultSearch').fill('');
+
+  const row = page.locator('#logins li');
+  const read = () => page.evaluate(() => navigator.clipboard.readText());
+  await row.getByRole('button', { name: 'Copy username' }).click();
+  await expect.poll(read).toBe('pixelfox');
+  await row.getByRole('button', { name: 'Copy password' }).click();
+  await expect.poll(read).toBe('s3cret one');
+  await top.click();
+  await expect(top).toHaveCount(0);
+});
+
+test('import passwords and 2FA codes from another app', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openApp(page);
+  await openTab(page, 'vault');
+  await page.locator('#vseg [data-pane="logins"]').click();
+  const choose = async (name: string, body: string | Buffer) => {
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('#importChoose').click();
+    await (await chooser).setFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(body) });
+  };
+  const csv = [
+    'folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp',
+    ',,login,itch.io,<b>hi</b>,,0,https://itch.io,pixelfox,"imp0rted, ""pw""",JBSWY3DPEHPK3PXP',
+    ',,login,Broken,,,0,https://b.example,fox,second-pw,not base32!',
+    ',,note,A note,text,,0,,,,',
+  ].join('\r\n');
+  await page.getByRole('button', { name: 'Import from another app' }).click();
+  await expect(page.locator('#loginNew')).toHaveCount(0);
+
+  await choose('locked.json', '{"encrypted":true,"data":"x"}');
+  await expect(page.locator('#importer [role=alert]')).toContainText('without encryption');
+
+  await choose('export.csv', csv);
+  await expect(page.locator('#importer [role=status]')).toHaveText('Found 2 logins and 1 2FA code.');
+  await expect(page.locator('#importFailed')).toContainText('Broken');
+  await expect(page.locator('#importer')).toContainText('1 other item');
+  // The page only gets names, and nothing is saved before Import.
+  expect(await page.content()).not.toMatch(/imp0rted|second-pw|JBSWY3DP/);
+  await expect(page.locator('#logins li')).toHaveCount(0);
+  await page.locator('#importSave').click();
+  await expect(page.locator('#importer')).toContainText('delete the file', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('#logins li')).toHaveCount(2);
+  await expect(page.locator('#logins .n')).toHaveText(['Broken', 'itch.io']);
+  const row = page.locator('#logins li', { hasText: 'itch.io' });
+  await row.getByRole('button', { name: 'Copy password' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('imp0rted, "pw"');
+
+  // The same file again brings nothing new, from the Authenticator tab too.
+  await page.locator('#vseg [data-pane="codes"]').click();
+  await expect(page.locator('#totp .acct')).toHaveCount(1);
+  await expectCode((await page.locator('#totp [data-code]').first().textContent())!, 'JBSWY3DPEHPK3PXP');
+  await page.getByRole('button', { name: 'Import file' }).click();
+  await choose('export.csv', csv);
+  await expect(page.locator('#importer')).toContainText('Nothing new to import');
+  await expect(page.locator('#importSave')).toHaveCount(0);
 });

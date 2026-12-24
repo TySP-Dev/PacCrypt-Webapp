@@ -187,6 +187,7 @@ Every slot uses the same envelope: `{ v, kind, rev, nonce, ct }`. That lets `pat
 - **Personal home:** "Welcome back, *displayName*" with the Patchwork avatar, pinned tools, recent activity, **continue where you left off** (encrypted drafts), and the sync state per device.
 - **Personal look:** PacCrypt ships the **Arcade Pocket** design (mock 7). Accent colour, density and reduced motion are personal settings that sync. The profile already stores a theme id, so alternate themes can come later.
 - **Secure notes and snippets**, plus **saved logins**: the password generator can save straight into the vault.
+- **Import** from other password managers and authenticator apps: CSV with a header row, Bitwarden JSON, unencrypted Aegis, 2FAS, andOTP and Raivo exports, or a list of `otpauth://` links. The file is parsed in WASM (`import.rs`), which shows JS names only and saves nothing until the player confirms. Duplicates are skipped, and an import that doesn't fit the slot changes nothing. Zip and 1PUX files, encrypted exports and Google Authenticator transfer codes are refused with advice.
 - **Presets:** encryption presets (for example "Work: XChaCha20 + strong KDF") and password presets.
 - **Private activity and stats:** a personal dashboard that only the user can decrypt, next to the Patchwork achievements.
 - **Devices:** list them, rename them, revoke all others.

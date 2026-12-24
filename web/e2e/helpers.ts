@@ -56,7 +56,10 @@ export async function addTotp(page: Page, secret: string, issuer: string, label:
 
 export async function addLogin(page: Page, name: string, user: string, password: string) {
   await pane(page, 'logins');
-  await page.locator('#loginNew').click();
+  await page
+    .locator('#loginNew')
+    .or(page.locator('#s-vault').getByRole('button', { name: '+ Add a login' }))
+    .click();
   await page.locator('#loginName').fill(name);
   await page.locator('#loginUser').fill(user);
   await page.locator('#loginPass').fill(password);
@@ -66,7 +69,10 @@ export async function addLogin(page: Page, name: string, user: string, password:
 
 export async function addNote(page: Page, title: string, body: string) {
   await pane(page, 'notes');
-  await page.locator('#noteNew').click();
+  await page
+    .locator('#noteNew')
+    .or(page.locator('#s-vault').getByRole('button', { name: '+ Write a note' }))
+    .click();
   await page.locator('#noteTitle').fill(title);
   await page.locator('#noteBody').fill(body);
   await page.locator('#noteSave').click();

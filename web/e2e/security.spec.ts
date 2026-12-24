@@ -111,7 +111,7 @@ test('a copied password leaves the clipboard, even if the player switched window
     c.writeText = (t) => (w.away ? deny() : write(t));
   });
   const read = () => page.evaluate(() => navigator.clipboard.readText());
-  await page.locator('#logins li').getByRole('button', { name: 'Copy' }).click();
+  await page.locator('#logins li').getByRole('button', { name: 'Copy password' }).click();
   await expect.poll(read).toBe(SECRET.login);
   await page.evaluate(() => void ((window as unknown as { away: boolean }).away = true));
   await page.clock.fastForward('00:31');
@@ -121,7 +121,7 @@ test('a copied password leaves the clipboard, even if the player switched window
   });
   await expect.poll(read).toBe('');
   // It must not wipe something the player copied since.
-  await page.locator('#logins li').getByRole('button', { name: 'Copy' }).click();
+  await page.locator('#logins li').getByRole('button', { name: 'Copy password' }).click();
   await expect.poll(read).toBe(SECRET.login);
   await page.evaluate(() => navigator.clipboard.writeText('my own text'));
   await page.clock.fastForward('00:31');

@@ -12,6 +12,7 @@ pub mod chat;
 pub mod crockford;
 pub mod engine;
 pub mod error;
+pub mod import;
 pub mod kdf;
 pub mod pacshare;
 pub mod password;

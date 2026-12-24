@@ -14,10 +14,11 @@ test('logins: search, copy and delete', async ({ page, context }) => {
   await addLogin(page, 'GitHub', 'fox', 'second-secret-2');
   await page.locator('#vaultSearch').fill('itch');
   await expect(page.locator('#logins li')).toHaveCount(1);
-  await page.locator('#logins li').getByRole('button', { name: 'Copy' }).click();
+  await page.locator('#logins li').getByRole('button', { name: 'Copy password' }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('first-secret-1');
   await page.locator('#vaultSearch').fill('');
   // A stray tap must not destroy a login; holding does.
+  await page.getByRole('button', { name: 'Edit itch.io' }).click();
   const del = page.getByRole('button', { name: /^Delete itch\.io/ });
   await del.click();
   await expect(page.locator('#logins li')).toHaveCount(2);

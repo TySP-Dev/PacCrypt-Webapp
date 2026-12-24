@@ -84,7 +84,7 @@ You're the key. Grab every bit, dodge the glitches, and use a decryptor to turn 
 | | |
 |---|---|
 | **Encrypt** | Text and files with AES-GCM, XChaCha20-Poly1305, AES-CBC + HMAC or RSA-4096 hybrid. |
-| **Vault** | Authenticator codes (TOTP, with QR codes), logins, secure notes, RSA keys |
+| **Vault** | Authenticator codes (TOTP, with QR codes), logins, secure notes, RSA keys, and import from other password managers |
 | **PacShare** | A link or a `.pacshare` file, two passwords, a release code, and an optional authenticator code |
 | **Secure Chat Share** | Encrypted messages, small files in chat, live transfers for big ones, and `.pacmsg` packages for later |
 | **Passwords** | A generator with a strength estimate that saves straight to your vault |

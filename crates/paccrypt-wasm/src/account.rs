@@ -23,6 +23,7 @@ thread_local! {
 pub(crate) fn clear() {
     PROFILE.with(|p| p.borrow_mut().take());
     CARRY.with(|c| c.borrow_mut().take());
+    crate::vault::vault_import_cancel();
 }
 
 pub(crate) fn with_profile<T>(f: impl FnOnce(&mut Profile) -> paccrypt_core::Result<T>) -> JsResult<T> {

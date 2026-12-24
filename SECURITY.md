@@ -24,6 +24,7 @@ These are checked in code review, and in tests where they can be:
 - Keys, passphrases and plaintext stay inside WebAssembly, behind opaque handles. Input fields are cleared once read.
 - The chat identity's private keys can't be read through `reveal`, and can't be set from JavaScript.
 - Every save slot is an AEAD envelope whose additional data binds the slot, username, member-since date, schema and revision.
+- An imported password export is parsed in WebAssembly. JavaScript gets names and usernames for the preview, never passwords or 2FA secrets, and the staged data is wiped on cancel and on lock.
 - Decrypted content is rendered as text, never as HTML, and downloads are always `application/octet-stream`.
 - Argon2 parameters from untrusted headers are capped at 256 MiB and t ≤ 8.
 - The build has no external URLs, `eval`, popups or source maps (`web/scripts/guard-dist.mjs`).

@@ -116,6 +116,7 @@ The phased build checklist for PacCrypt: a React front end over a Rust/WASM core
 - [x] Import from a base32 secret or an `otpauth://` URI, generate a new secret, and draw its QR in-app
 - [x] Account list with live codes, countdown, copy, search and labels
 - [x] Saved logins (the password generator can "Save to vault")
+- [x] Import logins and 2FA codes from other apps' exports (`crates/paccrypt-core/src/import.rs`, `ImportFile.tsx`)
 - [x] Secure notes and snippets
 - [x] RSA key management in the vault
 
@@ -123,6 +124,7 @@ The phased build checklist for PacCrypt: a React front end over a Rust/WASM core
 - Codes are computed in WASM (`vault_totp_codes`). TOTP secrets and private keys reach JS only when the user asks to see a QR, reveal a password or copy one.
 - The RFC 6238 vectors (SHA1/256/512) pass in `cargo test`. The e2e tests check the codes against an independent Node implementation.
 - If a code has 3 s or less left, copying it copies the next one. The clipboard clears after 30 s.
+- **You:** import a real export from the password managers you use. The tests use hand-written samples of each format.
 - **You:** check one real account against your phone's authenticator app once the build is on Patchwork.
 
 **Done when:** codes match a reference authenticator, and the vault syncs across two devices.

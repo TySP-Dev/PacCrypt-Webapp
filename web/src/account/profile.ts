@@ -184,12 +184,17 @@ export async function detectProfile(): Promise<Phase> {
 
 // ---------------------------------------------------------------- views
 
+/** Items saved together (an import) go by name. */
+const newestFirst = (a: Item, b: Item) =>
+  (b.updatedAt ?? 0) - (a.updatedAt ?? 0) ||
+  String(a.name ?? a.issuer ?? '').localeCompare(String(b.name ?? b.issuer ?? ''));
+
 async function refresh(slot: DataSlot) {
   const v = await crypto.profileView(slot);
   if (slot === 'profile') useProfile.setState({ fields: v as ProfileFields });
   else
     useProfile.setState((s) => ({
-      items: { ...s.items, [slot]: (v as Item[]).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)) },
+      items: { ...s.items, [slot]: (v as Item[]).sort(newestFirst) },
     }));
 }
 
@@ -544,6 +549,17 @@ export async function mutate<T>(slot: DataSlot, fn: () => Promise<T>): Promise<T
 
 export const putItem = (slot: Exclude<DataSlot, 'profile'>, item: Record<string, unknown>) =>
   mutate(slot, () => crypto.profilePut(slot, item, now()));
+/** Saves the import WASM is holding. Returns false if it isn't written to storage yet. */
+export async function saveImport(): Promise<boolean> {
+  const room = await backend!.list().then(
+    (l) => l.slotBytes,
+    () => 0,
+  );
+  // 1 MB is Patchwork's default save size.
+  await mutate('vault', () => crypto.vaultImportSave(room || 1024 * 1024, now()));
+  await flush();
+  return !(await hasUnsaved());
+}
 export const deleteItem = (slot: Exclude<DataSlot, 'profile'>, id: string) =>
   mutate(slot, () => crypto.profileDelete(slot, id, now()));
 export const setField = (key: string, value: unknown) =>

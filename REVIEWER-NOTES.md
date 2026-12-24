@@ -25,9 +25,13 @@ What leaves the browser is only ciphertext, in the player's own private Patchwor
 
 ### Clipboard access
 
-The **Copy** buttons (TOTP codes, generated passwords, PacShare links, ciphertext) write to the clipboard.
+The **Copy** buttons (TOTP codes, saved usernames and passwords, generated passwords, PacShare links, ciphertext) write to the clipboard.
 
 For secrets, PacCrypt clears the clipboard after 30 seconds, and only if it still holds what PacCrypt wrote. It reads the clipboard once for that comparison. If the browser denies the read, nothing is cleared, and nothing else happens. PacCrypt never reads the clipboard at any other time.
+
+### Importing passwords
+
+Vault → Logins → **Import** reads a file the player exported from their old password manager. It is parsed in the browser, the player confirms what was found, and the logins are saved encrypted in their own vault. The file is never uploaded.
 
 ### File downloads
 

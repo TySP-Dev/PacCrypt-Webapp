@@ -91,6 +91,16 @@ export interface TotpCode {
   period: number;
 }
 
+/** What an export of another app holds. Names only: the passwords and secrets stay in WASM. */
+export interface ImportFound {
+  logins: { name: string; user: string }[];
+  codes: { name: string; user: string }[];
+  duplicates: number;
+  other: number;
+  failed: string[];
+  shortened: string[];
+}
+
 export interface TotpShown {
   id: string;
   secret: string;

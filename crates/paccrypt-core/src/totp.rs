@@ -125,7 +125,7 @@ impl Account {
         acct.check()
     }
 
-    fn check(self) -> Result<Self> {
+    pub(crate) fn check(self) -> Result<Self> {
         if !(self.digits == 6 || self.digits == 7 || self.digits == 8) {
             return Err(Error::invalid("codes must have 6, 7 or 8 digits"));
         }

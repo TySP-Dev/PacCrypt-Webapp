@@ -6,9 +6,11 @@ use crate::account::with_profile;
 use crate::handles::{insert, Slot};
 use crate::{js_err, private_of, public_of, to_js, JsResult};
 use paccrypt_core::totp::{Account, HashAlg};
-use paccrypt_core::{qr, rsa_hybrid, Error};
+use paccrypt_core::{import, qr, rsa_hybrid, Error};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
+use std::cell::RefCell;
+use std::collections::HashSet;
 use wasm_bindgen::prelude::*;
 use zeroize::Zeroizing;
 
@@ -173,4 +175,102 @@ pub fn vault_rsa_open(id: &str) -> JsResult<u32> {
         ))?)))
     })?;
     Ok(insert(slot))
+}
+
+thread_local! {
+    /// What was read from another app's export, waiting for the player to confirm. Without duplicates.
+    static STAGED: RefCell<Option<import::Parsed>> = const { RefCell::new(None) };
+}
+
+#[derive(Serialize)]
+struct Named {
+    name: String,
+    user: String,
+}
+
+#[derive(Serialize)]
+struct Found {
+    logins: Vec<Named>,
+    codes: Vec<Named>,
+    duplicates: usize,
+    other: usize,
+    failed: Vec<String>,
+    shortened: Vec<String>,
+}
+
+/// Reads an export of another password manager and keeps it here. JS gets names, no secrets.
+#[wasm_bindgen]
+pub fn vault_import_read(data: Vec<u8>) -> JsResult<JsValue> {
+    vault_import_cancel();
+    let data = Zeroizing::new(data);
+    let mut p = import::parse(&data).map_err(js_err)?;
+    let (mut seen_logins, mut seen_codes) = with_profile(|pr| {
+        let (mut l, mut c) = (HashSet::new(), HashSet::new());
+        for it in pr.view("vault")?.as_array().into_iter().flatten() {
+            let m = pr.item("vault", it["id"].as_str().unwrap_or_default())?;
+            match m.get("type").and_then(Value::as_str) {
+                Some("login") => {
+                    let pw = Zeroizing::new(s(m, "password"));
+                    l.insert(import::login_key(
+                        &s(m, "name"),
+                        &s(m, "username"),
+                        &s(m, "url"),
+                        &pw,
+                        &s(m, "note"),
+                    ));
+                }
+                Some("totp") => {
+                    c.insert(import::code_key(&Zeroizing::new(s(m, "otpSecret"))));
+                }
+                _ => {}
+            }
+        }
+        Ok((l, c))
+    })?;
+    let before = p.logins.len() + p.codes.len();
+    p.logins.retain(|l| seen_logins.insert(l.key()));
+    p.codes.retain(|a| seen_codes.insert(import::code_key(&a.secret)));
+    let named = |name: &str, user: &str| Named {
+        name: name.into(),
+        user: user.into(),
+    };
+    let out = Found {
+        logins: p.logins.iter().map(|l| named(&l.name, &l.username)).collect(),
+        codes: p.codes.iter().map(|a| named(&a.issuer, &a.label)).collect(),
+        duplicates: before - p.logins.len() - p.codes.len(),
+        other: p.other,
+        failed: p.failed.clone(),
+        shortened: p.shortened.clone(),
+    };
+    STAGED.with(|s| *s.borrow_mut() = Some(p));
+    to_js(&out)
+}
+
+/// Saves what `vault_import_read` found: all of it, or nothing if it doesn't fit in `max_bytes`.
+#[wasm_bindgen]
+pub fn vault_import_save(max_bytes: u32, now: f64) -> JsResult<()> {
+    let p = STAGED
+        .with(|s| s.borrow_mut().take())
+        .ok_or_else(|| js_err(Error::invalid("choose the file again")))?;
+    let mut items: Vec<Value> = p.codes.iter().map(item_of).collect();
+    for l in &p.logins {
+        let mut v = json!({
+            "type": "login",
+            "name": l.name,
+            "username": l.username,
+            "url": l.url,
+            "note": l.note.as_str(),
+            "source": "import",
+        });
+        if !l.password.is_empty() {
+            v["password"] = json!(l.password.as_str());
+        }
+        items.push(v);
+    }
+    with_profile(|pr| pr.add_items("vault", items, now as u64, max_bytes as usize))
+}
+
+#[wasm_bindgen]
+pub fn vault_import_cancel() {
+    STAGED.with(|s| s.borrow_mut().take());
 }

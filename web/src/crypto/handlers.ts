@@ -16,6 +16,7 @@ import type {
   Strength,
   TotpCode,
   TotpShown,
+  ImportFound,
   ChatContent,
   ChatIdentity,
   ChatOpened,
@@ -132,6 +133,10 @@ export const handlers = {
   vaultTotpCodes: (_: Ctx, nowMs: number) => wasm.vault_totp_codes(nowMs) as TotpCode[],
   vaultRsaSave: (_: Ctx, handle: number, name: string, now: number) => wasm.vault_rsa_save(handle, name, now),
   vaultRsaOpen: (_: Ctx, id: string) => wasm.vault_rsa_open(id),
+  vaultImportRead: async (_: Ctx, file: Blob) =>
+    wasm.vault_import_read(new Uint8Array(await file.arrayBuffer())) as ImportFound,
+  vaultImportSave: (_: Ctx, maxBytes: number, now: number) => wasm.vault_import_save(maxBytes, now),
+  vaultImportCancel: (_: Ctx) => wasm.vault_import_cancel(),
   qrMatrix: (_: Ctx, text: string) => wasm.qr_matrix(text) as QrMatrix,
 
   ...shareHandlers,

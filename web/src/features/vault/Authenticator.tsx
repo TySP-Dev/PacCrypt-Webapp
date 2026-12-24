@@ -8,6 +8,7 @@ import { HoldButton } from '../../components/HoldButton';
 import { PixelText } from '../../theme/PixelText';
 import { colorFor, copyCode, spaced, totpItems, useCodes } from './codes';
 import { EmptyState } from '../../components/EmptyState';
+import { ImportFile } from './ImportFile';
 import { Qr } from './Qr';
 import { Pix } from '../../components/Pix';
 
@@ -224,7 +225,7 @@ export function CodeRow({ it, mini }: { it: Item; mini?: boolean }) {
   );
 }
 
-type AddMode = 'uri' | 'secret' | 'new' | null;
+type AddMode = 'uri' | 'secret' | 'new' | 'import' | null;
 
 function AddAccount({
   first,
@@ -288,8 +289,12 @@ function AddAccount({
         <button onClick={() => setMode(mode === 'new' ? null : 'new')} aria-pressed={mode === 'new'}>
           New + QR
         </button>
+        <button onClick={() => setMode(mode === 'import' ? null : 'import')} aria-pressed={mode === 'import'}>
+          Import file
+        </button>
       </div>
-      {mode && (
+      {mode === 'import' && <ImportFile onDone={() => setMode(null)} />}
+      {mode && mode !== 'import' && (
         <div className="sub" style={{ padding: 12, marginTop: 10 }} id="addTotp">
           {mode === 'uri' && (
             <textarea

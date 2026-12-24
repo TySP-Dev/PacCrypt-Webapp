@@ -9,12 +9,15 @@ export function EmptyState({
   children,
   action,
   onAction,
+  extra,
 }: {
   icon: PixName;
   title: string;
   children: ReactNode;
   action?: string;
   onAction?: () => void;
+  /** A second, quieter button. */
+  extra?: ReactNode;
 }) {
   return (
     <div className="empty-state">
@@ -28,6 +31,7 @@ export function EmptyState({
           {action}
         </button>
       )}
+      {extra}
     </div>
   );
 }
