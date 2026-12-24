@@ -7,12 +7,12 @@ Guidance for Claude Code in this repo. Keep it short and current: when a phase l
 PacCrypt encrypts text and files, generates passwords and TOTP codes, and shares files securely. It has a hidden Pac-Man game.
 
 - **v1** (legacy, maintenance only) is a Flask app in `v1/`.
-- **v2** (in planning) is a rewrite: a **React front end over a Rust core compiled to WebAssembly**, running entirely inside **Patchwork Studios** as a hosted app. There is no server, API or admin panel. Patchwork's SDK provides accounts, cloud saves, chat, leaderboards and achievements.
+- **v2** (in progress) is a rewrite: a **React front end over a Rust core compiled to WebAssembly**, running entirely inside **Patchwork Studios** as a hosted app. There is no server, API or admin panel. Patchwork's SDK provides accounts, cloud saves, chat, leaderboards and achievements.
 
 ## Current state (update as phases land)
 
-- **Phase 0** (planning and design) is nearly done. **No v2 code exists yet.** `crates/`, `web/` and `.gitea/` are planned (PLAN §9), not created.
-- Next is Phase 1 (scaffold and CI). See [CHECKLIST.md](CHECKLIST.md).
+- **Phases 0–1 are done:** the plan, the Cargo workspace, the `web/` app with its crypto worker, `patchwork.json`, the dev mock SDK, and the Gitea CI with guards.
+- Progress is tracked in [CHECKLIST.md](CHECKLIST.md). Items marked **You:** or ⛔ need someone outside the code (Patchwork Dev Login, blockers B1–B6).
 - **Design direction: mock 7, Arcade Pocket** (`mockups/mock-7-arcade-pocket.html`). It is the visual spec for the v2 UI. Tokens and the 24-component Reverse UI map are in PLAN §9.
 
 ## Source-of-truth docs (read before changing behaviour)
@@ -55,11 +55,27 @@ python v1/application_data/control_scripts/stop.py         # stops whatever list
 - Running the app creates `v1/application_data/{settings.json,admin_*}` and `v1/pacshare/`. Don't commit those. To test without touching the repo, copy `v1/` to the scratchpad.
 - Only fix major v1 bugs. New features go into v2.
 
-## v2 stack and planned commands (PLAN §9–§10; not runnable until Phase 1)
+## v2 stack and commands (PLAN §9–§10)
 
-- `crates/paccrypt-core`: pure Rust crypto with no web dependencies (RustCrypto, `argon2`, `x25519-dalek`/`ed25519-dalek`, `zeroize`). Tested with `cargo test -p paccrypt-core`.
-- `crates/paccrypt-wasm`: wasm-bindgen bindings, built with `wasm-pack build crates/paccrypt-wasm --release --target web --out-dir ../../web/src/crypto/pkg`.
-- `web/`: React 18.3 + TypeScript + Vite (`base: './'`, `sourcemap: false`), Zustand, Vitest, Playwright. Run `pnpm install`, `pnpm dev`, `pnpm build`, `pnpm test`.
+Tools: Rust stable with `wasm32-unknown-unknown` (pinned by `rust-toolchain.toml`), `wasm-pack`, Node 22+ and pnpm.
+
+```bash
+cargo test --workspace --release                 # core tests, including the v1 vectors (release: PBKDF2/Argon2 are slow in debug)
+cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
+cd web
+pnpm install
+pnpm wasm                                        # wasm-pack build → web/src/crypto/pkg (needed before anything else in web/)
+pnpm dev                                         # http://localhost:5173/?pw=framed  (also ?pw=off, signedout, direct, direct-signedout, &as=ghostbyte)
+pnpm lint && pnpm format:check && pnpm typecheck && pnpm test
+pnpm build && pnpm guard && pnpm zip             # dist/ → guards → ../web.zip
+pnpm e2e                                         # Playwright against the built app, phone + desktop
+```
+
+- `crates/paccrypt-core`: pure Rust crypto with no web dependencies (RustCrypto, `argon2`, `x25519-dalek`/`ed25519-dalek`, `zeroize`).
+- `crates/paccrypt-wasm`: wasm-bindgen bindings. Keys stay behind opaque handles.
+- `web/`: React 18.3 + TypeScript + Vite (`base: './'`, `sourcemap: false`), Zustand, Vitest, Playwright.
+- `web/dev/__pw/sdk/v1/patchwork.js` is a **dev mock** of the SDK written from the docs. Two tabs with `?as=pixelfox` and `?as=ghostbyte` can chat through it. e2e tests inject it with `page.route`.
+- New worker calls go in `web/src/crypto/handlers.ts`; the UI calls them through the typed `crypto` client.
 - Crypto runs in a **web worker**. React receives only display data.
 - CI is `.gitea/workflows/build-web-zip.yml`. It produces `web.zip` for Patchwork Dev Login, with guards (PLAN §10).
 

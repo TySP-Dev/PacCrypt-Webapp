@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "features": [
+    "saves",
+    "leaderboards",
+    "achievements",
+    "stats",
+    "support",
+    "friends",
+    "dm",
+    "invites",
+    "multiplayer",
+    "direct"
+  ],
+  "settings": [
+    {
+      "key": "defaultAlgorithm",
+      "label": "Default algorithm",
+      "type": "select",
+      "default": "aes_gcm",
+      "group": "Encryption",
+      "options": [
+        { "value": "aes_gcm", "label": "AES-GCM" },
+        { "value": "aes_cbc", "label": "AES-CBC" },
+        { "value": "xchacha", "label": "XChaCha20-Poly1305" },
+        { "value": "rsa_hybrid", "label": "RSA Hybrid" }
+      ]
+    },
+    {
+      "key": "pbkdf2Iterations",
+      "label": "PBKDF2 iterations",
+      "type": "integer",
+      "default": 200000,
+      "min": 100000,
+      "max": 2000000,
+      "step": 50000,
+      "group": "Encryption"
+    },
+    {
+      "key": "totpDefaultPeriod",
+      "label": "Default TOTP period",
+      "type": "select",
+      "default": "30",
+      "group": "TOTP",
+      "options": [
+        { "value": "30", "label": "30 seconds" },
+        { "value": "60", "label": "60 seconds" }
+      ]
+    },
+    {
+      "key": "totpDefaultDigits",
+      "label": "Default TOTP digits",
+      "type": "select",
+      "default": "6",
+      "group": "TOTP",
+      "options": [
+        { "value": "6", "label": "6" },
+        { "value": "8", "label": "8" }
+      ]
+    },
+    {
+      "key": "passwordDefaultLength",
+      "label": "Default password length",
+      "type": "integer",
+      "default": 20,
+      "min": 8,
+      "max": 128,
+      "group": "Passwords"
+    },
+    {
+      "key": "argon2MemoryMiB",
+      "label": "Profile KDF memory (MiB)",
+      "type": "integer",
+      "default": 64,
+      "min": 16,
+      "max": 256,
+      "group": "Accounts"
+    },
+    {
+      "key": "autoLockMinutesDefault",
+      "label": "Default auto-lock (minutes)",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 120,
+      "group": "Accounts"
+    },
+    {
+      "key": "historyDefaultOn",
+      "label": "Activity history on by default",
+      "type": "boolean",
+      "default": false,
+      "group": "Accounts"
+    },
+    {
+      "key": "chatShareEnabled",
+      "label": "Enable Secure Chat Share",
+      "type": "boolean",
+      "default": true,
+      "group": "Chat Share"
+    },
+    {
+      "key": "chatMaxChunks",
+      "label": "Max chat messages per encrypted text",
+      "type": "integer",
+      "default": 8,
+      "min": 1,
+      "max": 20,
+      "group": "Chat Share"
+    },
+    {
+      "key": "liveTransferMaxMB",
+      "label": "Max live file transfer (MB)",
+      "type": "integer",
+      "default": 100,
+      "min": 1,
+      "max": 500,
+      "group": "Chat Share"
+    },
+    {
+      "key": "enablePacman",
+      "label": "Enable Pac-Man",
+      "type": "boolean",
+      "default": true,
+      "group": "Arcade"
+    },
+    { "key": "accent", "label": "Accent colour", "type": "color", "default": "#ffd400", "group": "Theme" }
+  ],
+  "leaderboards": [
+    {
+      "id": "pacman-high-score",
+      "name": "Pac-Man high score",
+      "sort": "desc",
+      "format": "number",
+      "level": "open"
+    }
+  ],
+  "stats": [
+    { "id": "items_encrypted", "name": "Items encrypted", "kind": "sum" },
+    { "id": "totp_codes_copied", "name": "TOTP codes copied", "kind": "sum" }
+  ],
+  "achievements": [
+    {
+      "id": "first-encrypt",
+      "name": "First encrypt",
+      "description": "Encrypt something for the first time."
+    },
+    { "id": "first-totp", "name": "Two factors", "description": "Add your first authenticator account." },
+    { "id": "vault-created", "name": "Vault keeper", "description": "Set a passphrase and save your vault." },
+    { "id": "profile-secured", "name": "Profile secured", "description": "Confirm your recovery code." },
+    { "id": "backup-made", "name": "Belt and braces", "description": "Export an encrypted backup." },
+    { "id": "key-master", "name": "Key master", "description": "Generate your first RSA key pair." },
+    { "id": "pacshare-sent", "name": "Special delivery", "description": "Create your first PacShare." },
+    {
+      "id": "secure-message",
+      "name": "For your eyes only",
+      "description": "Send an encrypted message in chat."
+    },
+    {
+      "id": "verified-contact",
+      "name": "Trust, verified",
+      "description": "Confirm a contact's safety number."
+    },
+    {
+      "id": "pacman-1000",
+      "name": "Power pellet",
+      "description": "Score 1,000 in Pac-Man.",
+      "trigger": { "type": "score", "board": "pacman-high-score", "target": 1000 }
+    },
+    {
+      "id": "completionist",
+      "name": "Completionist",
+      "description": "Unlock every other achievement.",
+      "trigger": { "type": "event", "event": "all" }
+    }
+  ]
+}

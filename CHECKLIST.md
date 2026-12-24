@@ -31,17 +31,17 @@ The phased build checklist for the v2 rewrite: a React front end over a Rust/WAS
 
 ## Phase 1: Scaffold and CI (M0)
 
-- [ ] Cargo workspace with `crates/paccrypt-core` and `crates/paccrypt-wasm`
-- [ ] `paccrypt-wasm` builds with `wasm-pack --target web` and exposes a hello-world call
-- [ ] `web/` app with React 18 + TypeScript + Vite (`base: './'`, `sourcemap: false`)
-- [ ] Crypto web worker that loads the WASM, plus a typed RPC client
-- [ ] ⛔ Private `reverse-ui` wiring: workspace package, read-only CI token `REVERSE_UI_TOKEN`, no source committed
-- [ ] `web/patchwork.json` with the draft features and settings (§8)
-- [ ] Local SDK copy at `web/dev/__pw/sdk/v1/patchwork.js`, used by `vite dev` only
-- [ ] Lint, format and test tooling: `cargo fmt`, `clippy`, ESLint, Prettier, Vitest
-- [ ] Gitea Action `.gitea/workflows/build-web-zip.yml` (§10): Rust checks → wasm-pack → web build → guards → `web.zip`
-- [ ] CI guards: no `__pw/`, no `*.map`, no Reverse UI source, no absolute or external URLs, valid `patchwork.json`, bundle budget
-- [ ] Upload a hello-world `web.zip` to Patchwork Dev Login and confirm it loads, framed and through direct play
+- [x] Cargo workspace with `crates/paccrypt-core` and `crates/paccrypt-wasm`
+- [x] `paccrypt-wasm` builds with `wasm-pack --target web` and exposes a hello-world call
+- [x] `web/` app with React 18 + TypeScript + Vite (`base: './'`, `sourcemap: false`)
+- [x] Crypto web worker that loads the WASM, plus a typed RPC client
+- [ ] ⛔ Private `reverse-ui` wiring: workspace package, read-only CI token `REVERSE_UI_TOKEN`, no source committed. CI already checks it out when the secret exists. Until B5 is answered the app uses its own re-implementations in `web/src/components/rui/` (tagged `data-rui`)
+- [x] `web/patchwork.json` with the draft features and settings (§8), plus the board, stats and 11 achievements
+- [x] Local SDK at `web/dev/__pw/sdk/v1/patchwork.js`, used by `vite dev` and e2e only. It is a **mock written from the docs** (framed, unframed, signed out, direct; chat and rooms between tabs), not a copy of the real SDK
+- [x] Lint, format and test tooling: `cargo fmt`, `clippy`, ESLint (sandbox rules: no `<form>`, no `alert`, no `dangerouslySetInnerHTML`), Prettier, Vitest, Playwright
+- [x] Gitea Action `.gitea/workflows/build-web-zip.yml` (§10): Rust checks → wasm-pack → web build → guards → e2e → `web.zip`
+- [x] CI guards (`web/scripts/guard-dist.mjs`): no `__pw/`, no `*.map`, no Reverse UI source, no absolute or external URLs, valid `patchwork.json`, bundle budget
+- [ ] **You:** upload `web.zip` to Patchwork Dev Login and confirm it loads, framed and through direct play. It builds locally with `pnpm build && pnpm guard && pnpm zip`. The Gitea run has not been seen yet either
 
 **Done when:** tagging `v0.0.1` produces a `web.zip` that runs on Patchwork.
 
