@@ -20,6 +20,7 @@ import {
   unlockWithPin,
   useProfile,
 } from './profile';
+import { Pix } from '../components/Pix';
 
 type View = 'pass' | 'pin' | 'rec';
 
@@ -476,7 +477,7 @@ function PinView({ setView }: { setView: (v: View) => void }) {
         Quick unlock on this device · 5 tries
       </div>
       <div
-        className={`mfa${ok ? ' ok' : ''}`}
+        className={`mfa${ok ? ' ok' : ''}${digits.length === 6 ? ' full' : ''}`}
         id="mfa"
         data-rui="MultifactorAuthentication"
         role="status"
@@ -484,10 +485,12 @@ function PinView({ setView }: { setView: (v: View) => void }) {
       >
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <div key={i} className={`bx${i < digits.length ? ' f' : ''}`}>
-            <span />
+            <span>
+              <Pix id="lock" size={24} />
+            </span>
           </div>
         ))}
-        <div className="mfa-hl" aria-hidden="true" style={{ transform: `translateX(${idx * 48}px)` }}>
+        <div className="mfa-hl" aria-hidden="true" style={{ '--i': idx } as React.CSSProperties}>
           <i key={digits.length} className="bump" />
           <b />
         </div>

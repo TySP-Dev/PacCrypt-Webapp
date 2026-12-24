@@ -963,8 +963,9 @@ body.locked .dock {
 /* Reverse UI: MultifactorAuthentication (re-implemented) — sliding highlight + cursor that hops box to box */
 .mfa {
   position: relative;
+  --gap: 12px;
   display: inline-flex;
-  gap: 12px;
+  gap: var(--gap);
   margin: 6px auto 18px;
 }
 .mfa .bx {
@@ -987,6 +988,20 @@ body.locked .dock {
     transform 0.14s var(--spring),
     opacity 0.1s;
 }
+.mfa .bx.f {
+  border-color: var(--yellow);
+  background: rgba(255, 212, 0, 0.14);
+  box-shadow: 0 0 10px rgba(255, 212, 0, 0.25);
+}
+.mfa.ok .bx.f {
+  border-color: var(--green);
+  background: rgba(57, 255, 136, 0.14);
+  color: var(--green);
+  box-shadow: 0 0 10px rgba(57, 255, 136, 0.25);
+}
+.mfa .bx span .pix {
+  display: block;
+}
 .mfa .bx.f span {
   transform: scale(1);
   opacity: 1;
@@ -997,6 +1012,7 @@ body.locked .dock {
   top: 0;
   width: 36px;
   height: 44px;
+  transform: translateX(calc(var(--i) * (36px + var(--gap))));
   transition: transform 0.3s var(--io);
   pointer-events: none;
 }
@@ -1007,6 +1023,9 @@ body.locked .dock {
   box-shadow:
     inset 0 0 0 2px var(--cyan),
     0 0 8px 2px rgba(34, 243, 255, 0.35);
+}
+.mfa.full .mfa-hl b {
+  display: none;
 }
 .mfa-hl i.bump {
   animation: bump 0.16s var(--io);
@@ -3928,7 +3947,7 @@ body.locked .ruipanel {
     padding: 22px 16px 18px;
   }
   .mfa {
-    gap: 9px;
+    --gap: 9px;
   }
   .devs {
     gap: 6px;

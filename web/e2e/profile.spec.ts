@@ -138,6 +138,20 @@ test.describe('encrypted profile', () => {
 
     await page.locator('#lockBtn').click();
     await expect(page.locator('#vPin')).toBeVisible();
+    // Each digit fills one box with a padlock (never the digit), and Delete empties it again.
+    const filled = page.locator('#mfa .bx.f');
+    await page.keyboard.type('123');
+    await expect(filled).toHaveCount(3);
+    await expect(filled.last().locator('svg')).toHaveCSS('opacity', '1');
+    await expect(page.locator('#mfa')).toHaveText('');
+    await expect(page.locator('#mfa')).toHaveAttribute('aria-label', '3 of 6 digits entered');
+    // The outline sits exactly on the next box, on phones too.
+    const x = async (q: string) => Math.round((await page.locator(q).boundingBox())!.x);
+    await expect.poll(async () => (await x('.mfa-hl')) - (await x('#mfa .bx:nth-child(4)'))).toBe(0);
+    for (const left of [2, 1, 0]) {
+      await page.keyboard.press('Backspace');
+      await expect(filled).toHaveCount(left);
+    }
     for (const d of '111111')
       await page.locator('#pad').getByRole('button', { name: d, exact: true }).click();
     await expect(page.locator('#vPin [role=alert]')).toContainText('4 tries left');

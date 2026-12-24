@@ -182,6 +182,8 @@
   .mfa{position:relative;display:inline-flex;gap:12px;margin:6px auto 18px}
   .mfa .bx{width:36px;height:44px;border-radius:8px;background:rgba(34,243,255,.04);border:1px solid rgba(34,243,255,.2);display:grid;place-items:center;font-size:18px;font-weight:900;color:var(--yellow);text-shadow:0 0 8px var(--yellow)}
   .mfa .bx span{transform:scale(.1);opacity:0;transition:transform .14s var(--spring),opacity .1s}
+  .mfa .bx.f{border-color:var(--yellow);background:rgba(255,212,0,.14);box-shadow:0 0 10px rgba(255,212,0,.25)}
+  .mfa .bx .pix{display:block;width:24px;height:24px}
   .mfa .bx.f span{transform:scale(1);opacity:1}
   .mfa-hl{position:absolute;left:0;top:0;width:36px;height:44px;transition:transform .3s var(--io);pointer-events:none}
   .mfa-hl i{position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 2px var(--cyan),0 0 8px 2px rgba(34,243,255,.35)}
@@ -1545,7 +1547,7 @@ tick();setInterval(tick,1000);
 let pin='';
 const boxes=$$('#mfa .bx');
 function drawPins(){
-  boxes.forEach((b,i)=>{b.classList.toggle('f',i<pin.length);b.querySelector('span').textContent=i<pin.length?'●':''});
+  boxes.forEach((b,i)=>{b.classList.toggle('f',i<pin.length);b.querySelector('span').textContent=i<pin.length?'🔒':''});
   const idx=Math.min(pin.length,5);
   $('#mfaHl').style.transform=`translateX(${idx*(boxes[0].offsetWidth+parseFloat(getComputedStyle($('#mfa')).columnGap||12))}px)`;
   const i=$('#mfaHl i');i.classList.remove('bump');void i.offsetWidth;i.classList.add('bump');
