@@ -1,10 +1,14 @@
 import { lockNow, useProfile } from '../account/profile';
+import { totpItems } from '../features/vault/codes';
+import { CodeRow } from '../features/vault/Authenticator';
 import { isMember, usePlatform } from '../patchwork/store';
 import { useNav } from '../state/nav';
 import { Avatar } from './TopBar';
 
 export function LeftSide() {
   const go = useNav((s) => s.go);
+  const vault = useProfile((s) => s.items.vault);
+  const codes = totpItems(vault).slice(0, 6);
   return (
     <aside className="side" aria-label="Shortcuts">
       <div className="glass card y">
@@ -14,7 +18,15 @@ export function LeftSide() {
             Vault →
           </button>
         </div>
-        <p className="tiny dim">Authenticator codes show here once you add them.</p>
+        {codes.length ? (
+          <div id="quick">
+            {codes.map((it) => (
+              <CodeRow key={it.id} it={it} mini />
+            ))}
+          </div>
+        ) : (
+          <p className="tiny dim">Authenticator codes show here once you add them.</p>
+        )}
       </div>
     </aside>
   );

@@ -1,0 +1,167 @@
+import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { test, expect, openApp, openTab, settledText, PASS } from './fixtures';
+
+const v1 = JSON.parse(
+  readFileSync(resolve(process.cwd(), '../crates/paccrypt-core/tests/vectors/v1.json'), 'utf8'),
+);
+
+/** Independent TOTP (RFC 6238) in Node, to check the WASM codes against. */
+function totp(secretB32: string, t: number, digits = 6, period = 30, alg = 'sha1') {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const c of secretB32.replace(/[\s=]/g, '').toUpperCase())
+    bits += A.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const msg = Buffer.alloc(8);
+  msg.writeBigUInt64BE(BigInt(Math.floor(t / period)));
+  const h = createHmac(alg, key).update(msg).digest();
+  const o = h[h.length - 1]! & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 10 ** digits).padStart(digits, '0');
+}
+
+async function addSecret(
+  page: import('@playwright/test').Page,
+  secret: string,
+  issuer: string,
+  label: string,
+) {
+  await page.getByRole('button', { name: 'Enter secret' }).click();
+  await page.locator('#totpSecret').fill(secret);
+  await page.locator('#totpIssuer').fill(issuer);
+  await page.locator('#totpLabel').fill(label);
+  await page.locator('#totpAdd').click();
+}
+
+/** The shown code matches the reference for now or the neighbouring window (clock edges). */
+async function expectCode(text: string, secret: string, digits = 6, period = 30, alg = 'sha1') {
+  const now = Date.now() / 1000;
+  const ok = [-period, 0, period].map((d) => totp(secret, now + d, digits, period, alg));
+  expect(ok).toContain(text.replace(/\s/g, ''));
+}
+
+test('authenticator codes match an independent TOTP', async ({ page }) => {
+  await openApp(page);
+  await openTab(page, 'vault');
+  await addSecret(page, 'jbsw y3dp ehpk 3pxp', 'GitHub', 'pixelfox');
+  const row = page.locator('#totp .acct').first();
+  await expect(row.locator('[data-code]')).not.toHaveText('--- ---');
+  await expectCode((await row.locator('[data-code]').textContent())!, 'JBSWY3DPEHPK3PXP');
+  // The secret never shows up in the page.
+  expect(await page.content()).not.toContain('JBSWY3DPEHPK3PXP');
+
+  await page.getByRole('button', { name: 'Paste URI' }).click();
+  await page
+    .locator('#totpUri')
+    .fill(
+      'otpauth://totp/ACME:pixel?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=ACME&algorithm=SHA256&digits=8&period=60',
+    );
+  await page.locator('#totpAdd').click();
+  const acme = page.locator('#totp .acct', { hasText: 'ACME' });
+  await expect(acme.locator('[data-code]')).not.toHaveText('--- ---');
+  await expectCode(
+    (await acme.locator('[data-code]').textContent())!,
+    'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+    8,
+    60,
+    'sha256',
+  );
+
+  // Bad secrets are refused with a clear message.
+  await addSecret(page, 'not base32 !!', 'x', 'y');
+  await expect(page.locator('#addTotp [role=alert]')).toContainText('base32');
+});
+
+test('new secret shows a QR code; quick codes appear in the side panel', async ({ page, isMobile }) => {
+  await openApp(page);
+  await openTab(page, 'vault');
+  await page.getByRole('button', { name: 'New + QR' }).click();
+  await page.locator('#totpIssuer').fill('Jam Server');
+  await page.locator('#totpAdd').click();
+  await expect(page.locator('#totpQr svg.qr')).toBeVisible();
+  const secret = (await page.locator('#totpQr code').textContent())!.replace(/\s/g, '');
+  expect(secret).toMatch(/^[A-Z2-7]{32}$/);
+  await expectCode((await page.locator('#totp [data-code]').first().textContent())!, secret);
+  if (!isMobile) await expect(page.locator('#quick .acctq')).toHaveCount(1);
+});
+
+test('password generator saves a login; the password stays hidden until asked', async ({ page }) => {
+  await openApp(page);
+  await openTab(page, 'tools');
+  const pw = await settledText(page, '#pwOut');
+  await page.getByRole('button', { name: 'Save to vault' }).click();
+  await expect(page.locator('#loginForm')).toBeVisible();
+  await expect(page.locator('#loginPass')).toHaveValue(pw);
+  await page.locator('#loginName').fill('itch.io');
+  await page.locator('#loginUser').fill('pixelfox');
+  await page.locator('#loginSave').click();
+  const row = page.locator('#logins li', { hasText: 'itch.io' });
+  await expect(row).toContainText('from the password generator');
+  expect(await page.content()).not.toContain(pw);
+  await row.getByRole('button', { name: 'Show password' }).click();
+  await expect(row.getByRole('button', { name: 'Hide password' })).toHaveText(pw);
+
+  // Editing without a new password keeps the old one.
+  await row.getByRole('button', { name: 'Edit itch.io' }).click();
+  await page.locator('#loginUser').fill('pixel.fox');
+  await page.locator('#loginSave').click();
+  const edited = page.locator('#logins li', { hasText: 'pixel.fox' });
+  await edited.getByRole('button', { name: 'Hide password' }).click();
+  await edited.getByRole('button', { name: 'Show password' }).click();
+  await expect(edited.locator('.masked')).toHaveText(pw);
+});
+
+test('notes: create, filter by tag, edit, and render as text', async ({ page }) => {
+  await openApp(page);
+  await openTab(page, 'vault');
+  await page.locator('#vseg [data-pane="notes"]').click();
+  await page.locator('#noteNew').click();
+  await page.locator('#noteTitle').fill('Jam server');
+  await page.locator('#noteBody').fill('<img src=x onerror=alert(1)> ports 22, 8080');
+  await page.getByLabel('Tags').fill('jam, ops');
+  await page.locator('#noteSave').click();
+  const note = page.locator('#notes .note', { hasText: 'Jam server' });
+  await expect(note).toContainText('<img src=x');
+  await expect(page.locator('#notes img')).toHaveCount(0);
+  await page.locator('.tag', { hasText: 'ops' }).first().click();
+  await expect(page.locator('#notes .note')).toHaveCount(1);
+});
+
+test('RSA key: save to the vault from Encrypt, then use it again', async ({ page }) => {
+  await openApp(page);
+  await openTab(page, 'tools');
+  await page.locator('[data-alg="rsa_hybrid"]').click();
+  await page.fill('textarea[aria-label="PEM key"]', v1.rsa.private_pem);
+  await page.getByRole('button', { name: 'Import PEM' }).click();
+  await page.locator('#t-text').getByRole('button', { name: 'Save to vault' }).click();
+  await expect(page.locator('#t-text').getByRole('button', { name: 'Save to vault' })).toBeHidden();
+  await openTab(page, 'vault');
+  await page.locator('#vseg [data-pane="keys"]').click();
+  await expect(page.locator('#keys li')).toHaveCount(1);
+  await page.locator('#keys li').getByRole('button', { name: 'Use' }).click();
+  await expect(page.locator('#t-text .keyline')).toContainText('Key pair');
+  await page.getByRole('tab', { name: 'Decrypt' }).click();
+  await page.fill('#enc-input', v1.rsa.items[0].ciphertext);
+  await page.click('#enc-run');
+  await expect(page.locator('#enc-output')).toHaveText(v1.rsa.items[0].plaintext);
+});
+
+test('vault syncs to a second device', async ({ browser }) => {
+  const KEY = 'pwmock:saves:pixelfox';
+  const a = await browser.newPage();
+  await openApp(a);
+  await openTab(a, 'vault');
+  await addSecret(a, 'JBSWY3DPEHPK3PXP', 'GitHub', 'pixelfox');
+  await expect(a.locator('#syncChip')).toHaveAttribute('title', 'Saving…');
+  await expect(a.locator('#syncChip')).toHaveAttribute('title', 'Synced', { timeout: 15_000 });
+  const saves = await a.evaluate((k) => localStorage.getItem(k), KEY);
+  const b = await browser.newPage();
+  await b.addInitScript(([k, s]) => s && localStorage.setItem(k!, s), [KEY, saves]);
+  await openApp(b, '?pw=framed', '', { profile: false });
+  await b.locator('#pass').fill(PASS);
+  await b.locator('#unlockBtn').click();
+  await openTab(b, 'vault');
+  await expect(b.locator('#totp .acct', { hasText: 'GitHub' })).toBeVisible();
+  await expectCode((await b.locator('#totp [data-code]').first().textContent())!, 'JBSWY3DPEHPK3PXP');
+});

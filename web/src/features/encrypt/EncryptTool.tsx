@@ -1,4 +1,5 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { takeEncryptKey, useKeyHandoff } from '../vault/keyHandoff';
 import { clearDraft, getDraft, saveDraftSoon } from '../../account/drafts';
 import { logActivity } from '../../account/profile';
 import { crypto } from '../../crypto/client';
@@ -36,6 +37,17 @@ export function EncryptTool({
   const [innerAlg, setInnerAlg] = useState<AlgId>('aes_gcm');
   const pwRef = useRef<HTMLInputElement>(null);
   const pemRef = useRef<HTMLTextAreaElement>(null);
+
+  // A key handed over from the vault's "Use" button switches the tool to RSA.
+  const handed = useKeyHandoff((s) => s.handle);
+  useEffect(() => {
+    if (handed === null) return;
+    const h = takeEncryptKey();
+    if (h === null) return;
+    setAlg('rsa_hybrid');
+    void loadKey(Promise.resolve(h), 'Loading key…');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handed]);
 
   const isRsa = alg === 'rsa_hybrid';
   const busy = status.kind === 'busy';

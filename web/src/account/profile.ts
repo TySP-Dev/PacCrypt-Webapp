@@ -455,7 +455,8 @@ async function doFlush() {
   }
 }
 
-async function mutate<T>(slot: DataSlot, fn: () => Promise<T>): Promise<T> {
+/** Runs a change made inside WASM, then refreshes the view and schedules a save. */
+export async function mutate<T>(slot: DataSlot, fn: () => Promise<T>): Promise<T> {
   const r = await fn();
   await refresh(slot);
   scheduleFlush();

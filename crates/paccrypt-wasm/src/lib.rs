@@ -18,6 +18,7 @@ use wasm_bindgen::prelude::*;
 
 mod account;
 mod handles;
+mod vault;
 
 pub(crate) use handles::{drop_handle, insert, with, Slot};
 
@@ -107,7 +108,7 @@ pub fn rsa_import(pem: &str) -> JsResult<u32> {
     Ok(insert(Slot::RsaPublic(Box::new(p))))
 }
 
-fn public_of(h: u32) -> JsResult<RsaPublicKey> {
+pub(crate) fn public_of(h: u32) -> JsResult<RsaPublicKey> {
     with(h, |s| match s {
         Slot::RsaPrivate(k) => Ok(k.to_public_key()),
         Slot::RsaPublic(p) => Ok((**p).clone()),
@@ -115,7 +116,10 @@ fn public_of(h: u32) -> JsResult<RsaPublicKey> {
     })
 }
 
-fn private_of<T>(h: u32, f: impl FnOnce(&RsaPrivateKey) -> paccrypt_core::Result<T>) -> JsResult<T> {
+pub(crate) fn private_of<T>(
+    h: u32,
+    f: impl FnOnce(&RsaPrivateKey) -> paccrypt_core::Result<T>,
+) -> JsResult<T> {
     with(h, |s| match s {
         Slot::RsaPrivate(k) => f(k),
         _ => Err(Error::BadKey(

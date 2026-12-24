@@ -77,3 +77,23 @@ export interface ProfileStatus {
 export interface SecretMarker {
   $secret: true;
 }
+
+export interface QrMatrix {
+  size: number;
+  /** Row-major '1' (dark) / '0' (light). */
+  bits: string;
+}
+
+export interface TotpCode {
+  id: string;
+  code: string;
+  next: string;
+  remaining: number;
+  period: number;
+}
+
+export interface TotpShown {
+  id: string;
+  secret: string;
+  qr: QrMatrix;
+}

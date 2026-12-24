@@ -6,7 +6,17 @@
 import * as wasm from './pkg/paccrypt_wasm';
 import type { Ctx } from './ctx';
 import { decryptFile, encryptFile } from './files';
-import type { AlgId, Decrypted, PasswordOptions, ProfileStatus, RsaInfo, Strength } from './types';
+import type {
+  AlgId,
+  Decrypted,
+  PasswordOptions,
+  ProfileStatus,
+  QrMatrix,
+  RsaInfo,
+  Strength,
+  TotpCode,
+  TotpShown,
+} from './types';
 
 export const handlers = {
   hello: (_: Ctx, name: string) => wasm.hello(name),
@@ -102,6 +112,17 @@ export const handlers = {
     wasm.profile_backup_import(data, pass) as { changed: string[]; from: string; created: number },
   profileCarryOut: (_: Ctx) => wasm.profile_carry_out(),
   profileTakeCarry: (_: Ctx) => wasm.profile_take_carry() as string[],
+
+  // ---- vault (secrets stay in WASM; codes are computed there)
+  vaultTotpAdd: (_: Ctx, input: string, label: string, issuer: string, now: number) =>
+    wasm.vault_totp_add(input, label, issuer, now),
+  vaultTotpNew: (_: Ctx, label: string, issuer: string, now: number) =>
+    wasm.vault_totp_new(label, issuer, now) as TotpShown,
+  vaultTotpShow: (_: Ctx, id: string) => wasm.vault_totp_show(id) as TotpShown,
+  vaultTotpCodes: (_: Ctx, nowMs: number) => wasm.vault_totp_codes(nowMs) as TotpCode[],
+  vaultRsaSave: (_: Ctx, handle: number, name: string, now: number) => wasm.vault_rsa_save(handle, name, now),
+  vaultRsaOpen: (_: Ctx, id: string) => wasm.vault_rsa_open(id),
+  qrMatrix: (_: Ctx, text: string) => wasm.qr_matrix(text) as QrMatrix,
 };
 
 export type Handlers = typeof handlers;

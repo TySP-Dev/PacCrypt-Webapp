@@ -13,8 +13,10 @@ pub mod engine;
 pub mod error;
 pub mod kdf;
 pub mod password;
+pub mod qr;
 pub mod rsa_hybrid;
 pub mod stream;
+pub mod totp;
 pub mod util;
 pub mod xchacha;
 

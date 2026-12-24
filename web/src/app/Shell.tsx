@@ -1,4 +1,5 @@
 import { lockNow } from '../account/profile';
+import { startCodes } from '../features/vault/codes';
 import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useNav, type Tab } from '../state/nav';
 import { useToasts } from '../state/toasts';
@@ -27,6 +28,7 @@ export function Shell({ extraCommands = [] }: { extraCommands?: Command[] }) {
   const toasts = useToasts((s) => s.toasts);
   const focus = useNav((s) => s.focus);
   useShortcuts();
+  useEffect(startCodes, []);
 
   const commands = useMemo(
     () => [
