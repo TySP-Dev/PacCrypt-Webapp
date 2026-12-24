@@ -25,8 +25,9 @@ import {
 } from '../../account/profile';
 import { usePlatform, isMember } from '../../patchwork/store';
 import { toast } from '../../state/toasts';
+import { Face, Pix } from '../../components/Pix';
+import { FACES } from '../../components/pix-art';
 
-const EMOJIS = ['🦊', '👾', '🍒', '👻', '🐙', '🛸'];
 const ACCENTS = ['#ffd400', '#22f3ff', '#ff3ea5', '#39ff88', '#a78bfa', '#ff8a3d'];
 const AUTOLOCK = [1, 5, 10, 15, 30, 60];
 const SLOT_COLORS: Record<string, string> = {
@@ -102,19 +103,22 @@ function ProfileHead() {
             role="radio"
             aria-checked={!f.avatarEmoji}
             onClick={() => void setField('avatarEmoji', null)}
-            title="Patchwork avatar"
+            aria-label="Patchwork avatar"
+            data-tip="Your Patchwork avatar"
           >
             PW
           </button>
-          {EMOJIS.map((e) => (
+          {Object.entries(FACES).map(([e, face]) => (
             <button
               key={e}
               className={f.avatarEmoji === e ? 'on' : ''}
               role="radio"
               aria-checked={f.avatarEmoji === e}
               onClick={() => void setField('avatarEmoji', e)}
+              aria-label={face.name}
+              data-tip={face.name}
             >
-              {e}
+              <Face id={e} />
             </button>
           ))}
         </div>
@@ -132,7 +136,9 @@ function Preferences() {
         <span className="dim">syncs to all your devices</span>
       </div>
       <div className="set" style={{ borderTop: 0 }}>
-        <span className="e">🎨</span>
+        <span className="e">
+          <Pix id="palette" size={24} />
+        </span>
         <div className="grow">
           <b>Accent colour</b>
           <span>Arcade Pocket design</span>
@@ -158,7 +164,9 @@ function Preferences() {
         </div>
       </div>
       <div className="set">
-        <span className="e">🌀</span>
+        <span className="e">
+          <Pix id="motion" size={24} />
+        </span>
         <div className="grow">
           <b>Reduce motion</b>
           <span>Turns off scramble, orbit and glow animations</span>
@@ -272,7 +280,7 @@ function Security() {
             <br />
             KEY
             <br />
-            🔒
+            <Pix id="lock" size={24} />
           </div>
         </div>
         <div className="keymap">
@@ -297,7 +305,9 @@ function Security() {
       </div>
 
       <div className="set">
-        <span className="e">⏲️</span>
+        <span className="e">
+          <Pix id="clock" size={24} />
+        </span>
         <div className="grow">
           <b>Auto-lock (minutes)</b>
           <span>Also locks 30 s after the tab is hidden · Esc ×3 locks at once</span>
@@ -318,7 +328,9 @@ function Security() {
       </div>
 
       <div className="set">
-        <span className="e">🔢</span>
+        <span className="e">
+          <Pix id="digits" size={24} />
+        </span>
         <div className="grow">
           <b>Quick unlock with PIN</b>
           <span>
@@ -379,7 +391,9 @@ function Security() {
       )}
 
       <div className="set">
-        <span className="e">🧾</span>
+        <span className="e">
+          <Pix id="receipt" size={24} />
+        </span>
         <div className="grow">
           <b>Recovery code</b>
           <span>Resets a forgotten passphrase. Hold to make a new one; the old one stops working</span>
@@ -401,7 +415,9 @@ function Security() {
       </div>
 
       <div className="set">
-        <span className="e">🔑</span>
+        <span className="e">
+          <Pix id="key" size={24} />
+        </span>
         <div className="grow">
           <b>Change passphrase</b>
           <span>Renews your keys and recovery code. Other devices will ask for the new one</span>
@@ -497,7 +513,12 @@ function Devices() {
       )}
       {devices.map((d, i) => (
         <div key={d.id} className="set" style={i === 0 ? { borderTop: 0 } : undefined}>
-          <span className="e">{/Phone|Android/.test(d.name) ? '📱' : /iPad/.test(d.name) ? '📟' : '💻'}</span>
+          <span className="e">
+            <Pix
+              id={/Phone|Android/.test(d.name) ? 'phone' : /iPad/.test(d.name) ? 'tablet' : 'laptop'}
+              size={24}
+            />
+          </span>
           <div className="grow">
             <b>{d.name}</b>
             <span>Quick unlock on · last unlock {ago(d.lastUnlock || d.added)}</span>
@@ -530,7 +551,13 @@ function Storage() {
                 <code>{SECTION[n]}</code>
                 <br />
                 <span className={`lk${n === 'keyring' ? ' h' : ''}`}>
-                  {b ? '🔒 encrypted' : 'nothing yet'}
+                  {b ? (
+                    <>
+                      <Pix id="lock" /> encrypted
+                    </>
+                  ) : (
+                    'nothing yet'
+                  )}
                 </span>
               </div>
               <div className="bar">
@@ -627,14 +654,14 @@ function Backup() {
           id="backupExport"
           onClick={() => setMode(mode === 'export' ? null : 'export')}
         >
-          ⬇ Export backup
+          <Pix id="down" /> Export backup
         </button>
         <button
           className="btn ghost"
           id="backupImport"
           onClick={() => setMode(mode === 'import' ? null : 'import')}
         >
-          ⬆ Import
+          <Pix id="up" /> Import
         </button>
       </div>
       {mode === 'export' && (
@@ -743,7 +770,9 @@ function ActivityLog() {
     <div className="glass card" id="logcard">
       <div className="hdr">
         <h3>Private activity log</h3>
-        <span className="pill vio">🔒 only you</span>
+        <span className="pill vio">
+          <Pix id="lock" /> only you
+        </span>
       </div>
       <div data-rui="LogsExplorer">
         <div className="logtools">
@@ -816,7 +845,9 @@ function Privacy() {
         <h3 style={{ color: 'var(--red)' }}>Privacy</h3>
       </div>
       <div className="set" style={{ borderTop: 0 }}>
-        <span className="e">📜</span>
+        <span className="e">
+          <Pix id="scroll" size={24} />
+        </span>
         <div className="grow">
           <b>Private activity history</b>
           <span>Encrypted. Never message text, passwords or file names</span>
@@ -833,7 +864,9 @@ function Privacy() {
         </label>
       </div>
       <div className="set">
-        <span className="e">🧹</span>
+        <span className="e">
+          <Pix id="broom" size={24} />
+        </span>
         <div className="grow">
           <b>Wipe this device</b>
           <span>
@@ -848,7 +881,9 @@ function Privacy() {
       </div>
       {backend === 'cloud' && (
         <div className="set">
-          <span className="e">🗑️</span>
+          <span className="e">
+            <Pix id="trash" size={24} />
+          </span>
           <div className="grow">
             <b>Delete all my PacCrypt data</b>
             <span>Deletes everything PacCrypt keeps in your Patchwork saves. There is no undo</span>

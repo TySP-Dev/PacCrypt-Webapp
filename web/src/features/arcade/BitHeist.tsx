@@ -5,6 +5,8 @@ import { onLock } from '../../state/session';
 import { H, W, newGame, step, steer, type Dir, type Game } from './game';
 import { drawBoard, drawFrame } from './draw';
 import { isMuted, play, setMuted, wakeAudio } from './sound';
+import { Pix } from '../../components/Pix';
+import type { PixName } from '../../components/pix-art';
 
 const KEYS: Record<string, Dir> = {
   ArrowUp: 'up',
@@ -160,7 +162,7 @@ export default function BitHeist({ onOver }: { onOver: (score: number, level: nu
     steer(game.current, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up');
   };
 
-  const pad = (d: Dir, label: string, icon: string) => (
+  const pad = (d: Dir, label: string, icon: PixName) => (
     <button
       className="btn sm ghost"
       aria-label={label}
@@ -172,7 +174,7 @@ export default function BitHeist({ onOver }: { onOver: (score: number, level: nu
       }}
       onClick={() => steer(game.current, d)}
     >
-      {icon}
+      <Pix id={icon} />
     </button>
   );
 
@@ -185,8 +187,13 @@ export default function BitHeist({ onOver }: { onOver: (score: number, level: nu
         <span className="small">
           Level <b id="arcLevel">{hud.level}</b>
         </span>
-        <span className="small" aria-label={`${hud.lives} lives`}>
-          Keys <b id="arcLives">{'🔑'.repeat(Math.max(0, hud.lives))}</b>
+        <span className="small lives" role="img" aria-label={`${hud.lives} lives`}>
+          Keys{' '}
+          <b id="arcLives">
+            {Array.from({ length: Math.max(0, hud.lives) }, (_, i) => (
+              <Pix key={i} id="key" size={24} />
+            ))}
+          </b>
         </span>
       </div>
       <div
@@ -206,10 +213,10 @@ export default function BitHeist({ onOver }: { onOver: (score: number, level: nu
         />
       </div>
       <div className="row wrap" style={{ justifyContent: 'center', marginTop: 10, gap: 6 }} id="arcPad">
-        {pad('left', 'Left', '◀')}
-        {pad('up', 'Up', '▲')}
-        {pad('down', 'Down', '▼')}
-        {pad('right', 'Right', '▶')}
+        {pad('left', 'Left', 'left')}
+        {pad('up', 'Up', 'north')}
+        {pad('down', 'Down', 'south')}
+        {pad('right', 'Right', 'right')}
       </div>
       <div className="row wrap" style={{ justifyContent: 'center', marginTop: 10 }}>
         {hud.phase === 'over' ? (
@@ -235,7 +242,7 @@ export default function BitHeist({ onOver }: { onOver: (score: number, level: nu
             setMute(!muted);
           }}
         >
-          {muted ? '🔇 Sound off' : '🔊 Sound on'}
+          <Pix id={muted ? 'mute' : 'sound'} /> {muted ? 'Sound off' : 'Sound on'}
         </button>
       </div>
     </div>

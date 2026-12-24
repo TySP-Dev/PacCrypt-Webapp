@@ -24,7 +24,7 @@ export async function hold(page: Page, target: Locator) {
 
 /** Waits until every edit has been sealed and written. */
 export async function synced(page: Page) {
-  await expect(page.locator('#syncChip')).toHaveAttribute('title', 'Synced', { timeout: 15_000 });
+  await expect(page.locator('#syncChip')).toHaveAttribute('data-status', 'Synced', { timeout: 15_000 });
 }
 
 /** Locks, which also writes anything still pending. */

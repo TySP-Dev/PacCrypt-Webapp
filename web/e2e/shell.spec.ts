@@ -74,3 +74,24 @@ test('account switch locks the app', async ({ page }) => {
   await expect(page.locator('#lock')).toBeVisible();
   await expect(page.locator('#lock')).toContainText('Account changed');
 });
+
+test('hover tips are themed, reachable by keyboard and never the browser’s own', async ({ page }, info) => {
+  await openApp(page);
+  const tip = page.locator('#tip');
+  if (info.project.name === 'desktop') {
+    await page.locator('#lockBtn').hover();
+    await expect(tip).toHaveText(/Lock now/);
+    const box = (await tip.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await page.keyboard.press('Escape');
+    await expect(tip).toHaveCount(0);
+  }
+  await page.locator('#cmdBtn').focus();
+  await page.keyboard.press('Tab');
+  await expect(tip).toHaveText('Report a bug');
+  await expect(page.locator('#bugBtn')).toHaveAttribute('aria-describedby', 'tip');
+  for (const t of ['home', 'vault', 'share', 'tools', 'me'] as const) {
+    await openTab(page, t);
+    await expect(page.locator('#root [title]')).toHaveCount(0);
+  }
+});

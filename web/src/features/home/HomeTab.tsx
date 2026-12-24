@@ -6,6 +6,8 @@ import { clearDraft, type Draft } from '../../account/drafts';
 import { deviceId, deviceName } from '../../account/device';
 import { ago } from '../../app/download';
 import { Avatar } from '../../app/TopBar';
+import { Pix } from '../../components/Pix';
+import type { PixName } from '../../components/pix-art';
 
 function greeting(d = new Date()) {
   const h = d.getHours();
@@ -15,7 +17,7 @@ function greeting(d = new Date()) {
 interface Tool {
   id: string;
   label: string;
-  icon: string;
+  icon: PixName;
   color: string;
   tab: Tab;
   focus?: string | null;
@@ -27,20 +29,27 @@ export const PIN_TOOLS: Tool[] = [
   {
     id: 'codes',
     label: 'Codes',
-    icon: '⏱',
+    icon: 'clock',
     color: 'var(--yellow)',
     tab: 'vault',
     focus: null,
     pane: 'codes',
   },
-  { id: 'encrypt', label: 'Encrypt', icon: '🔐', color: 'var(--cyan)', tab: 'tools', focus: 't-text' },
-  { id: 'share', label: 'Share', icon: '💬', color: 'var(--magenta)', tab: 'share' },
-  { id: 'passwords', label: 'Passwords', icon: '✨', color: 'var(--green)', tab: 'tools', focus: 't-pass' },
-  { id: 'files', label: 'Files', icon: '🗂️', color: 'var(--cyan)', tab: 'tools', focus: 't-files' },
+  { id: 'encrypt', label: 'Encrypt', icon: 'lock', color: 'var(--cyan)', tab: 'tools', focus: 't-text' },
+  { id: 'share', label: 'Share', icon: 'chat', color: 'var(--magenta)', tab: 'share' },
+  {
+    id: 'passwords',
+    label: 'Passwords',
+    icon: 'spark',
+    color: 'var(--green)',
+    tab: 'tools',
+    focus: 't-pass',
+  },
+  { id: 'files', label: 'Files', icon: 'files', color: 'var(--cyan)', tab: 'tools', focus: 't-files' },
   {
     id: 'logins',
     label: 'Logins',
-    icon: '🔑',
+    icon: 'key',
     color: 'var(--yellow)',
     tab: 'vault',
     focus: null,
@@ -49,22 +58,22 @@ export const PIN_TOOLS: Tool[] = [
   {
     id: 'notes',
     label: 'Notes',
-    icon: '📝',
+    icon: 'note',
     color: 'var(--magenta)',
     tab: 'vault',
     focus: null,
     pane: 'notes',
   },
-  { id: 'arcade', label: 'Arcade', icon: '🕹️', color: 'var(--yellow)', tab: 'tools', focus: 't-arcade' },
+  { id: 'arcade', label: 'Arcade', icon: 'stick', color: 'var(--yellow)', tab: 'tools', focus: 't-arcade' },
 ];
 
-const KIND_ICON: Record<string, string> = {
-  unlock: '🔓',
-  security: '🛡️',
-  backup: '💾',
-  vault: '🔑',
-  share: '📦',
-  encrypt: '🔐',
+const KIND_ICON: Record<string, PixName> = {
+  unlock: 'unlock',
+  security: 'shield',
+  backup: 'disk',
+  vault: 'key',
+  share: 'box',
+  encrypt: 'lock',
 };
 
 function Pinned() {
@@ -101,9 +110,11 @@ function Pinned() {
             className="tile"
             style={{ '--c': t.color } as React.CSSProperties}
             onClick={() => (edit ? left(i) : go(t.tab, t.focus ?? null, t.pane))}
-            title={edit ? 'Move left' : undefined}
+            data-tip={edit ? 'Move left' : undefined}
           >
-            <span className="ti">{t.icon}</span>
+            <span className="ti">
+              <Pix id={t.icon} size={24} />
+            </span>
             {t.label}
           </button>
         ))}
@@ -122,7 +133,7 @@ function Pinned() {
               aria-pressed={ids.includes(t.id)}
               onClick={() => toggle(t.id)}
             >
-              {t.icon} {t.label}
+              <Pix id={t.icon} /> {t.label}
             </button>
           ))}
           <span className="tiny dim">Tap a pinned tile to move it left.</span>
@@ -141,11 +152,15 @@ function Drafts() {
     <div className="glass card" id="draftsCard">
       <div className="hdr">
         <h3>Continue where you left off</h3>
-        <span className="pill vio">🔒 drafts</span>
+        <span className="pill vio">
+          <Pix id="lock" /> drafts
+        </span>
       </div>
       {drafts.map(([k, d]) => (
         <div className="sub draft" key={k}>
-          <div className="ic">✉️</div>
+          <div className="ic">
+            <Pix id="mail" size={24} />
+          </div>
           <div className="grow">
             <b>{d.title}</b>
             <div className="dim small">
@@ -161,7 +176,7 @@ function Drafts() {
             aria-label={`Discard draft: ${d.title}`}
             onClick={() => clearDraft(k)}
           >
-            ✕
+            <Pix id="cross" />
           </button>
         </div>
       ))}
@@ -177,15 +192,17 @@ function Recent() {
     <div className="glass card">
       <div className="hdr">
         <h3>Recent activity</h3>
-        <span className={`pill ${on ? 'ok' : ''}`} title="Stored encrypted. Only you can read it">
-          ● Private history · {on ? 'on' : 'off'}
+        <span className={`pill ${on ? 'ok' : ''}`} data-tip="Stored encrypted. Only you can read it">
+          <Pix id="dot" /> Private history · {on ? 'on' : 'off'}
         </span>
       </div>
       {history.length ? (
         <ul className="acts">
           {history.slice(0, 5).map((h) => (
             <li key={h.id}>
-              <span className="e">{KIND_ICON[String(h.kind)] ?? '•'}</span>
+              <span className="e">
+                <Pix id={KIND_ICON[String(h.kind)] ?? 'dot'} size={24} />
+              </span>
               <span>{String(h.text ?? '')}</span>
               <span className="t">{ago(Number(h.at ?? h.updatedAt))}</span>
             </li>
@@ -227,14 +244,18 @@ function Devices() {
       <div className="devs">
         {!devices.some((d) => d.id === me) && (
           <div className="dev">
-            <div className="g">💻</div>
+            <div className="g">
+              <Pix id="laptop" size={24} />
+            </div>
             <b>{deviceName()}</b>
             <span>this device · now</span>
           </div>
         )}
         {devices.map((d) => (
           <div className="dev" key={d.id}>
-            <div className="g">{/iPhone|Android/.test(d.name) ? '📱' : '💻'}</div>
+            <div className="g">
+              <Pix id={/iPhone|Android/.test(d.name) ? 'phone' : 'laptop'} size={24} />
+            </div>
             <b>{d.name}</b>
             <span>{d.id === me ? 'this device · PIN on' : `PIN on · ${ago(d.lastUnlock || d.added)}`}</span>
           </div>
@@ -283,8 +304,7 @@ export default function HomeTab() {
           <h2>
             <span className="nick" id="helloName">
               {name}
-            </span>{' '}
-            <span style={{ textShadow: 'none' }}>👾</span>
+            </span>
           </h2>
           <div className="dim small" style={{ marginTop: 4 }}>
             Everything here was decrypted on this device just now.

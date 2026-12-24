@@ -148,7 +148,7 @@ export function EncryptTool({
             role="radio"
             aria-checked={alg === a.id}
             className={alg === a.id ? 'on' : ''}
-            title={a.note}
+            data-tip={a.note}
             onClick={() => setAlg(a.id)}
             data-alg={a.id}
           >

@@ -8,16 +8,21 @@ import { isMember, usePlatform } from '../patchwork/store';
 import { useNav } from '../state/nav';
 import { ago, fmtBytes } from './download';
 import { Avatar } from './TopBar';
+import { Pix } from '../components/Pix';
+import type { PixName } from '../components/pix-art';
 
 /** One line in a side panel. It is a button when it leads somewhere. */
 function Row({
   icon,
+  initials,
   color,
   title,
   sub,
   onClick,
 }: {
-  icon: string;
+  icon?: PixName;
+  /** Letters to show in place of an icon. */
+  initials?: string;
   color: string;
   title: string;
   sub: string;
@@ -26,7 +31,7 @@ function Row({
   const body = (
     <>
       <span className="ic" aria-hidden="true" style={{ background: color }}>
-        {icon}
+        {icon ? <Pix id={icon} size={24} /> : initials}
       </span>
       <span className="grow">
         <span className="n">{title}</span>
@@ -111,10 +116,10 @@ function Contacts() {
           return (
             <Row
               key={c.id}
-              icon={String(c.username).slice(0, 2).toUpperCase()}
+              initials={String(c.username).slice(0, 2).toUpperCase()}
               color="var(--cyan)"
               title={`@${String(c.username)}`}
-              sub={`${c.pending ? 'Key changed, check it' : c.verified ? 'Verified ✓' : 'Not verified yet'}${at ? ` · ${at}` : ''}`}
+              sub={`${c.pending ? 'Key changed, check it' : c.verified ? 'Verified' : 'Not verified yet'}${at ? ` · ${at}` : ''}`}
               onClick={() => go('share', 'chatShare')}
             />
           );
@@ -147,7 +152,7 @@ function RecentNotes() {
           .map((n) => (
             <Row
               key={n.id}
-              icon="✎"
+              icon="note"
               color="var(--magenta)"
               title={String(n.title || 'Untitled')}
               sub={`edited ${ago(n.updatedAt)}`}
@@ -171,21 +176,21 @@ function QuickTools() {
         <h3>Quick tools</h3>
       </div>
       <Row
-        icon="🔐"
+        icon="lock"
         color="var(--cyan)"
         title="Encrypt text"
         sub="Lock a message with a password"
         onClick={() => go('tools', 't-text')}
       />
       <Row
-        icon="✨"
+        icon="spark"
         color="var(--green)"
         title="Make a password"
         sub="Strong, random and ready to save"
         onClick={() => go('tools', 't-pass')}
       />
       <Row
-        icon="📦"
+        icon="box"
         color="var(--yellow)"
         title="Share a file"
         sub="With anyone, through a link or file"
@@ -228,7 +233,9 @@ function ProfileCard() {
         )}
       </div>
       <div className="row wrap" style={{ justifyContent: 'center', marginTop: 12, gap: 8 }}>
-        <span className="pill ok">🔓 Unlocked</span>
+        <span className="pill ok">
+          <Pix id="unlock" /> Unlocked
+        </span>
         <button className="pill" onClick={() => void lockNow()}>
           Lock now
         </button>
@@ -277,7 +284,7 @@ function Protection() {
       {steps.map((s) => (
         <Row
           key={s.title}
-          icon={s.done ? '✓' : '!'}
+          icon={s.done ? 'check' : 'bang'}
           color={s.done ? 'var(--green)' : 'var(--orange)'}
           title={s.title}
           sub={s.done ? s.yes : s.no}
@@ -305,7 +312,7 @@ function Shares() {
       {waiting.slice(0, 3).map((s) => (
         <Row
           key={s.id}
-          icon="📦"
+          icon="box"
           color="var(--yellow)"
           title={String(s.label || s.shareId)}
           sub="Release code ready to hand out"
@@ -328,11 +335,11 @@ function SavedOn() {
         <h3>Saved to</h3>
         <span className={`pill ${cloud ? 'ok' : 'warn'}`}>{cloud ? 'Patchwork' : 'this browser'}</span>
       </div>
-      <Row icon="💻" color="var(--cyan)" title={deviceName()} sub="this device · now" />
+      <Row icon="laptop" color="var(--cyan)" title={deviceName()} sub="this device · now" />
       {others.slice(0, 2).map((d) => (
         <Row
           key={d.id}
-          icon="📱"
+          icon="phone"
           color="var(--green)"
           title={d.name}
           sub={`last used ${ago(d.lastUnlock || d.added)}`}

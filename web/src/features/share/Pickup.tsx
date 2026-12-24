@@ -5,6 +5,7 @@ import type { ShareMeta } from '../../crypto/types';
 import { fmtBytes, pickFile, saveBlob } from '../../app/download';
 import { Icon } from '../../app/Sprite';
 import { fmtExpiry } from './fragment';
+import { Pix } from '../../components/Pix';
 
 type Source = { kind: 'link'; fragment: string } | { kind: 'file'; file: File };
 
@@ -25,7 +26,9 @@ function Envelope({ meta }: { meta: ShareMeta }) {
       <div className="env-back" />
       <div className="env-letter">
         <span className="tiny dim">share {meta.shareId}</span>
-        <b>{meta.kind === 'text' ? '✉️ a message' : `📄 ${meta.name}`}</b>
+        <b>
+          <Pix id={meta.kind === 'text' ? 'mail' : 'doc'} /> {meta.kind === 'text' ? 'a message' : meta.name}
+        </b>
         {fmtBytes(meta.size)} · from {meta.sender || 'someone'}
       </div>
       <svg className="env-front" viewBox="0 0 230 132" preserveAspectRatio="none">
@@ -257,7 +260,9 @@ export function Pickup({ initial }: { initial?: string | null }) {
                 <div className="meta-box" style={{ display: 'block' }} id="pkMeta">
                   <Envelope meta={meta} />
                   <div className="row wrap" style={{ gap: 12 }}>
-                    <span style={{ fontSize: 24 }}>{meta.kind === 'text' ? '✉️' : '📄'}</span>
+                    <span style={{ color: 'var(--yellow)' }}>
+                      <Pix id={meta.kind === 'text' ? 'mail' : 'doc'} size={36} />
+                    </span>
                     <div className="grow" style={{ minWidth: 150 }}>
                       <b>{meta.kind === 'text' ? 'A private message' : meta.name}</b>
                       <div className="tiny dim">
@@ -361,7 +366,7 @@ export function Pickup({ initial }: { initial?: string | null }) {
               )}
               {step === 4 && (
                 <div className="meta-box" style={{ display: 'block' }} id="pkDone">
-                  ✅ {doneMsg}
+                  <Pix id="check" /> {doneMsg}
                   {text !== null && (
                     <pre className="out" id="pkText" style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>
                       {text}

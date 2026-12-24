@@ -8,6 +8,7 @@ import { copyText } from '../../app/clipboard';
 import { unlock as unlockAchievement } from '../../app/rewards';
 import { useNav } from '../../state/nav';
 import { setEncryptKey } from './keyHandoff';
+import { Pix } from '../../components/Pix';
 
 export function rsaItems(items: Item[]) {
   return items.filter((i) => i.type === 'rsa');
@@ -106,14 +107,16 @@ export function Keys({ q }: { q: string }) {
         </p>
       )}
       {!items.length && !busy && (
-        <EmptyState icon="🗝️" title="No keys yet" action="+ Make a key" onAction={() => void generate()}>
+        <EmptyState icon="key" title="No keys yet" action="+ Make a key" onAction={() => void generate()}>
           With an RSA key, people can encrypt text for you without sharing a password.
         </EmptyState>
       )}
       <ul className="list" id="keys">
         {items.map((it) => (
           <li key={it.id}>
-            <span className="ic">🗝️</span>
+            <span className="ic">
+              <Pix id="key" size={24} />
+            </span>
             <div className="grow">
               <div className="n">{String(it.name)}</div>
               <div className="u">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNav } from '../state/nav';
 import type { Command } from './commands';
 import { Icon } from './Sprite';
+import { Pix } from '../components/Pix';
 
 /** CommandK: ⌘K / Ctrl+K palette. Arrow keys move, Enter runs, Esc closes. */
 export function CommandPalette({ commands }: { commands: Command[] }) {
@@ -93,7 +94,9 @@ export function CommandPalette({ commands }: { commands: Command[] }) {
                   onMouseEnter={() => setSel(i)}
                   onClick={() => run(c)}
                 >
-                  <span className="ce">{c.emoji}</span>
+                  <span className="ce">
+                    <Pix id={c.icon} size={24} />
+                  </span>
                   <span>{c.name}</span>
                   {c.key && <kbd>{c.key}</kbd>}
                 </li>

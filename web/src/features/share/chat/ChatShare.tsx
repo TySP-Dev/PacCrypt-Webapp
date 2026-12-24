@@ -26,6 +26,7 @@ import {
   type ChatMsg,
 } from './service';
 import { acceptOffer, clearTransfer, declineOffer, sendLive, useTransfers } from './transfer';
+import { Pix } from '../../../components/Pix';
 
 const toB64url = (u: Uint8Array) => {
   let s = '';
@@ -59,7 +60,9 @@ export function ChatShare() {
       <div className="glass card m" id="chatShare">
         <div className="gate" style={{ position: 'static' }}>
           <div>
-            <div className="e">💬</div>
+            <div className="e">
+              <Pix id="chat" size={24} />
+            </div>
             <h3 style={{ margin: '6px 0' }}>Chat Share needs a Patchwork account</h3>
             <div className="small muted" style={{ marginBottom: 14 }}>
               Your identity keys are tied to your account and live in its encrypted vault, and messages travel
@@ -108,7 +111,9 @@ export function ChatShare() {
 
       {status === 'refused' || status === 'unavailable' ? (
         <div className="explain" id="chatGate" role="status">
-          <span>💬</span>
+          <span>
+            <Pix id="chat" size={24} />
+          </span>
           <div>
             {error}
             {status === 'refused' && (
@@ -143,12 +148,12 @@ export function ChatShare() {
               {friends.map((f) => {
                 const c = contacts.find((x) => x.username === f.username);
                 const sub = c?.pending
-                  ? { cls: 'x', t: '⚠ key changed' }
+                  ? { cls: 'x', i: 'warn' as const, t: 'key changed' }
                   : !c
-                    ? { cls: 'x', t: 'no key yet' }
+                    ? { cls: 'x', i: null, t: 'no key yet' }
                     : c.verified
-                      ? { cls: 'v', t: '✓ verified' }
-                      : { cls: '', t: '📌 key pinned' };
+                      ? { cls: 'v', i: 'check' as const, t: 'verified' }
+                      : { cls: '', i: 'pin' as const, t: 'key pinned' };
                 return (
                   <button
                     key={f.username}
@@ -163,7 +168,7 @@ export function ChatShare() {
                     <span className="grow">
                       @{f.username}
                       <small className={sub.cls}>
-                        {sub.t} · {f.presence.state}
+                        {sub.i && <Pix id={sub.i} />} {sub.t} · {f.presence.state}
                       </small>
                     </span>
                   </button>
@@ -309,7 +314,7 @@ function Conversation({ peer }: { peer: string }) {
         <b>@{peer}</b>
         {contact?.verified ? (
           <span className="tiny" style={{ color: 'var(--green)' }} id="verifiedTag">
-            safety number matched ✓
+            safety number matched <Pix id="check" />
           </span>
         ) : pub ? (
           <button className="pill" id="safetyBtn" onClick={() => void showSafety()}>
@@ -324,7 +329,9 @@ function Conversation({ peer }: { peer: string }) {
 
       {pending && (
         <div className="explain warn" id="keyChanged" role="alert">
-          <span>⚠️</span>
+          <span>
+            <Pix id="warn" size={24} />
+          </span>
           <div>
             <b>@{peer}&apos;s PacCrypt key changed.</b> This happens when they reset their profile, and also
             when someone is pretending to be them. Sending is paused until you decide. Check with them some
@@ -343,7 +350,9 @@ function Conversation({ peer }: { peer: string }) {
 
       {safety && (
         <div className="explain" id="safety">
-          <span>🔢</span>
+          <span>
+            <Pix id="digits" size={24} />
+          </span>
           <div>
             <div className="small" style={{ marginBottom: 6 }}>
               Compare these numbers with @{peer} in person or on a call. If they match, nobody is in the
@@ -418,7 +427,7 @@ function Conversation({ peer }: { peer: string }) {
           disabled={busy || !pub || !!pending || !text.trim() || tooMany}
           onClick={() => void send()}
         >
-          🔒 Send encrypted
+          <Pix id="lock" /> Send encrypted
         </ShinyButton>
         <button
           className="btn ghost"
@@ -426,7 +435,7 @@ function Conversation({ peer }: { peer: string }) {
           disabled={busy || !pub || !!pending}
           onClick={() => void sendFile()}
         >
-          📎 Small file
+          <Pix id="clip" /> Small file
         </button>
         <button
           className="btn ghost"
@@ -434,7 +443,7 @@ function Conversation({ peer }: { peer: string }) {
           disabled={busy || !pub || !!pending}
           onClick={() => void live()}
         >
-          📡 Live transfer
+          <Pix id="signal" /> Live transfer
         </button>
         <button
           className="btn ghost"
@@ -467,12 +476,14 @@ function Bubble({ m }: { m: ChatMsg }) {
   return (
     <div className={`bub ${m.mine ? 'out' : 'in'}`} data-msg={m.id}>
       {m.error ? (
-        <span style={{ color: 'var(--orange)' }}>⚠ {m.error}</span>
+        <span style={{ color: 'var(--orange)' }}>
+          <Pix id="warn" /> {m.error}
+        </span>
       ) : c?.kind === 'text' ? (
         <span style={{ whiteSpace: 'pre-wrap' }}>{c.text}</span>
       ) : c?.kind === 'file' ? (
         <span>
-          📎 <b>{c.name}</b> · {fmtBytes(Math.floor((c.data.length * 3) / 4))}{' '}
+          <Pix id="clip" /> <b>{c.name}</b> · {fmtBytes(Math.floor((c.data.length * 3) / 4))}{' '}
           <button
             className="pill"
             onClick={() =>
@@ -487,11 +498,11 @@ function Bubble({ m }: { m: ChatMsg }) {
         </span>
       ) : c?.kind === 'offer' ? (
         <span>
-          📡 Live transfer: <b>{c.name}</b>
+          <Pix id="signal" /> Live transfer: <b>{c.name}</b>
         </span>
       ) : null}
       <div className="meta">
-        🔒{' '}
+        <Pix id="lock" />{' '}
         {m.mine
           ? `sent as ${m.chunks} chat message${m.chunks === 1 ? '' : 's'}`
           : m.error
@@ -617,7 +628,9 @@ export function OpenPackage() {
       {out && (
         <div className="bub in" style={{ marginTop: 10, maxWidth: '100%' }} id="pacmsgOut">
           <span style={{ whiteSpace: 'pre-wrap' }}>{out.text}</span>
-          <div className="meta">🔒 from @{out.from} · signature ok</div>
+          <div className="meta">
+            <Pix id="lock" /> from @{out.from} · signature ok
+          </div>
         </div>
       )}
     </div>

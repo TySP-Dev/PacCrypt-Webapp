@@ -82,6 +82,8 @@ pnpm test:smoke | test:features | test:cyber | test:security | test:ui   # one s
 - `web/dev/__pw/sdk/v1/patchwork.js` is a **dev mock** of the SDK written from the docs. Two tabs with `?as=pixelfox` and `?as=ghostbyte` can chat through it. e2e tests inject it with `page.route`.
 - New worker calls go in `web/src/crypto/handlers.ts`; the UI calls them through the typed `crypto` client.
 - Crypto runs in a **web worker**. React receives only display data.
+- **No emojis in the UI.** Use `<Pix id="…" />` (12×12 grids in `web/src/components/pix-art.ts`; a unit test fails on any emoji). Saved avatars keep their old emoji as the key. The `🔑pck1.`/`🔒pc1.` chat prefixes are wire format, so leave them.
+- **Hover tips:** use `data-tip`, not `title` (`web/src/components/Tips.tsx`).
 - Give `useEffect` a block body: newer Chromium returns a Promise from `scrollIntoView`, and React then crashes calling it as a cleanup. Zustand selectors must not return a fresh `[]`/`{}` (use a constant).
 - CI is `.gitea/workflows/build-web-zip.yml`. It produces `web.zip` for Patchwork Dev Login, with guards (PLAN §10).
 

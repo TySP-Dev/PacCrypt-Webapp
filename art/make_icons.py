@@ -4,6 +4,7 @@
 
 art/achievements/<id>.svg  the pixel art, 32x32 cells, one path per colour
 web/public/icons/<id>.png  the same at 128x128, the size Patchwork uses; patchwork.json points at these
+art/icons/<name>.svg       the app's icons (web/src/components/pix-art.ts), for the README
 web/src/logo.svg           the mascot, also the browser tab icon
 """
 import re
@@ -277,7 +278,14 @@ def main():
     face = [list(r.replace("#", "Y")) for r in LOGO]
     face[8][4] = face[8][10] = "M"
     (ROOT / "web/src/logo.svg").write_text(svg(["".join(r) for r in face], COLOURS, "-1 0 17 17"))
-    print(len(ART), "badges")
+    icons = ROOT / "art/icons"
+    icons.mkdir(exist_ok=True)
+    source = (ROOT / "web/src/components/pix-art.ts").read_text().split("export type")[0]
+    found = re.findall(r"^  (\w+): `\n(.*?)`", source, re.S | re.M)
+    for name, art in found:
+        text = svg(art.split(), {"#": "#ff3ea5", "+": "#ff3ea566"}, "0 0 12 12")
+        (icons / f"{name}.svg").write_text(text)
+    print(len(ART), "badges,", len(found), "icons")
 
 
 if __name__ == "__main__":

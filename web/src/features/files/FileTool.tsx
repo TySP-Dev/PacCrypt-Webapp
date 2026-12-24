@@ -6,6 +6,8 @@ import { fmtBytes, pickFiles, saveBlob } from '../../app/download';
 import { recordEncrypt } from '../../app/rewards';
 import { logActivity } from '../../account/profile';
 import { useSettings } from '../../state/settings';
+import { Pix } from '../../components/Pix';
+import type { PixName } from '../../components/pix-art';
 
 interface Job {
   id: number;
@@ -16,14 +18,14 @@ interface Job {
   error?: string;
 }
 
-const ICON = (n: string) =>
+const ICON = (n: string): PixName =>
   /\.(png|jpe?g|gif|webp)$/i.test(n)
-    ? '🖼️'
+    ? 'image'
     : /\.(ogg|mp3|wav|flac)$/i.test(n)
-      ? '🎵'
+      ? 'music'
       : /\.(zip|7z|tar|gz)$/i.test(n)
-        ? '🗜️'
-        : '📄';
+        ? 'zip'
+        : 'doc';
 
 let nextId = 1;
 
@@ -157,7 +159,9 @@ export function FileTool() {
           add(Array.from(e.dataTransfer.files));
         }}
       >
-        <div className="e">🗂️</div>
+        <div className="e">
+          <Pix id="files" size={24} />
+        </div>
         <b>Drop files here or choose them</b>
         <div className="tiny">Encrypted on this device. Nothing is uploaded.</div>
       </button>
@@ -165,7 +169,9 @@ export function FileTool() {
         <ul className="list files" id="fileJobs" style={{ marginTop: 10 }}>
           {jobs.map((j) => (
             <li key={j.id} data-file={j.file.name}>
-              <span className="ic">{ICON(j.file.name)}</span>
+              <span className="ic">
+                <Pix id={ICON(j.file.name)} size={24} />
+              </span>
               <div className="grow">
                 <div className="n">
                   {j.result ? j.result.name : j.file.name}{' '}
@@ -195,7 +201,7 @@ export function FileTool() {
                   aria-label={`Remove ${j.file.name}`}
                   onClick={() => setJobs((js) => js.filter((x) => x.id !== j.id))}
                 >
-                  ✕
+                  <Pix id="cross" />
                 </button>
               )}
             </li>
@@ -216,7 +222,8 @@ export function FileTool() {
       </div>
       <div className="row wrap" style={{ marginTop: 10 }}>
         <button className="btn pri" id="fileRun" disabled={busy} onClick={() => void run()}>
-          {busy ? 'Working…' : mode === 'encrypt' ? '🔒 Encrypt files' : '🔓 Decrypt files'}
+          {!busy && <Pix id={mode === 'encrypt' ? 'lock' : 'unlock'} />}{' '}
+          {busy ? 'Working…' : mode === 'encrypt' ? 'Encrypt files' : 'Decrypt files'}
         </button>
         {results.length > 1 && (
           <button

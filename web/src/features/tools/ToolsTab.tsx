@@ -8,6 +8,7 @@ import { recordEncrypt } from '../../app/rewards';
 import { useProfile } from '../../account/profile';
 import { EncryptKeyActions } from '../vault/EncryptKeyActions';
 import { setPendingPassword } from '../vault/pending';
+import { Pix } from '../../components/Pix';
 
 export default function ToolsTab() {
   const go = useNav((s) => s.go);
@@ -26,28 +27,40 @@ export default function ToolsTab() {
           style={{ '--c': 'var(--cyan)' } as React.CSSProperties}
           onClick={() => go('tools', 't-text')}
         >
-          <span className="ti">🔐</span>Text
+          <span className="ti">
+            <Pix id="lock" size={24} />
+          </span>
+          Text
         </button>
         <button
           className="tile"
           style={{ '--c': 'var(--green)' } as React.CSSProperties}
           onClick={() => go('tools', 't-files')}
         >
-          <span className="ti">🗂️</span>Files
+          <span className="ti">
+            <Pix id="files" size={24} />
+          </span>
+          Files
         </button>
         <button
           className="tile"
           style={{ '--c': 'var(--magenta)' } as React.CSSProperties}
           onClick={() => go('tools', 't-pass')}
         >
-          <span className="ti">✨</span>Passwords
+          <span className="ti">
+            <Pix id="spark" size={24} />
+          </span>
+          Passwords
         </button>
         <button
           className="tile"
           style={{ '--c': 'var(--yellow)' } as React.CSSProperties}
           onClick={() => go('tools', 't-arcade')}
         >
-          <span className="ti">👾</span>Arcade
+          <span className="ti">
+            <Pix id="stick" size={24} />
+          </span>
+          Arcade
         </button>
       </div>
       <EncryptTool

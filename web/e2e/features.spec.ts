@@ -347,11 +347,13 @@ test('an edit whose save fails is kept, reported and saved once Patchwork is bac
       Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   });
   await addNote(page, 'Written offline', 'two');
-  await expect(page.locator('#syncChip')).toHaveAttribute('title', 'Not saved yet', { timeout: 15_000 });
+  await expect(page.locator('#syncChip')).toHaveAttribute('data-status', 'Not saved yet', {
+    timeout: 15_000,
+  });
   // Coming back to the tab must not claim everything is saved.
   await page.evaluate(() => void window.dispatchEvent(new Event('focus')));
   await page.waitForTimeout(1000);
-  await expect(page.locator('#syncChip')).not.toHaveAttribute('title', 'Synced');
+  await expect(page.locator('#syncChip')).not.toHaveAttribute('data-status', 'Synced');
   await page.evaluate(() => {
     const w = window as unknown as { Patchwork: { saves: Saves }; __save: Saves['save'] };
     w.Patchwork.saves.save = w.__save;
@@ -376,7 +378,7 @@ test('the status never says Synced while an edit is still being saved', async ({
     const save = w.Patchwork.saves.save;
     w.__seen = [];
     w.Patchwork.saves.save = async (slot, data) => {
-      const look = () => w.__seen.push(document.querySelector('#syncChip')!.getAttribute('title')!);
+      const look = () => w.__seen.push(document.querySelector('#syncChip')!.getAttribute('data-status')!);
       look();
       await new Promise((r) => setTimeout(r, 600));
       look();

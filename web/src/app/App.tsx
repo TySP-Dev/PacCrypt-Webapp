@@ -8,6 +8,7 @@ import { useSettings } from '../state/settings';
 import { detectProfile, hardLock, useProfile } from '../account/profile';
 import { startAutoLock } from '../account/autolock';
 import { CreateView, OfflineView, RecoveryShow, UnlockViews } from '../account/LockFlow';
+import { Tips } from '../components/Tips';
 import { Sprite } from './Sprite';
 import { Shell } from './Shell';
 import { LockScreen } from './LockScreen';
@@ -70,6 +71,7 @@ export function App() {
   return (
     <>
       <Sprite />
+      <Tips />
       <div className="bgfx" aria-hidden="true">
         <i />
         <i />

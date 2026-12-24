@@ -4,6 +4,7 @@ import type { PwScoreRow } from '../../patchwork/types';
 import { isMember, usePlatform } from '../../patchwork/store';
 import { useSettings } from '../../state/settings';
 import { BarsLoader } from '../../components/rui/effects';
+import { Pix } from '../../components/Pix';
 
 const BitHeist = lazy(() => import('./BitHeist'));
 
@@ -88,7 +89,8 @@ export function ArcadeCard() {
         <div>
           <h3 style={{ color: 'var(--yellow)' }}>Arcade · Bit Heist</h3>
           <div className="tiny dim" style={{ marginTop: 4 }}>
-            Grab every bit in the vault. Glitches guard it. A decryptor 🔐 turns them for a few seconds.
+            Grab every bit in the vault. Glitches guard it. A decryptor <Pix id="lock" /> turns them for a few
+            seconds.
           </div>
         </div>
         {!playing && (
@@ -100,7 +102,7 @@ export function ArcadeCard() {
               setPlaying(true);
             }}
           >
-            ▶ Play
+            <Pix id="right" /> Play
           </button>
         )}
       </div>
@@ -112,7 +114,9 @@ export function ArcadeCard() {
       )}
       {result && (
         <div className="explain" id="arcResult" role="status">
-          <span>🏆</span>
+          <span>
+            <Pix id="trophy" size={24} />
+          </span>
           <div>{result}</div>
         </div>
       )}

@@ -13,6 +13,7 @@ import { PixelText } from '../../theme/PixelText';
 import { Qr } from '../vault/Qr';
 import { spaced, useCodes } from '../vault/codes';
 import { fmtExpiry, shareBase } from './fragment';
+import { Pix } from '../../components/Pix';
 
 const DAY = 86_400_000;
 
@@ -124,7 +125,9 @@ export function PacShareSend() {
             if (f) setFile(f);
           }}
         >
-          <div className="e">📦</div>
+          <div className="e">
+            <Pix id="box" size={24} />
+          </div>
           <b>Drop a file or choose one</b>
           <div className="tiny">
             {file ? `${file.name} · ${fmtBytes(file.size)} selected` : 'Up to 256 MB'}
@@ -179,7 +182,9 @@ export function PacShareSend() {
         />
       </div>
       <div className="set" style={{ borderTop: 0, marginTop: 4 }}>
-        <span className="e">🔑</span>
+        <span className="e">
+          <Pix id="key" size={24} />
+        </span>
         <div className="grow">
           <b>Require release code</b>
           <span>
@@ -204,7 +209,9 @@ export function PacShareSend() {
         </div>
       )}
       <div className="set">
-        <span className="e">⏱</span>
+        <span className="e">
+          <Pix id="clock" size={24} />
+        </span>
         <div className="grow">
           <b>Also require an authenticator code</b>
           <span>
@@ -224,7 +231,9 @@ export function PacShareSend() {
         </label>
       </div>
       <div className="set">
-        <span className="e">📅</span>
+        <span className="e">
+          <Pix id="calendar" size={24} />
+        </span>
         <div className="grow">
           <b>Expires</b>
           <span>PacCrypt won't open the share after this. It can't be changed later</span>
@@ -251,7 +260,7 @@ export function PacShareSend() {
           disabled={busy}
           onClick={() => void build()}
         >
-          {busy ? 'Encrypting…' : '🔗 Create share'}
+          {!busy && <Pix id="link" />} {busy ? 'Encrypting…' : 'Create share'}
         </button>
       </div>
       {err && (
@@ -366,7 +375,7 @@ function ShareRow({ it }: { it: Item }) {
       </div>
       {!revoked && otp && (
         <div className="sotp">
-          ⏱ Authenticator code{' '}
+          <Pix id="clock" /> Authenticator code{' '}
           <span className={`code${otp.remaining <= 5 ? ' warn' : ''}`} data-share-otp>
             {spaced(otp.code)}
           </span>
@@ -430,7 +439,9 @@ export function MyShares() {
     <>
       <div className="hdr" style={{ margin: '20px 0 10px' }}>
         <h3 style={{ color: 'var(--yellow)' }}>My shares</h3>
-        <span className="pill vio">🔒 {cloud ? 'synced' : 'this device only'}</span>
+        <span className="pill vio">
+          <Pix id="lock" /> {cloud ? 'synced' : 'this device only'}
+        </span>
       </div>
       <div id="shares">
         {shares.length === 0 && (

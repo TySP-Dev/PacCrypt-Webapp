@@ -183,7 +183,12 @@ export function Logins({ q }: { q: string }) {
         />
       )}
       {!items.length && !editing && !q && (
-        <EmptyState icon="🔑" title="No logins yet" action="+ Add a login" onAction={() => setEditing('new')}>
+        <EmptyState
+          icon="key"
+          title="No logins yet"
+          action="+ Add a login"
+          onAction={() => setEditing('new')}
+        >
           Keep usernames and passwords here, or save one straight from the password generator.
         </EmptyState>
       )}

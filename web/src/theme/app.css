@@ -358,3 +358,108 @@ input[type='range'] {
   word-break: normal;
   overflow-wrap: anywhere;
 }
+/* PacCrypt's pixel icons (components/pix-art.ts) */
+svg.pix {
+  flex: none;
+  vertical-align: -0.12em;
+  shape-rendering: crispEdges;
+}
+.lives,
+.lives b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lives b {
+  color: var(--yellow);
+}
+.ci .ce {
+  width: 24px;
+}
+.ci .ce svg {
+  display: block;
+}
+svg.pix.face {
+  display: block;
+  width: 58%;
+  height: 58%;
+  margin: auto;
+}
+.tile .ti {
+  color: var(--c);
+}
+.draft .ic,
+.acts .e,
+.set .e,
+.dev .g,
+.ci .ce,
+.explain > span:first-child {
+  color: var(--cyan);
+}
+.drop .e,
+.empty-state .ei {
+  color: var(--yellow);
+}
+.explain.warn > span:first-child {
+  color: var(--orange);
+}
+.empty-state .ei svg {
+  display: block;
+  margin: 0 auto;
+}
+/* Hover tips (components/Tips.tsx), and the dock's own */
+.dock .nitip {
+  border: 2px solid var(--yellow);
+  border-radius: 9px;
+  background: #070a22;
+  box-shadow: 0 0 14px rgba(255, 212, 0, 0.28);
+}
+.tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  text-wrap: balance;
+  padding: 7px 11px;
+  border: 2px solid var(--yellow);
+  border-radius: 9px;
+  background: #070a22;
+  color: #eef1ff;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  box-shadow:
+    0 0 14px rgba(255, 212, 0, 0.28),
+    0 8px 20px rgba(0, 0, 0, 0.6);
+  animation: tip-in 0.12s steps(3);
+}
+/* A stepped pixel pointer, and an unseen strip that bridges the gap to the element. */
+.tip::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--nub, 50%) - 8px);
+  bottom: 100%;
+  width: 12px;
+  height: 6px;
+  background: var(--yellow);
+  clip-path: polygon(33% 0, 67% 0, 67% 50%, 100% 50%, 100% 100%, 0 100%, 0 50%, 33% 50%);
+}
+.tip::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+  z-index: -1;
+}
+.tip[data-side='above']::before {
+  bottom: auto;
+  top: 100%;
+  transform: scaleY(-1);
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}

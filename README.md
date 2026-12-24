@@ -7,21 +7,21 @@
 Encrypt anything. Keep your codes, logins and notes in a vault only you can open.<br>
 Share secrets that stay locked until **you** say so. Then go raid a vault in **Bit Heist**.
 
-**[▶ Play it on Patchwork](https://patchworklabs.app/games/paccrypt)** · [See it](#-see-it) · [How it stays private](#-how-it-stays-private) · [Build it](#develop)
+<img src="art/icons/stick.svg" width="24" alt=""> **[Play it on Patchwork](https://patchworklabs.app/games/paccrypt)** · [Releases](https://git.tysstech.com/Patchwork_Labs/PacCrypt-Webapp/releases) · [Security](SECURITY.md) · [Build it](#develop)
 
 </div>
 
 > [!NOTE]
 > **PacCrypt is in beta.** Keep your recovery code and a backup file somewhere safe. New builds and what changed in each are on the [releases page](https://git.tysstech.com/Patchwork_Labs/PacCrypt-Webapp/releases).
 
-## 🔐 Why you'll want it
+## <img src="art/icons/lock.svg" width="24" alt=""> Why you'll want it
 
 - **It opens for you and nobody else.** Everything is encrypted on your device before it's saved. Patchwork only stores scrambled data.
 - **It follows you.** Your vault syncs to every device you sign in on.
 - **It locks fast.** Auto-lock, an optional PIN, and a panic lock: press Esc three times.
 - **It doesn't look like a spreadsheet.** Neon, pixels, 11 achievements and an arcade game.
 
-## 📸 See it
+## <img src="art/icons/image.svg" width="24" alt=""> See it
 
 ### A vault for the things you can't lose
 
@@ -55,7 +55,7 @@ You're the key. Grab every bit, dodge the glitches, and use a decryptor to turn 
 
 ![PacCrypt on a phone: the home screen, the vault and the lock screen](art/screenshots/phone.webp)
 
-## 🏆 Eleven badges to earn
+## <img src="art/icons/trophy.svg" width="24" alt=""> Eleven badges to earn
 
 <div align="center">
 <table>
@@ -79,7 +79,7 @@ You're the key. Grab every bit, dodge the glitches, and use a decryptor to turn 
 </table>
 </div>
 
-## 🧰 What's in the crypt
+## <img src="art/icons/tools.svg" width="24" alt=""> What's in the crypt
 
 | | |
 |---|---|
@@ -91,7 +91,7 @@ You're the key. Grab every bit, dodge the glitches, and use a decryptor to turn 
 | **Safety net** | A recovery code, encrypted backups and device management |
 | **For everyone** | Phone and desktop, full keyboard control, screen reader support, reduced motion |
 
-## 🛡 How it stays private
+## <img src="art/icons/shield.svg" width="24" alt=""> How it stays private
 
 - Encryption runs in a **Rust core compiled to WebAssembly**, inside your browser. Keys and passphrases stay in there.
 - Opening your profile takes your passphrase and a random key from your private Patchwork saves.

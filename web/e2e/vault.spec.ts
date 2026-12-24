@@ -153,8 +153,8 @@ test('vault syncs to a second device', async ({ browser }) => {
   await openApp(a);
   await openTab(a, 'vault');
   await addSecret(a, 'JBSWY3DPEHPK3PXP', 'GitHub', 'pixelfox');
-  await expect(a.locator('#syncChip')).toHaveAttribute('title', 'Saving…');
-  await expect(a.locator('#syncChip')).toHaveAttribute('title', 'Synced', { timeout: 15_000 });
+  await expect(a.locator('#syncChip')).toHaveAttribute('data-status', 'Saving…');
+  await expect(a.locator('#syncChip')).toHaveAttribute('data-status', 'Synced', { timeout: 15_000 });
   const saves = await a.evaluate((k) => localStorage.getItem(k), KEY);
   const b = await browser.newPage();
   await b.addInitScript(([k, s]) => s && localStorage.setItem(k!, s), [KEY, saves]);

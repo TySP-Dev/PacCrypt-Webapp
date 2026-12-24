@@ -5,6 +5,8 @@ import { PixelText } from '../theme/PixelText';
 import { CloudSyncing, GradientBadge } from '../components/rui/effects';
 import { Icon } from './Sprite';
 import { reportBug } from './support';
+import { Face } from '../components/Pix';
+import { FACES } from '../components/pix-art';
 import { useSync } from '../state/sync';
 import { version } from '../../package.json';
 
@@ -40,7 +42,7 @@ export function TopBar() {
         <button
           className="kbd"
           id="cmdBtn"
-          title="Command palette"
+          data-tip="Command palette"
           aria-label={`${isMac ? 'K' : 'Ctrl K'}: open command palette`}
           onClick={() => setPalette(true)}
         >
@@ -50,7 +52,7 @@ export function TopBar() {
         <button
           className="ibtn"
           id="bugBtn"
-          title="Report a bug"
+          data-tip="Report a bug"
           aria-label="Report a bug"
           onClick={() => void reportBug()}
         >
@@ -59,7 +61,7 @@ export function TopBar() {
         <button
           className="ibtn"
           id="lockBtn"
-          title="Lock now"
+          data-tip="Lock now (or press Esc three times)"
           aria-label="Lock now"
           onClick={() => void lockNow()}
         >
@@ -99,8 +101,8 @@ export function Avatar({ size, className }: { size?: 'sm' | 'lg' | 'xl'; classNa
     : 'G';
   return (
     <span className={`avatar ${size ?? ''} me ${className ?? ''}`} data-av aria-hidden="true">
-      {emoji ? (
-        emoji
+      {typeof emoji === 'string' && emoji in FACES ? (
+        <Face id={emoji} />
       ) : signedIn && player.avatar ? (
         <img src={player.avatar} alt="" width="100%" height="100%" style={{ borderRadius: '50%' }} />
       ) : (

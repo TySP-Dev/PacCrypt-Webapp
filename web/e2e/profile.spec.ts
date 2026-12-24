@@ -85,8 +85,8 @@ test.describe('encrypted profile', () => {
     await a.locator('#nickInput').fill('Fox A');
     await a.locator('#nickInput').press('Enter');
     // The edit is sealed and written once the chip goes from Saving… back to Synced.
-    await expect(a.locator('#syncChip')).toHaveAttribute('title', 'Saving…');
-    await expect(a.locator('#syncChip')).toHaveAttribute('title', 'Synced', { timeout: 15_000 });
+    await expect(a.locator('#syncChip')).toHaveAttribute('data-status', 'Saving…');
+    await expect(a.locator('#syncChip')).toHaveAttribute('data-status', 'Synced', { timeout: 15_000 });
     const saves = await a.evaluate(() => localStorage.getItem('pwmock:saves:pixelfox'));
 
     const b = await browser.newPage();
@@ -178,7 +178,7 @@ test.describe('encrypted profile', () => {
     await a.locator('#nickInput').press('Enter');
     await b.getByRole('radio', { name: 'Accent #39ff88' }).click();
     for (const p of [a, b])
-      await expect(p.locator('#syncChip')).toHaveAttribute('title', 'Synced', { timeout: 15_000 });
+      await expect(p.locator('#syncChip')).toHaveAttribute('data-status', 'Synced', { timeout: 15_000 });
 
     // "Cloud": B's save reaches A, then A's merged save reaches B.
     const fromB = await b.evaluate((k) => localStorage.getItem(k), KEY);
@@ -210,7 +210,7 @@ test.describe('encrypted profile', () => {
     await openTab(page, 'me');
     await page.locator('#nickInput').fill('Guest Fox');
     await page.locator('#nickInput').press('Enter');
-    await expect(page.locator('#syncChip')).toHaveAttribute('title', /device/, { timeout: 15_000 });
+    await expect(page.locator('#syncChip')).toHaveAttribute('data-status', /device/, { timeout: 15_000 });
     await page.waitForTimeout(3000);
 
     await openApp(page, '?pw=framed', '', { profile: false });

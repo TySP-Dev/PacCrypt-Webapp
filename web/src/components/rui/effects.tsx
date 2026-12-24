@@ -75,6 +75,13 @@ export function RandomSequence() {
   return <div className="rseq" ref={ref} aria-hidden="true" data-rui="RandomSequence" />;
 }
 
+const SYNC_TIP = {
+  synced: 'Encrypted and saved to Patchwork.',
+  syncing: 'Encrypting and saving your changes.',
+  local: 'Saved, encrypted, in this browser only.',
+  error: 'Keep this page open until your changes are saved.',
+};
+
 /** CloudSyncing chip. `state` drives the animation; local mode greys it out. */
 export function CloudSyncing({
   text,
@@ -84,7 +91,13 @@ export function CloudSyncing({
   state: 'synced' | 'syncing' | 'local' | 'error';
 }) {
   return (
-    <span className={`chip np sync-${state}`} id="syncChip" data-rui="CloudSyncing" title={text}>
+    <span
+      className={`chip np sync-${state}`}
+      id="syncChip"
+      data-rui="CloudSyncing"
+      data-status={text}
+      data-tip={SYNC_TIP[state]}
+    >
       <span className="csync" aria-hidden="true">
         <span className="cs-cloud">
           <i />

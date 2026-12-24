@@ -9,6 +9,7 @@ import { PixelText } from '../../theme/PixelText';
 import { colorFor, copyCode, spaced, totpItems, useCodes } from './codes';
 import { EmptyState } from '../../components/EmptyState';
 import { Qr } from './Qr';
+import { Pix } from '../../components/Pix';
 
 const C = 2 * Math.PI * 12;
 
@@ -71,7 +72,7 @@ function Deck({ items }: { items: Item[] }) {
               tabIndex={p === 0 ? 0 : -1}
               role="button"
               aria-hidden={p !== 0}
-              title="Enter copies, arrow keys shuffle"
+              data-tip="Enter copies, arrow keys shuffle"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
@@ -142,10 +143,10 @@ function Deck({ items }: { items: Item[] }) {
       </div>
       <div className="deckbar">
         <button className="btn sm ghost" onClick={() => shuffle(-1)}>
-          ◀ Back
+          <Pix id="left" /> Back
         </button>
         <button className="btn sm ghost" onClick={() => shuffle(1)}>
-          Next ▶
+          Next <Pix id="right" />
         </button>
       </div>
     </>
@@ -164,7 +165,7 @@ export function CodeRow({ it, mini }: { it: Item; mini?: boolean }) {
   };
   if (mini)
     return (
-      <button className="mini acctq" onClick={copy} title="Copy this code">
+      <button className="mini acctq" onClick={copy} data-tip="Copy this code">
         <span className="ic" aria-hidden="true" style={{ background: col }}>
           {name(it)[0]}
         </span>
@@ -184,7 +185,7 @@ export function CodeRow({ it, mini }: { it: Item; mini?: boolean }) {
       className={`acct${flash ? ' flash' : ''}`}
       onClick={copy}
       data-totp={it.id}
-      title="Copy this code"
+      data-tip="Copy this code"
     >
       <span className="ic" aria-hidden="true" style={{ background: col }}>
         {name(it)[0]}
@@ -268,7 +269,12 @@ function AddAccount({
   return (
     <>
       {first && !mode && (
-        <EmptyState icon="⏱" title="No codes yet" action="+ Add a code" onAction={() => setMode('secret')}>
+        <EmptyState
+          icon="clock"
+          title="No codes yet"
+          action="+ Add a code"
+          onAction={() => setMode('secret')}
+        >
           Open a site's “set up authenticator” page, then add the secret it shows you.
         </EmptyState>
       )}

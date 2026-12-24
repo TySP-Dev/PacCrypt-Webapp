@@ -6,6 +6,7 @@ import { useSettings } from '../../state/settings';
 import { ScrambleText } from '../../components/rui/effects';
 import { copyText } from '../../app/clipboard';
 import { toast } from '../../state/toasts';
+import { Pix } from '../../components/Pix';
 
 const SETS: { key: keyof PasswordOptions; label: string }[] = [
   { key: 'lower', label: 'a-z' },
@@ -88,7 +89,7 @@ export function PasswordTool({ onSave }: { onSave?: (password: string) => void }
       {err && <p className="status small error">{err}</p>}
       <div className="row wrap" style={{ marginTop: 14 }}>
         <button className="btn ghost" id="regen" onClick={() => void gen(opts)}>
-          ↻ New
+          <Pix id="redo" /> New
         </button>
         <button
           className="btn ghost"

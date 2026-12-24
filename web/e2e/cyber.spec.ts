@@ -199,7 +199,9 @@ test('a hostile chat peer cannot forge, replay or crash the inbox', async ({ bro
   await rawSend(b, conv, `🔒pc1.${newId}.${pos}.${part.slice(0, -4)}AAAA`);
   // pixelfox's own key card sent back by ghostbyte must not replace ghostbyte's key.
   for (const c of cards) await rawSend(b, conv, c);
-  await expect(a.locator('#bubbles .bub.in', { hasText: '⚠' })).toHaveCount(1, { timeout: 15_000 });
+  await expect(a.locator('#bubbles .bub.in', { has: a.locator('[data-icon="warn"]') })).toHaveCount(1, {
+    timeout: 15_000,
+  });
   await a.waitForTimeout(12_500); // the platform allows 6 messages per 12 s
   for (const junk of ['🔒pc1.', '🔒pc1.x.1/99999.AA', '🔒pc1.x.0/0.AA', '🔒pc1.y.-1/2.AA', '🔑pck1.AAAA'])
     await rawSend(b, conv, junk);

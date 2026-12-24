@@ -5,6 +5,7 @@ import { MyShares, PacShareSend } from './PacShareSend';
 import { Pickup } from './Pickup';
 import { takeShareFragment } from './fragment';
 import { ChatShare, OpenPackage } from './chat/ChatShare';
+import { Pix } from '../../components/Pix';
 
 export default function ShareTab() {
   const pane = useNav((s) => s.pane);
@@ -53,7 +54,9 @@ export default function ShareTab() {
           <>
             <PacShareSend />
             <div className="explain" style={{ marginTop: 14 }}>
-              <span>🌐</span>
+              <span>
+                <Pix id="globe" size={24} />
+              </span>
               <div>
                 Recipients open PacCrypt directly in their browser. <b>No account needed.</b> To send to
                 another Patchwork player, Secure Chat Share needs no passwords at all.

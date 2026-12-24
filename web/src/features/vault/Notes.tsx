@@ -115,7 +115,12 @@ export function Notes({ q }: { q: string }) {
         />
       )}
       {!notes.length && !editing && (
-        <EmptyState icon="📝" title="No notes yet" action="+ Write a note" onAction={() => setEditing('new')}>
+        <EmptyState
+          icon="note"
+          title="No notes yet"
+          action="+ Write a note"
+          onAction={() => setEditing('new')}
+        >
           Keep Wi-Fi passwords, server details or snippets here. Only you can read them.
         </EmptyState>
       )}
