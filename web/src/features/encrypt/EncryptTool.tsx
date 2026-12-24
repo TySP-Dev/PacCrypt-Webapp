@@ -251,7 +251,7 @@ export function EncryptTool({
             autoComplete="off"
             onKeyDown={onKey}
             aria-label="Password"
-            placeholder="Password (never leaves this device)"
+            placeholder="Password"
             style={{ flex: '1 1 200px', width: 'auto' }}
           />
           <ShinyButton id="enc-run" disabled={busy} onClick={() => void run()}>

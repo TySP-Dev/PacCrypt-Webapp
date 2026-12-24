@@ -1,3 +1,4 @@
+import { hold } from './helpers';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { test, expect, openApp, openTab } from './fixtures';
 import type { Page } from '@playwright/test';
@@ -76,7 +77,7 @@ test('a wrong release code cannot open the share, and revoke removes the code', 
   const link = (await page.locator('#psLink').textContent())!;
   const shareId = (await page.locator('#psMade .sid').textContent())!;
   const row = page.locator(`[data-share="${shareId}"]`);
-  await row.getByRole('button', { name: 'Revoke' }).click();
+  await hold(page, row.getByRole('button', { name: /^Revoke/ }));
   await expect(row).toContainText('revoked');
   await expect(row.getByRole('button', { name: 'Show release code' })).toHaveCount(0);
 

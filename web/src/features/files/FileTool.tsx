@@ -159,7 +159,7 @@ export function FileTool() {
       >
         <div className="e">🗂️</div>
         <b>Drop files here or choose them</b>
-        <div className="tiny">Processed in a web worker. Nothing leaves this device.</div>
+        <div className="tiny">Encrypted on this device. Nothing is uploaded.</div>
       </button>
       {jobs.length > 0 && (
         <ul className="list files" id="fileJobs" style={{ marginTop: 10 }}>
@@ -234,7 +234,7 @@ export function FileTool() {
       )}
       <p className="tiny dim" style={{ marginTop: 8 }}>
         {mode === 'encrypt'
-          ? 'v2 files (.paccrypt) use Argon2id and stream in 1 MB chunks. v1 files open in PacCrypt v1 too (up to 512 MB).'
+          ? 'Pick “v1 compatible” only if the other person still uses the old PacCrypt (files up to 512 MB).'
           : 'Opens .paccrypt files and v1 .encrypted files. If no download appears, Patchwork may be blocking downloads: try Direct play.'}
       </p>
     </div>

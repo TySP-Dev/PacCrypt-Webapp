@@ -14,6 +14,7 @@ import {
   carryGuest,
   confirmRecovery,
   createProfile,
+  detectProfile,
   recoverProfile,
   unlockWithPassphrase,
   unlockWithPin,
@@ -220,6 +221,27 @@ export function CreateView() {
         </ShinyButton>
       )}
       <Status msg={err} />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Patchwork didn't answer
+
+export function OfflineView() {
+  const [busy, setBusy] = useState(false);
+  const retry = () => {
+    setBusy(true);
+    void detectProfile().finally(() => setBusy(false));
+  };
+  return (
+    <div className="view on" id="vOffline">
+      <p className="muted small" role="alert" style={{ textAlign: 'left', marginBottom: 12 }}>
+        PacCrypt couldn't load your saves, so it can't open your profile yet. Nothing has been lost or
+        changed. Check your connection and try again.
+      </p>
+      <ShinyButton className="block" id="retryBtn" disabled={busy} onClick={retry}>
+        {busy ? 'Trying…' : 'Try again'}
+      </ShinyButton>
     </div>
   );
 }
@@ -565,7 +587,7 @@ function RecView({ setView }: { setView: (v: View) => void }) {
       <PassField
         inputRef={again}
         id="recPass2"
-        label="Repeat new passphrase"
+        label="Repeat passphrase"
         autoComplete="new-password"
         onEnter={() => void go()}
       />

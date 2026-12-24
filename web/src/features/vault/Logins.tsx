@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { deleteItem, logActivity, putItem, reveal, useProfile, type Item } from '../../account/profile';
+import { EmptyState } from '../../components/EmptyState';
+import { HoldButton } from '../../components/HoldButton';
 import { copyText } from '../../app/clipboard';
 import { describeError } from '../../crypto/rpc';
 import { colorFor } from './codes';
@@ -145,13 +147,13 @@ function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
       <button className="btn sm ghost" onClick={onEdit} aria-label={`Edit ${n}`}>
         Edit
       </button>
-      <button
-        className="btn sm ghost"
-        onClick={() => void deleteItem('vault', it.id)}
-        aria-label={`Delete ${n}`}
+      <HoldButton
+        className="btn sm danger"
+        onHeld={() => void deleteItem('vault', it.id)}
+        label={`Delete ${n}`}
       >
-        ✕
-      </button>
+        Delete
+      </HoldButton>
     </li>
   );
 }
@@ -180,9 +182,12 @@ export function Logins({ q }: { q: string }) {
           onDone={() => setEditing(null)}
         />
       )}
-      {!items.length && !editing && (
-        <p className="small dim">No logins yet. Save one here or from the password generator.</p>
+      {!items.length && !editing && !q && (
+        <EmptyState icon="🔑" title="No logins yet" action="+ Add a login" onAction={() => setEditing('new')}>
+          Keep usernames and passwords here, or save one straight from the password generator.
+        </EmptyState>
       )}
+      {!items.length && !editing && q && <p className="small dim">No logins match your search.</p>}
       <ul className="list" id="logins">
         {items.map((it) => (
           <LoginRow key={it.id} it={it} onEdit={() => setEditing(it)} />

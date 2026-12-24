@@ -21,6 +21,7 @@ import {
   setField,
   useProfile,
   wipeThisDevice,
+  type DataSlot,
 } from '../../account/profile';
 import { usePlatform, isMember } from '../../patchwork/store';
 import { toast } from '../../state/toasts';
@@ -36,7 +37,16 @@ const SLOT_COLORS: Record<string, string> = {
   contacts: '#39ff88',
   history: '#ff3ea5',
   inbox: '#22f3ff',
-  staging: '#8a8fb8',
+};
+/** What each save section is called on screen. */
+const SECTION: Record<'keyring' | DataSlot, string> = {
+  keyring: 'Locked keys',
+  profile: 'Profile',
+  vault: 'Vault',
+  notes: 'Notes',
+  contacts: 'Contacts',
+  history: 'Activity',
+  inbox: 'Inbox',
 };
 
 function take(r: React.MutableRefObject<HTMLInputElement | null>) {
@@ -136,8 +146,8 @@ function Preferences() {
               aria-label={`Accent ${c}`}
               onClick={() => void setField('accent', c)}
               style={{
-                width: 22,
-                height: 22,
+                width: 28,
+                height: 28,
                 borderRadius: '50%',
                 background: c,
                 border: f.accent === c ? '3px solid #fff' : '2px solid #0008',
@@ -237,7 +247,7 @@ function Security() {
           className="orbit"
           data-rui="OrbitRings"
           role="img"
-          aria-label="Key hierarchy: account key and passphrase derive the master key, which wraps the data key and eight slot keys"
+          aria-label="Key hierarchy: account key and passphrase derive the master key, which locks the data key and a key for each section"
         >
           <div className="oring r1">
             {[
@@ -251,9 +261,9 @@ function Security() {
             ))}
           </div>
           <div className="oring r2">
-            {['keyring', ...DATA_SLOTS, 'staging'].map((n, i) => (
-              <span key={n} className="onode" style={{ '--a': `${i * 45}deg` } as React.CSSProperties}>
-                <span>{n}</span>
+            {(['keyring', ...DATA_SLOTS] as const).map((n, i) => (
+              <span key={n} className="onode" style={{ '--a': `${(i * 360) / 7}deg` } as React.CSSProperties}>
+                <span>{SECTION[n]}</span>
               </span>
             ))}
           </div>
@@ -282,7 +292,7 @@ function Security() {
           <em>→</em>
           <span>Data key</span>
           <em>→</em>
-          <span>Slot keys</span>
+          <span>Your data</span>
         </div>
       </div>
 
@@ -372,13 +382,14 @@ function Security() {
         <span className="e">🧾</span>
         <div className="grow">
           <b>Recovery code</b>
-          <span>Resets a forgotten passphrase. A new one cancels the old one and renews your keys</span>
+          <span>Resets a forgotten passphrase. Hold to make a new one; the old one stops working</span>
         </div>
-        <button
+        <HoldButton
           className="btn sm ghost"
           id="recNew"
-          disabled={busy}
-          onClick={() =>
+          label="New code"
+          onHeld={() =>
+            !busy &&
             void run(
               () => newRecoveryCode(),
               'New recovery code made, and your keys were renewed. Save the code now.',
@@ -386,14 +397,14 @@ function Security() {
           }
         >
           New code
-        </button>
+        </HoldButton>
       </div>
 
       <div className="set">
         <span className="e">🔑</span>
         <div className="grow">
           <b>Change passphrase</b>
-          <span>Re-wraps your master key only; nothing else is re-encrypted</span>
+          <span>Renews your keys and recovery code. Other devices will ask for the new one</span>
         </div>
         <button className="btn sm" id="passChange" onClick={() => setOpen(open === 'pass' ? null : 'pass')}>
           Change
@@ -507,21 +518,19 @@ function Storage() {
     <div className="glass card">
       <div className="hdr">
         <h3>Storage</h3>
-        <span className="dim">
-          {backend === 'cloud' ? '8 slots × 2 MB · Patchwork saves' : 'This browser only'}
-        </span>
+        <span className="dim">{backend === 'cloud' ? 'Patchwork saves' : 'This browser only'}</span>
       </div>
       <div className="slots" id="slots">
-        {['keyring', ...DATA_SLOTS, 'staging'].map((n) => {
+        {(['keyring', ...DATA_SLOTS] as const).map((n) => {
           const b = bytes[n] ?? 0;
           const col = SLOT_COLORS[n];
           return (
             <div className="slot" key={n}>
               <div>
-                <code>{n}</code>
+                <code>{SECTION[n]}</code>
                 <br />
                 <span className={`lk${n === 'keyring' ? ' h' : ''}`}>
-                  {n === 'keyring' ? '◐ wrapped keys' : '🔒 encrypted'}
+                  {b ? '🔒 encrypted' : 'nothing yet'}
                 </span>
               </div>
               <div className="bar">
@@ -533,13 +542,13 @@ function Storage() {
                   }}
                 />
               </div>
-              <div className="sz">{b ? `${fmtBytes(b)} / 2 MB` : 'empty'}</div>
+              <div className="sz">{b ? `${fmtBytes(b)} of 2 MB` : '0 of 2 MB'}</div>
             </div>
           );
         })}
       </div>
       <div className="tiny dim" style={{ marginTop: 12 }}>
-        Writes are batched · envelope <span>{'{ v, kind, rev, nonce, ct }'}</span>
+        Everything is encrypted on this device before it is saved.
       </div>
     </div>
   );
@@ -609,8 +618,8 @@ function Backup() {
         <span className="pill">.pacbackup</span>
       </div>
       <div className="muted small" style={{ marginBottom: 12 }}>
-        An encrypted copy of every slot that works outside Patchwork. It is locked with a backup password you
-        choose. Importing merges it item by item.
+        An encrypted copy of everything in your profile, which also works outside Patchwork. You lock it with
+        a backup password. Importing adds to what you have and doesn't erase anything.
       </div>
       <div className="row wrap">
         <button
@@ -734,7 +743,7 @@ function ActivityLog() {
     <div className="glass card" id="logcard">
       <div className="hdr">
         <h3>Private activity log</h3>
-        <span className="pill vio">🔒 history slot</span>
+        <span className="pill vio">🔒 only you</span>
       </div>
       <div data-rui="LogsExplorer">
         <div className="logtools">
@@ -791,7 +800,7 @@ function ActivityLog() {
           ))}
         </ul>
         <div className="tiny dim" style={{ marginTop: 8 }}>
-          Encrypted with your data key · up to 500 entries · never plaintext, passwords or file names
+          Encrypted · keeps your last 500 actions · never message text, passwords or file names
         </div>
       </div>
     </div>
@@ -810,7 +819,7 @@ function Privacy() {
         <span className="e">📜</span>
         <div className="grow">
           <b>Private activity history</b>
-          <span>Up to 500 entries, encrypted. Never plaintext or passwords</span>
+          <span>Encrypted. Never message text, passwords or file names</span>
         </div>
         <label className="sw">
           <input
@@ -829,7 +838,7 @@ function Privacy() {
           <b>Wipe this device</b>
           <span>
             {backend === 'cloud'
-              ? 'Removes the PIN wrap and the offline copy. Your saves stay'
+              ? 'Turns off PIN unlock and removes the offline copy here. Your saves stay'
               : 'Deletes the guest profile from this browser'}
           </span>
         </div>
@@ -842,9 +851,21 @@ function Privacy() {
           <span className="e">🗑️</span>
           <div className="grow">
             <b>Delete all my PacCrypt data</b>
-            <span>Deletes every slot in your Patchwork saves. There is no undo</span>
+            <span>Deletes everything PacCrypt keeps in your Patchwork saves. There is no undo</span>
           </div>
-          <HoldButton className="btn sm danger" id="nuke" ms={2500} onHeld={() => void deleteAllData()}>
+          <HoldButton
+            className="btn sm danger"
+            id="nuke"
+            ms={2500}
+            onHeld={() =>
+              void deleteAllData().catch((e: unknown) =>
+                toast(e instanceof Error ? e.message : describeError(e), {
+                  kind: 'error',
+                  title: 'Not deleted',
+                }),
+              )
+            }
+          >
             Hold to delete
           </HoldButton>
         </div>

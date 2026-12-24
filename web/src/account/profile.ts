@@ -30,7 +30,8 @@ import { idbClear } from './idb';
 export const DATA_SLOTS = ['profile', 'vault', 'notes', 'contacts', 'history', 'inbox'] as const;
 export type DataSlot = (typeof DATA_SLOTS)[number];
 
-export type Phase = 'checking' | 'new' | 'locked' | 'unlocked';
+/** `offline`: Patchwork didn't answer, so we can't tell whether this account has a profile. */
+export type Phase = 'checking' | 'offline' | 'new' | 'locked' | 'unlocked';
 
 export interface ProfileFields {
   nickname?: string;
@@ -133,6 +134,9 @@ async function loadKeyring(b: Backend): Promise<string | null> {
   }
 }
 
+/** Codes that mean this account has no cloud saves here at all, so a local profile is right. */
+const NO_SAVES = ['not_verified', 'not_signed_in', 'refused'];
+
 /** Boot: is there a profile for this account (or guest) yet? */
 export async function detectProfile(): Promise<Phase> {
   const ctx = contextFor();
@@ -145,6 +149,12 @@ export async function detectProfile(): Promise<Phase> {
     phase = keyringJson ? 'locked' : 'new';
   } catch (e) {
     const err = toPwError(e);
+    // A passing failure must never look like "no profile yet": creating one would replace the
+    // account's real keyring and make everything saved under it unreadable.
+    if (backend.kind === 'cloud' && !NO_SAVES.includes(err.code)) {
+      useProfile.setState({ phase: 'offline', backend: 'cloud', owner: backend.owner, quick: false });
+      return 'offline';
+    }
     // not_verified: the account can't use saves yet. Treat as a guest until they confirm.
     if (err.code === 'not_verified') toast(describePwError('not_verified'), { kind: 'warn' });
     backend = new LocalBackend();
@@ -254,9 +264,12 @@ async function loadAll() {
 }
 
 export async function createProfile(passphrase: string): Promise<string> {
-  const ctx = contextFor();
-  backend = ctx.backend;
-  binding = ctx.binding;
+  // Keep the backend detectProfile() chose: an unverified member is on this device only.
+  if (!backend) ({ backend, binding } = contextFor());
+  if (await backend.load('keyring')) {
+    await detectProfile();
+    throw new CryptoError('invalid', 'You already have a profile. Unlock it with your passphrase.');
+  }
   const r = await crypto.profileCreate(
     binding.username,
     binding.memberSince,
@@ -628,6 +641,7 @@ export async function revokeOtherDevices() {
 export async function exportBackup(password: string): Promise<Blob> {
   const bytes = await crypto.profileBackupExport(password, mem(), now());
   void unlockAchievement('backup-made');
+  void setField('lastBackup', now()).catch(() => undefined);
   logActivity('backup', 'Exported an encrypted backup');
   return new Blob([bytes as BlobPart], { type: 'application/octet-stream' });
 }
@@ -654,7 +668,22 @@ export async function wipeThisDevice() {
 export async function deleteAllData() {
   const b = backend!;
   stopSync();
-  for (const slot of ['keyring', ...DATA_SLOTS, 'staging']) await b.remove(slot).catch(() => undefined);
+  // The keyring goes first: once it's gone, nothing left behind can be opened.
+  for (const slot of ['keyring', ...DATA_SLOTS, 'staging']) {
+    try {
+      await b.remove(slot);
+    } catch (e) {
+      startSync();
+      const code = toPwError(e).code;
+      if (code === 'not_found') continue;
+      throw new CryptoError(
+        'error',
+        slot === 'keyring'
+          ? `Your data was not deleted. ${describePwError(code)}`
+          : `Some of your data couldn't be deleted. ${describePwError(code)} Hold the button again to finish.`,
+      );
+    }
+  }
   await forgetQuick(b.owner);
   await idbClear(`cache:${b.owner}:`);
   keyringJson = null;

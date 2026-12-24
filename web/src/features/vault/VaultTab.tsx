@@ -25,7 +25,7 @@ export default function VaultTab() {
         <h2>
           <PixelText text="VAULT" px={5} />
         </h2>
-        <p>Codes, logins, notes and keys. Patchwork only ever stores ciphertext.</p>
+        <p>Your codes, logins, notes and keys. Only you can read them.</p>
       </div>
       <div className="search">
         <Icon id="search" small />

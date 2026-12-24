@@ -49,8 +49,21 @@ Before submission, a separate reviewer read the key hierarchy, the envelopes, Pa
 6. **Key exposure:** the identity secrets can't be revealed to, or planted from, JavaScript.
 7. **Untrusted KDF costs** are capped (see above).
 
+## Attack tests (2026-12)
+
+`crates/paccrypt-core/tests/attacks.rs` and `web/e2e/{cyber,security}.spec.ts` attack the formats and the running app. They run in CI. These problems were found and fixed:
+
+1. **Outage at startup.** If Patchwork didn't answer and the device had no offline copy, PacCrypt treated the account as new. Creating a profile then would have replaced the real keyring. It now shows a retry screen, and never creates a profile over an existing keyring.
+2. **Malformed `otpauth` links** could crash the parser.
+3. **Share links opened while PacCrypt was running** were ignored and stayed in the address bar and history. They are now read once and removed.
+4. **"Delete all data"** claimed success even when Patchwork refused. It now removes the keyring first and reports anything left behind.
+5. **Copied secrets** stayed on the clipboard if another window had focus when the timer ran out. They are now cleared when PacCrypt gets focus back. If the player never returns, the browser doesn't allow it.
+6. **A new chat key** wasn't sent to a friend whose own key card hadn't arrived yet, so they kept using the old key.
+7. **Deleting items, revoking a share and making a new recovery code** took a single tap. They now need a press and hold.
+
 ## Known limitations
 
+- **Dependency advisories** (`cargo audit`), neither reachable here: RUSTSEC-2023-0071 (`rsa`, timing) needs an attacker who can time many decryptions, and RSA runs only on the player's device. RUSTSEC-2026-0620 (`curve25519-dalek`) affects an AVX-512 backend that the WebAssembly build doesn't use.
 - **Rollback of a whole slot.** Someone who controls storage could serve an older envelope. The client doesn't yet keep a per-slot revision high-water mark. Deletes in `vault` and `contacts` can't come back, but other edits made since that envelope could be hidden.
 - **PIN quick unlock** limits tries only in the browser, and "forget this device" is bookkeeping. Use "Revoke all" (a re-key) to shut a device out cryptographically.
 - **Metadata** (who talks to whom, sizes, timing) is visible to Patchwork.

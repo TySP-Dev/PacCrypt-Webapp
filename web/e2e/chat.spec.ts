@@ -81,10 +81,11 @@ test.describe('Secure Chat Share', () => {
     // ghostbyte makes a new chat identity key (as after a profile reset).
     await b.locator('#rotateKey').hover();
     await b.mouse.down();
-    await b.waitForTimeout(1800);
+    // Hold until it reports success, however busy the machine is.
+    await expect(b.getByText('New chat key made and sent')).toBeVisible({ timeout: 15_000 });
     await b.mouse.up();
 
-    await expect(a.locator('[data-friend="ghostbyte"]')).toContainText('key changed');
+    await expect(a.locator('[data-friend="ghostbyte"]')).toContainText('key changed', { timeout: 15_000 });
     await expect(a.locator('#keyChanged')).toBeVisible();
     await a.locator('#compose').fill('hello?');
     await expect(a.locator('#chatSend')).toBeDisabled();
@@ -93,6 +94,31 @@ test.describe('Secure Chat Share', () => {
     await expect(a.locator('#chatSend')).toBeEnabled();
     await a.locator('#chatSend').click();
     await expect(b.locator('#bubbles .bub.in', { hasText: 'hello?' })).toBeVisible();
+    await ctx.close();
+  });
+
+  test('a new key reaches a friend who has not sent theirs yet', async ({ browser }) => {
+    const ctx = await browser.newContext();
+    const b = await ctx.newPage();
+    await openApp(b, '?pw=framed&as=ghostbyte');
+    await openTab(b, 'share');
+    await b.locator('[data-friend="pixelfox"]').click();
+    await b.locator('#rotateKey').hover();
+    await b.waitForTimeout(1500);
+    await b.mouse.down();
+    await expect(b.getByText('New chat key made and sent')).toBeVisible({ timeout: 15_000 });
+    await b.mouse.up();
+    await b.waitForTimeout(1500);
+    const a = await ctx.newPage();
+    await openApp(a, '?pw=framed&as=pixelfox');
+    await openTab(a, 'share');
+    await a.locator('[data-friend="ghostbyte"]').click();
+    // pixelfox reads the old card and then the new one, so the change has to be accepted.
+    await expect(a.locator('[data-friend="ghostbyte"]')).toContainText('key changed', { timeout: 15_000 });
+    await a.locator('#keyAccept').click();
+    await a.locator('#compose').fill('new key?');
+    await a.locator('#chatSend').click();
+    await expect(b.locator('#bubbles .bub.in', { hasText: 'new key?' })).toBeVisible({ timeout: 15_000 });
     await ctx.close();
   });
 

@@ -29,7 +29,7 @@ export function TopBar() {
             </div>
             <div className="row" style={{ gap: 6, marginTop: 5 }}>
               <GradientBadge className="ver">V2</GradientBadge>
-              <span className="tiny dim">Rust + WASM</span>
+              <span className="tiny dim tag">End-to-end encrypted</span>
             </div>
           </div>
         </div>
@@ -37,7 +37,7 @@ export function TopBar() {
           className="kbd"
           id="cmdBtn"
           title="Command palette"
-          aria-label="Open command palette"
+          aria-label={`${isMac ? 'K' : 'Ctrl K'}: open command palette`}
           onClick={() => setPalette(true)}
         >
           <Icon id="cmd" small />

@@ -18,7 +18,7 @@ export default function ToolsTab() {
         <h2 id="tools-h">
           <PixelText text="TOOLS" px={5} />
         </h2>
-        <p>Everything runs in WebAssembly on this device.</p>
+        <p>Everything runs on this device. Nothing is uploaded.</p>
       </div>
       <div className="toolpick">
         <button

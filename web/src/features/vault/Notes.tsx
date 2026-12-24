@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { EmptyState } from '../../components/EmptyState';
+import { HoldButton } from '../../components/HoldButton';
 import { deleteItem, putItem, useProfile, type Item } from '../../account/profile';
 
 /** Secure notes and snippets: plain text only (rendered as text, never HTML). */
@@ -57,16 +59,16 @@ function Editor({ item, onDone }: { item: Item | null; onDone: () => void }) {
           Cancel
         </button>
         {item && (
-          <button
+          <HoldButton
             className="btn sm danger"
-            style={{ marginLeft: 'auto' }}
-            onClick={() => {
+            label="Delete note"
+            onHeld={() => {
               void deleteItem('notes', item.id);
               onDone();
             }}
           >
             Delete
-          </button>
+          </HoldButton>
         )}
       </div>
     </div>
@@ -113,7 +115,12 @@ export function Notes({ q }: { q: string }) {
         />
       )}
       {!notes.length && !editing && (
-        <p className="small dim">No notes yet. Keep Wi-Fi passwords, server details or snippets here.</p>
+        <EmptyState icon="📝" title="No notes yet" action="+ Write a note" onAction={() => setEditing('new')}>
+          Keep Wi-Fi passwords, server details or snippets here. Only you can read them.
+        </EmptyState>
+      )}
+      {notes.length > 0 && !items.length && !editing && (
+        <p className="small dim">No notes match your search.</p>
       )}
       <div className="notes" id="notes">
         {items.map((n) => (

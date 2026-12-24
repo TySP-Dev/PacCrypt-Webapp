@@ -34,7 +34,10 @@ test.describe('encrypted profile', () => {
     await openApp(page, '?pw=framed', '', { profile: false });
     const code = await createProfile(page);
     await page.locator('#lockBtn').click();
-    await page.getByRole('button', { name: /Recovery code/ }).click();
+    await page
+      .locator('#lock')
+      .getByRole('button', { name: /Recovery code/ })
+      .click();
     await page.getByLabel('Group 1').fill(code);
     await page.locator('#recPass').fill('new tangerine cobalt saddle 77');
     await page.locator('#recPass2').fill('new tangerine cobalt saddle 77');
@@ -49,7 +52,10 @@ test.describe('encrypted profile', () => {
     await expect(page.locator('#dock')).toBeVisible();
     await page.locator('#lockBtn').click();
     // The old code no longer opens anything.
-    await page.getByRole('button', { name: /Recovery code/ }).click();
+    await page
+      .locator('#lock')
+      .getByRole('button', { name: /Recovery code/ })
+      .click();
     await page.getByLabel('Group 1').fill(code);
     await page.locator('#recPass').fill('another sturdy walnut kettle 19');
     await page.locator('#recPass2').fill('another sturdy walnut kettle 19');

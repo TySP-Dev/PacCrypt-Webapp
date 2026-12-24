@@ -1,3 +1,5 @@
+import { EmptyState } from '../../components/EmptyState';
+import { HoldButton } from '../../components/HoldButton';
 import { useRef, useState } from 'react';
 import { crypto } from '../../crypto/client';
 import { describeError } from '../../crypto/rpc';
@@ -104,9 +106,9 @@ export function Keys({ q }: { q: string }) {
         </p>
       )}
       {!items.length && !busy && (
-        <p className="small dim">
-          No RSA keys yet. Chat Share keys appear here once Secure Chat Share is set up.
-        </p>
+        <EmptyState icon="🗝️" title="No keys yet" action="+ Make a key" onAction={() => void generate()}>
+          With an RSA key, people can encrypt text for you without sharing a password.
+        </EmptyState>
       )}
       <ul className="list" id="keys">
         {items.map((it) => (
@@ -128,13 +130,13 @@ export function Keys({ q }: { q: string }) {
             >
               Copy public
             </button>
-            <button
-              className="btn sm ghost"
-              onClick={() => void deleteItem('vault', it.id)}
-              aria-label={`Delete ${String(it.name)}`}
+            <HoldButton
+              className="btn sm danger"
+              onHeld={() => void deleteItem('vault', it.id)}
+              label={`Delete ${String(it.name)}`}
             >
-              ✕
-            </button>
+              Delete
+            </HoldButton>
           </li>
         ))}
       </ul>

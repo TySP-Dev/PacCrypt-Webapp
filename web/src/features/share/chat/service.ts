@@ -341,12 +341,15 @@ export async function sendLines(peer: string, lines: string[]) {
 export async function rotateIdentity() {
   const old = useProfile.getState().items.vault.find((i) => i.type === 'identity');
   if (old) await deleteItem('vault', String(old.id));
+  // Friends who got the old card but whose own card hasn't arrived yet aren't contacts, so they
+  // need the new key as well.
+  const early = [...cardSentBeforePin];
   cardSentBeforePin.clear();
   const contacts = useProfile.getState().items.contacts;
   for (const c of contacts) if (c.cardSent) await putItem('contacts', { ...c, cardSent: false });
   await myIdentity();
-  for (const c of contacts)
-    if (useChat.getState().convs[String(c.username)]) await shareMyKey(String(c.username));
+  for (const peer of new Set([...contacts.map((c) => String(c.username)), ...early]))
+    if (useChat.getState().convs[peer]) await shareMyKey(peer);
   logActivity('key', 'Made a new chat identity key');
 }
 
@@ -400,5 +403,6 @@ onLock(() => {
   seenMsg.clear();
   seenLine.clear();
   queue.length = 0;
+  cardSentBeforePin.clear();
   useChat.setState({ status: 'idle', msgs: {}, active: null, error: null });
 });

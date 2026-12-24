@@ -204,7 +204,7 @@ export function Pickup({ initial }: { initial?: string | null }) {
                     ref={link}
                     className="field"
                     id="pkLink"
-                    placeholder="Paste the PacShare link"
+                    placeholder="Paste the link"
                     aria-label="PacShare link"
                     onKeyDown={(e) => e.key === 'Enter' && fromLink()}
                   />

@@ -311,7 +311,9 @@ A list in the sender's PacCrypt, kept in the encrypted `vault` and `history` slo
 - **Show release code** (with copy, and a large display for reading aloud)
 - the **live authenticator code**, if that option is on
 - **Revoke**, which deletes the release code from saves for good, so the share can never be opened
-- **Mark released** and **Extend expiry**, which apply to new opens only
+- **Mark released**, a reminder for the sender
+
+The expiry can't be extended: it is sealed inside the link or file that was already sent. The sender makes a new share instead.
 
 Because it lives in cloud saves, the sender can release or revoke from any device: the player page, direct play, or their phone.
 

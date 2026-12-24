@@ -1,61 +1,358 @@
+import type { ReactNode } from 'react';
 import { lockNow, useProfile } from '../account/profile';
+import { deviceId, deviceName } from '../account/device';
 import { totpItems } from '../features/vault/codes';
 import { CodeRow } from '../features/vault/Authenticator';
+import { useChat } from '../features/share/chat/service';
 import { isMember, usePlatform } from '../patchwork/store';
 import { useNav } from '../state/nav';
+import { ago, fmtBytes } from './download';
 import { Avatar } from './TopBar';
 
-export function LeftSide() {
+/** One line in a side panel. It is a button when it leads somewhere. */
+function Row({
+  icon,
+  color,
+  title,
+  sub,
+  onClick,
+}: {
+  icon: string;
+  color: string;
+  title: string;
+  sub: string;
+  onClick?: () => void;
+}) {
+  const body = (
+    <>
+      <span className="ic" aria-hidden="true" style={{ background: color }}>
+        {icon}
+      </span>
+      <span className="grow">
+        <span className="n">{title}</span>
+        <br />
+        <span className="u">{sub}</span>
+      </span>
+    </>
+  );
+  return onClick ? (
+    <button className="mini" onClick={onClick}>
+      {body}
+    </button>
+  ) : (
+    <div className="mini">{body}</div>
+  );
+}
+
+/** What a side card shows before it has anything in it. */
+function Nothing({
+  children,
+  action,
+  onAction,
+}: {
+  children: ReactNode;
+  action: string;
+  onAction: () => void;
+}) {
+  return (
+    <>
+      <p className="small dim" style={{ margin: '0 0 12px' }}>
+        {children}
+      </p>
+      <button className="btn sm block" onClick={onAction}>
+        {action}
+      </button>
+    </>
+  );
+}
+
+function QuickCodes() {
   const go = useNav((s) => s.go);
-  const vault = useProfile((s) => s.items.vault);
-  const codes = totpItems(vault).slice(0, 6);
+  const codes = totpItems(useProfile((s) => s.items.vault));
+  const open = () => go('vault', null, 'codes');
+  return (
+    <div className="glass card y">
+      <div className="hdr">
+        <h3 style={{ color: 'var(--yellow)' }}>Quick codes</h3>
+        <button className="pill" onClick={open}>
+          {codes.length > 4 ? `All ${codes.length} →` : 'Vault →'}
+        </button>
+      </div>
+      {codes.length ? (
+        <div id="quick">
+          {codes.slice(0, 4).map((it) => (
+            <CodeRow key={it.id} it={it} mini />
+          ))}
+        </div>
+      ) : (
+        <Nothing action="+ Add a code" onAction={open}>
+          Sign-in codes for your other accounts, one tap from anywhere.
+        </Nothing>
+      )}
+    </div>
+  );
+}
+
+function Contacts() {
+  const go = useNav((s) => s.go);
+  const contacts = useProfile((s) => s.items.contacts);
+  const friends = useChat((s) => s.friends);
+  return (
+    <div className="glass card">
+      <div className="hdr">
+        <h3>Contacts</h3>
+        <button className="pill" onClick={() => go('share', 'chatShare')}>
+          Chat →
+        </button>
+      </div>
+      {contacts.length ? (
+        contacts.slice(0, 3).map((c) => {
+          const at = friends.find((f) => f.username === c.username)?.presence.state;
+          return (
+            <Row
+              key={c.id}
+              icon={String(c.username).slice(0, 2).toUpperCase()}
+              color="var(--cyan)"
+              title={`@${String(c.username)}`}
+              sub={`${c.pending ? 'Key changed, check it' : c.verified ? 'Verified ✓' : 'Not verified yet'}${at ? ` · ${at}` : ''}`}
+              onClick={() => go('share', 'chatShare')}
+            />
+          );
+        })
+      ) : (
+        <Nothing action="Open Chat Share" onAction={() => go('share', 'chatShare')}>
+          Friends you exchange keys with show up here.
+        </Nothing>
+      )}
+    </div>
+  );
+}
+
+function RecentNotes() {
+  const go = useNav((s) => s.go);
+  const notes = useProfile((s) => s.items.notes);
+  const open = () => go('vault', null, 'notes');
+  return (
+    <div className="glass card m">
+      <div className="hdr">
+        <h3 style={{ color: 'var(--magenta)' }}>Notes</h3>
+        <button className="pill" onClick={open}>
+          All →
+        </button>
+      </div>
+      {notes.length ? (
+        [...notes]
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+          .slice(0, 3)
+          .map((n) => (
+            <Row
+              key={n.id}
+              icon="✎"
+              color="var(--magenta)"
+              title={String(n.title || 'Untitled')}
+              sub={`edited ${ago(n.updatedAt)}`}
+              onClick={open}
+            />
+          ))
+      ) : (
+        <Nothing action="+ Write a note" onAction={open}>
+          Private notes that only you can read.
+        </Nothing>
+      )}
+    </div>
+  );
+}
+
+function QuickTools() {
+  const go = useNav((s) => s.go);
+  return (
+    <div className="glass card">
+      <div className="hdr">
+        <h3>Quick tools</h3>
+      </div>
+      <Row
+        icon="🔐"
+        color="var(--cyan)"
+        title="Encrypt text"
+        sub="Lock a message with a password"
+        onClick={() => go('tools', 't-text')}
+      />
+      <Row
+        icon="✨"
+        color="var(--green)"
+        title="Make a password"
+        sub="Strong, random and ready to save"
+        onClick={() => go('tools', 't-pass')}
+      />
+      <Row
+        icon="📦"
+        color="var(--yellow)"
+        title="Share a file"
+        sub="With anyone, through a link or file"
+        onClick={() => go('share', 'pacshare')}
+      />
+    </div>
+  );
+}
+
+export function LeftSide() {
   return (
     <aside className="side" aria-label="Shortcuts">
-      <div className="glass card y">
-        <div className="hdr">
-          <h3 style={{ color: 'var(--yellow)' }}>Quick codes</h3>
-          <button className="pill" onClick={() => go('vault', null, 'codes')}>
-            Vault →
-          </button>
-        </div>
-        {codes.length ? (
-          <div id="quick">
-            {codes.map((it) => (
-              <CodeRow key={it.id} it={it} mini />
-            ))}
-          </div>
-        ) : (
-          <p className="tiny dim">Authenticator codes show here once you add them.</p>
-        )}
-      </div>
+      <QuickCodes />
+      <QuickTools />
+      <RecentNotes />
+      <Contacts />
     </aside>
   );
 }
 
-export function RightSide() {
+function ProfileCard() {
   const platform = usePlatform();
   const member = isMember(platform);
   const nick = useProfile((s) => s.fields.nickname);
   return (
-    <aside className="side" aria-label="Profile and status">
-      <div className="glass card y" style={{ textAlign: 'center' }}>
-        <Avatar size="lg" className="center" />
-        <h3 className="nick" style={{ color: 'var(--yellow)', letterSpacing: '.08em', marginTop: 10 }}>
-          {(typeof nick === 'string' && nick) ||
-            (member ? (platform.player.displayName ?? platform.player.username) : 'Guest')}
-        </h3>
-        <div className="small dim" style={{ marginTop: 4 }}>
-          {member
-            ? `@${platform.player.username} · member since ${platform.player.memberSince}`
-            : 'Guest · this device only'}
-        </div>
-        <div className="row wrap" style={{ justifyContent: 'center', marginTop: 12, gap: 8 }}>
-          <span className="pill ok">🔓 Unlocked</span>
-          <button className="pill" onClick={() => void lockNow()}>
-            Lock now
-          </button>
-        </div>
+    <div className="glass card y" style={{ textAlign: 'center' }}>
+      <Avatar size="lg" className="center" />
+      <h3 className="nick" style={{ color: 'var(--yellow)', letterSpacing: '.08em', marginTop: 10 }}>
+        {(typeof nick === 'string' && nick) ||
+          (member ? (platform.player.displayName ?? platform.player.username) : 'Guest')}
+      </h3>
+      <div className="small dim who" style={{ marginTop: 4 }}>
+        {member ? (
+          <>
+            <span>@{platform.player.username}</span>
+            <span>Member since {platform.player.memberSince}</span>
+          </>
+        ) : (
+          'Guest · this device only'
+        )}
       </div>
+      <div className="row wrap" style={{ justifyContent: 'center', marginTop: 12, gap: 8 }}>
+        <span className="pill ok">🔓 Unlocked</span>
+        <button className="pill" onClick={() => void lockNow()}>
+          Lock now
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** What is set up to protect the profile, and what still needs doing. */
+function Protection() {
+  const go = useNav((s) => s.go);
+  const f = useProfile((s) => s.fields);
+  const quick = useProfile((s) => s.quick);
+  const backupAt = Number(f.lastBackup ?? 0);
+  const steps = [
+    {
+      done: !!f.recoveryConfirmed,
+      title: 'Recovery code',
+      yes: 'Saved',
+      no: 'Not confirmed yet',
+      to: 'securityCard',
+    },
+    {
+      done: backupAt > 0,
+      title: 'Backup file',
+      yes: `Last made ${ago(backupAt)}`,
+      no: 'None made yet',
+      to: 'backupCard',
+    },
+    {
+      done: quick,
+      title: 'PIN unlock',
+      yes: 'On for this device',
+      no: 'Optional, off here',
+      to: 'securityCard',
+    },
+  ];
+  return (
+    <div className="glass card">
+      <div className="hdr">
+        <h3>Protection</h3>
+        <span className="dim">
+          {steps.filter((s) => s.done).length} of {steps.length}
+        </span>
+      </div>
+      {steps.map((s) => (
+        <Row
+          key={s.title}
+          icon={s.done ? '✓' : '!'}
+          color={s.done ? 'var(--green)' : 'var(--orange)'}
+          title={s.title}
+          sub={s.done ? s.yes : s.no}
+          onClick={() => go('me', s.to)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Shares() {
+  const go = useNav((s) => s.go);
+  const waiting = useProfile((s) => s.items.vault).filter(
+    (i) => i.type === 'share' && (i.status ?? 'waiting') === 'waiting',
+  );
+  if (!waiting.length) return null;
+  return (
+    <div className="glass card m">
+      <div className="hdr">
+        <h3 style={{ color: 'var(--magenta)' }}>Shares waiting</h3>
+        <button className="pill" onClick={() => go('share', 'shares')}>
+          Open →
+        </button>
+      </div>
+      {waiting.slice(0, 3).map((s) => (
+        <Row
+          key={s.id}
+          icon="📦"
+          color="var(--yellow)"
+          title={String(s.label || s.shareId)}
+          sub="Release code ready to hand out"
+          onClick={() => go('share', 'shares')}
+        />
+      ))}
+    </div>
+  );
+}
+
+function SavedOn() {
+  const cloud = useProfile((s) => s.backend === 'cloud');
+  const devices = useProfile((s) => s.devices);
+  const bytes = useProfile((s) => s.slotBytes);
+  const total = Object.values(bytes).reduce((a, b) => a + b, 0);
+  const others = devices.filter((d) => d.id !== deviceId());
+  return (
+    <div className="glass card">
+      <div className="hdr">
+        <h3>Saved to</h3>
+        <span className={`pill ${cloud ? 'ok' : 'warn'}`}>{cloud ? 'Patchwork' : 'this browser'}</span>
+      </div>
+      <Row icon="💻" color="var(--cyan)" title={deviceName()} sub="this device · now" />
+      {others.slice(0, 2).map((d) => (
+        <Row
+          key={d.id}
+          icon="📱"
+          color="var(--green)"
+          title={d.name}
+          sub={`last used ${ago(d.lastUnlock || d.added)}`}
+        />
+      ))}
+      <div className="row between small dim" style={{ marginTop: 12 }}>
+        <span>Encrypted data</span>
+        <span>{fmtBytes(total)}</span>
+      </div>
+    </div>
+  );
+}
+
+export function RightSide() {
+  return (
+    <aside className="side" aria-label="Profile and status">
+      <ProfileCard />
+      <Shares />
+      <Protection />
+      <SavedOn />
     </aside>
   );
 }

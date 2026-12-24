@@ -88,3 +88,261 @@
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
 }
+
+/* ---- layout: one column width shared by the header, the content and the side panels ---- */
+:root {
+  --main: 640px;
+}
+@media (min-width: 640px) {
+  .shell {
+    max-width: 848px;
+  }
+  .main {
+    max-width: none;
+  }
+}
+@media (min-width: 1120px) {
+  .shell {
+    max-width: none;
+  }
+  .layout {
+    grid-template-columns: 290px minmax(0, var(--main)) 290px;
+    gap: 24px;
+  }
+  .top,
+  .pwstrip {
+    max-width: calc(var(--main) + 628px);
+  }
+}
+@media (min-width: 1440px) {
+  :root {
+    --main: 720px;
+  }
+}
+@media (min-width: 1760px) {
+  :root {
+    --main: 900px;
+  }
+  .layout {
+    grid-template-columns: 330px minmax(0, var(--main)) 330px;
+  }
+  .top,
+  .pwstrip {
+    max-width: calc(var(--main) + 708px);
+  }
+}
+.side > .card + .card,
+.main .sec > .glass + .glass {
+  margin-top: 16px;
+}
+
+/* ---- long names shrink; they never push codes or buttons out of the row ---- */
+.acct .grow,
+.mini .grow,
+.list .grow,
+.draft .grow,
+.friend .grow {
+  min-width: 0;
+  overflow: hidden;
+}
+.acct .n,
+.acct .u,
+.mini .n,
+.mini .u {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acct .grow br,
+.mini .grow br {
+  display: none;
+}
+.acct .code,
+.mini .c {
+  flex: none;
+  white-space: nowrap;
+}
+.share .row > b.grow {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lockcard {
+  min-width: 0;
+}
+.lock .view,
+.lock .lockcard > * {
+  max-width: 100%;
+  min-width: 0;
+}
+.pwstrip .chip {
+  min-width: 0;
+}
+
+/* ---- grids fill their last row ---- */
+.devs {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.totps,
+.notes > *,
+.totps > * {
+  min-width: 0;
+}
+.totps {
+  grid-template-columns: minmax(0, 1fr);
+}
+.notes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.note {
+  overflow-wrap: anywhere;
+}
+.notes > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.pinned {
+  display: flex;
+  flex-wrap: wrap;
+}
+.pinned .tile {
+  flex: 1 1 calc(25% - 10px);
+  min-width: 0;
+}
+
+/* ---- readable text, and targets big enough to tap ---- */
+.chip .pwlogo,
+.pwlogo,
+.tile,
+.radar .me,
+.blip b,
+.onode > span,
+.r2 .onode > span,
+.logs .lv,
+.mini .c small {
+  font-size: 10px;
+}
+.linkish {
+  min-height: 24px;
+}
+.search input {
+  min-height: 24px;
+}
+input[type='range'] {
+  min-height: 24px;
+}
+.empty-state {
+  padding: 26px 12px;
+}
+.empty-state .ei {
+  display: block;
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+.empty-state p {
+  margin: 0 auto;
+  max-width: 44ch;
+}
+.empty-state .btn {
+  margin-top: 16px;
+}
+
+/* ---- phones ---- */
+@media (max-width: 560px) {
+  .kbd {
+    width: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+  .kbd span {
+    display: none;
+  }
+  .brand .tag {
+    display: none;
+  }
+  .lockcard {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .main .row.wrap > .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---- card deck, radar and lock screen ---- */
+.dcard {
+  overflow: hidden;
+}
+.dcard .grow {
+  min-width: 0;
+}
+.dcard .n,
+.dcard .u {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.blip b,
+.blip.l b {
+  left: 50%;
+  right: auto;
+  top: 13px;
+  transform: translateX(-50%);
+  max-width: 76px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lockfoot .chip {
+  flex: 0 1 auto;
+  white-space: normal;
+  text-align: left;
+}
+.side .who span {
+  display: block;
+}
+@media (max-width: 560px) {
+  .share .row > b.grow {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .share .row > .pill {
+    margin-left: auto;
+  }
+}
+
+/* A list row moves its buttons below the name before it squeezes the name. */
+.list li {
+  flex-wrap: wrap;
+}
+.list li > .grow {
+  flex: 1 1 180px;
+}
+.list .n {
+  overflow-wrap: anywhere;
+}
+.list li > .btn {
+  flex: none;
+}
+
+/* Narrow desktops: slimmer side panels leave the content readable. */
+@media (min-width: 1120px) and (max-width: 1279px) {
+  .shell {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .layout {
+    grid-template-columns: 250px minmax(0, var(--main)) 250px;
+    gap: 20px;
+  }
+  .top,
+  .pwstrip {
+    max-width: calc(var(--main) + 540px);
+  }
+}
+
+/* Page cards sit on a soft gradient, where blur is invisible but halves the frame rate without a
+   GPU. The dock keeps its blur, because content scrolls under it. */
+.shell .glass,
+.shell .chip {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

@@ -14,6 +14,11 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "e2e": "playwright test",
+    "test:smoke": "playwright test smoke-all --project=desktop --project=phone",
+    "test:features": "playwright test features --project=desktop --project=phone",
+    "test:cyber": "playwright test cyber --project=desktop",
+    "test:security": "playwright test security --project=desktop",
+    "test:ui": "playwright test ui-audit a11y --project=desktop",
     "guard": "node scripts/guard-dist.mjs",
     "zip": "node scripts/make-zip.mjs"
   },

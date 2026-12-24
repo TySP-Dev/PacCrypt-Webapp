@@ -1,3 +1,4 @@
+import { HoldButton } from '../../components/HoldButton';
 import { useRef, useState } from 'react';
 import { crypto } from '../../crypto/client';
 import { describeError } from '../../crypto/rpc';
@@ -168,11 +169,11 @@ export function PacShareSend() {
         different channels.
       </div>
       <div className="twocol" style={{ marginTop: 8 }}>
-        <input ref={label} className="field" placeholder="Label for you (optional)" aria-label="Label" />
+        <input ref={label} className="field" placeholder="Label (optional)" aria-label="Label" />
         <input
           ref={note}
           className="field"
-          placeholder="Note for them (optional)"
+          placeholder="Note (optional)"
           aria-label="Note for the recipient"
           maxLength={500}
         />
@@ -226,7 +227,7 @@ export function PacShareSend() {
         <span className="e">📅</span>
         <div className="grow">
           <b>Expires</b>
-          <span>Stored in the encrypted metadata and honoured by PacCrypt</span>
+          <span>PacCrypt won't open the share after this. It can't be changed later</span>
         </div>
         <div className="seg" role="radiogroup" aria-label="Expiry">
           {[1, 7, 30, 0].map((d) => (
@@ -374,7 +375,7 @@ function ShareRow({ it }: { it: Item }) {
       )}
       {!revoked && code && (
         <div className="relcode" style={{ display: 'block' }}>
-          <span className="tiny dim">Release code for {String(it.shareId)} · Crockford base32</span>
+          <span className="tiny dim">Release code for {String(it.shareId)}</span>
           <div className="relpx">
             <PixelText text={code} px={4} color="#ffd400" label={false} />
             <span className="sr" data-release-code>
@@ -401,23 +402,17 @@ function ShareRow({ it }: { it: Item }) {
               Mark released
             </button>
           )}
-          <button
-            className="btn sm ghost"
-            onClick={() => update({ expires: Math.max(Date.now(), expires || Date.now()) + 7 * DAY })}
-          >
-            Extend 7 days
-          </button>
           {it.release && status === 'waiting' ? (
-            <button
+            <HoldButton
               className="btn sm danger"
-              onClick={() => {
+              onHeld={() => {
                 setCode(null);
                 update({ status: 'revoked', releaseCode: null, otpSecret: null });
                 logActivity('share', `Revoked share ${String(it.shareId)}`);
               }}
             >
               Revoke
-            </button>
+            </HoldButton>
           ) : null}
         </div>
       )}
@@ -427,6 +422,7 @@ function ShareRow({ it }: { it: Item }) {
 
 export function MyShares() {
   const vault = useProfile((s) => s.items.vault);
+  const cloud = useProfile((s) => s.backend === 'cloud');
   const shares = vault
     .filter((i) => i.type === 'share')
     .sort((a, b) => Number(b.created ?? 0) - Number(a.created ?? 0));
@@ -434,7 +430,7 @@ export function MyShares() {
     <>
       <div className="hdr" style={{ margin: '20px 0 10px' }}>
         <h3 style={{ color: 'var(--yellow)' }}>My shares</h3>
-        <span className="pill vio">🔒 vault · synced</span>
+        <span className="pill vio">🔒 {cloud ? 'synced' : 'this device only'}</span>
       </div>
       <div id="shares">
         {shares.length === 0 && (
@@ -445,8 +441,9 @@ export function MyShares() {
         ))}
       </div>
       <div className="tiny dim" style={{ marginTop: 8 }}>
-        Release or revoke from any of your devices. Revoke only works before you hand the code out. If you
-        lose your vault (passphrase and recovery code), shares that are still waiting can never be opened.
+        Release or revoke from any of your devices. Revoke only works before you hand the code out. An expiry
+        date can't be changed once a share is sent, so make a new share to give someone more time. If you lose
+        both your passphrase and your recovery code, shares that are still waiting can never be opened.
       </div>
     </>
   );

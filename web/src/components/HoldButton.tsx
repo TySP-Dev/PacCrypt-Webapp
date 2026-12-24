@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { toast } from '../state/toasts';
 
 /** A button that only fires after being held (for destructive actions; no confirm() in the frame). */
 export function HoldButton({
@@ -7,12 +8,15 @@ export function HoldButton({
   className,
   ms = 1500,
   id,
+  label,
 }: {
   onHeld: () => void;
   children: ReactNode;
   className?: string;
   ms?: number;
   id?: string;
+  /** Accessible name, when the visible text needs more context. */
+  label?: string;
 }) {
   const [p, setP] = useState(0);
   const start = useRef<number | null>(null);
@@ -38,6 +42,7 @@ export function HoldButton({
     raf.current = requestAnimationFrame(tick);
   };
   const up = () => {
+    if (held.current) toast('Press and hold the button to confirm.');
     held.current = false;
     start.current = null;
     cancelAnimationFrame(raf.current);
@@ -52,7 +57,9 @@ export function HoldButton({
       onPointerLeave={up}
       onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !held.current && down()}
       onKeyUp={up}
-      aria-label={typeof children === 'string' ? `${children} (press and hold)` : undefined}
+      aria-label={
+        label || typeof children === 'string' ? `${label ?? String(children)} (press and hold)` : undefined
+      }
       style={{
         backgroundImage: p
           ? `linear-gradient(90deg, rgba(255,77,94,.45) ${p * 100}%, transparent ${p * 100}%)`

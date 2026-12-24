@@ -189,7 +189,7 @@ function Radar({ friends }: { friends: { u: string; on: boolean }[] }) {
       <span className="me">YOU</span>
       {friends.slice(0, 8).map((f, i) => {
         const a = ((i * 137.5 + 20) * Math.PI) / 180;
-        const r = 22 + ((i * 11) % 18);
+        const r = 24 + ((i * 11) % 16);
         const x = 50 + r * Math.cos(a);
         return (
           <span
@@ -197,7 +197,8 @@ function Radar({ friends }: { friends: { u: string; on: boolean }[] }) {
             className={`blip ${f.on ? '' : 'away'} ${x > 60 ? 'l' : ''}`}
             style={{ left: `${x}%`, top: `${50 + r * Math.sin(a)}%`, animationDelay: `${(i * 0.67) % 4}s` }}
           >
-            <b>@{f.u}</b>
+            {/* The list beside the radar names everyone; more labels than this would collide. */}
+            {i < 3 && <b>@{f.u}</b>}
           </span>
         );
       })}

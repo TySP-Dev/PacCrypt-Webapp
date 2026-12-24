@@ -4,8 +4,10 @@ import { describeError } from '../../crypto/rpc';
 import type { TotpShown } from '../../crypto/types';
 import { deleteItem, logActivity, mutate, putItem, useProfile, type Item } from '../../account/profile';
 import { unlock as unlockAchievement } from '../../app/rewards';
+import { HoldButton } from '../../components/HoldButton';
 import { PixelText } from '../../theme/PixelText';
 import { colorFor, copyCode, spaced, totpItems, useCodes } from './codes';
+import { EmptyState } from '../../components/EmptyState';
 import { Qr } from './Qr';
 
 const C = 2 * Math.PI * 12;
@@ -67,7 +69,7 @@ function Deck({ items }: { items: Item[] }) {
               tabIndex={p === 0 ? 0 : -1}
               role="button"
               aria-hidden={p !== 0}
-              aria-label={`${name(it)} code ${c ? c.code.split('').join(' ') : ''}. Enter copies, arrow keys shuffle`}
+              title="Enter copies, arrow keys shuffle"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
@@ -160,8 +162,8 @@ export function CodeRow({ it, mini }: { it: Item; mini?: boolean }) {
   };
   if (mini)
     return (
-      <button className="mini acctq" onClick={copy} aria-label={`Copy ${name(it)} code`}>
-        <span className="ic" style={{ background: col }}>
+      <button className="mini acctq" onClick={copy} title="Copy this code">
+        <span className="ic" aria-hidden="true" style={{ background: col }}>
           {name(it)[0]}
         </span>
         <span className="grow">
@@ -180,9 +182,9 @@ export function CodeRow({ it, mini }: { it: Item; mini?: boolean }) {
       className={`acct${flash ? ' flash' : ''}`}
       onClick={copy}
       data-totp={it.id}
-      aria-label={`Copy ${name(it)} code`}
+      title="Copy this code"
     >
-      <span className="ic" style={{ background: col }}>
+      <span className="ic" aria-hidden="true" style={{ background: col }}>
         {name(it)[0]}
       </span>
       <span className="grow">
@@ -212,14 +214,22 @@ export function CodeRow({ it, mini }: { it: Item; mini?: boolean }) {
         </svg>
         <span>{c?.remaining ?? ''}</span>
       </span>
-      <span className="copied">COPIED</span>
+      <span className="copied" aria-hidden="true">
+        COPIED
+      </span>
     </button>
   );
 }
 
 type AddMode = 'uri' | 'secret' | 'new' | null;
 
-function AddAccount({ onShown }: { onShown: (s: TotpShown & { title: string }) => void }) {
+function AddAccount({
+  first,
+  onShown,
+}: {
+  first: boolean;
+  onShown: (s: TotpShown & { title: string }) => void;
+}) {
   const [mode, setMode] = useState<AddMode>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -255,6 +265,11 @@ function AddAccount({ onShown }: { onShown: (s: TotpShown & { title: string }) =
 
   return (
     <>
+      {first && !mode && (
+        <EmptyState icon="⏱" title="No codes yet" action="+ Add a code" onAction={() => setMode('secret')}>
+          Open a site's “set up authenticator” page, then add the secret it shows you.
+        </EmptyState>
+      )}
       <div className="addacct">
         <button onClick={() => setMode(mode === 'uri' ? null : 'uri')} aria-pressed={mode === 'uri'}>
           Paste URI
@@ -377,9 +392,6 @@ export function Authenticator({ q }: { q: string }) {
           </button>
         )}
       </div>
-      {!all.length && (
-        <p className="small dim">No accounts yet. Add one from a site's “set up authenticator” page.</p>
-      )}
       {!edit && <Deck items={items} />}
       {items.length > 0 && <div className="label">All codes</div>}
       <div className="totps" id="totp">
@@ -401,13 +413,13 @@ export function Authenticator({ q }: { q: string }) {
               <button className="btn sm ghost" onClick={() => void show(it)}>
                 QR
               </button>
-              <button
+              <HoldButton
                 className="btn sm danger"
-                onClick={() => void deleteItem('vault', it.id)}
-                aria-label={`Delete ${name(it)}`}
+                onHeld={() => void deleteItem('vault', it.id)}
+                label={`Delete ${name(it)}`}
               >
                 Delete
-              </button>
+              </HoldButton>
             </div>
           ) : (
             <CodeRow key={it.id} it={it} />
@@ -415,7 +427,7 @@ export function Authenticator({ q }: { q: string }) {
         )}
       </div>
       {shown && <ShowQr shown={shown} onClose={() => setShown(null)} />}
-      <AddAccount onShown={setShown} />
+      <AddAccount first={!all.length} onShown={setShown} />
     </div>
   );
 }

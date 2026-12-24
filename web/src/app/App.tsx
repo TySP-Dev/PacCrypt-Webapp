@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { bootPatchwork } from '../patchwork/boot';
 import { isMember, isPickupMode, usePlatform } from '../patchwork/store';
-import { takeShareFragment } from '../features/share/fragment';
+import { onShareFragment, takeShareFragment } from '../features/share/fragment';
 import { PickupScreen } from '../features/share/PickupScreen';
 import { useSession } from '../state/session';
 import { useSettings } from '../state/settings';
 import { detectProfile, hardLock, useProfile } from '../account/profile';
 import { startAutoLock } from '../account/autolock';
-import { CreateView, RecoveryShow, UnlockViews } from '../account/LockFlow';
+import { CreateView, OfflineView, RecoveryShow, UnlockViews } from '../account/LockFlow';
 import { Sprite } from './Sprite';
 import { Shell } from './Shell';
 import { LockScreen } from './LockScreen';
@@ -40,6 +40,8 @@ export function App() {
   // A #ps1. link opens the share first, whatever the mode (it was already removed from the URL).
   const [fragment, setFragment] = useState<string | null>(() => takeShareFragment());
   useBodyClasses(showLock);
+  // A link opened while PacCrypt is already running only changes the hash.
+  useEffect(() => onShareFragment(() => setFragment(takeShareFragment())), []);
 
   useEffect(() => {
     const stopAuto = startAutoLock();
@@ -52,7 +54,7 @@ export function App() {
       }
     })
       .then(() => (isPickupMode(usePlatform.getState()) ? undefined : detectProfile()))
-      .catch(() => useProfile.setState({ phase: 'new' }))
+      .catch(() => useProfile.setState({ phase: 'offline' }))
       .finally(() => setBooted(true));
     return stopAuto;
   }, []);
@@ -75,23 +77,40 @@ export function App() {
         <i />
       </div>
       {pickupMode ? (
-        <PickupScreen fragment={fragment} />
+        <PickupScreen key={fragment} fragment={fragment} />
       ) : fragment ? (
-        <PickupScreen fragment={fragment} onContinue={() => setFragment(null)} />
+        <PickupScreen key={fragment} fragment={fragment} onContinue={() => setFragment(null)} />
       ) : showLock ? (
         <LockScreen
-          title={phase === 'new' ? 'CREATE YOUR PROFILE' : recovery ? 'SAVE YOUR RECOVERY CODE' : undefined}
+          title={
+            phase === 'new'
+              ? 'CREATE YOUR PROFILE'
+              : phase === 'offline'
+                ? "CAN'T REACH PATCHWORK"
+                : recovery
+                  ? 'SAVE YOUR RECOVERY CODE'
+                  : undefined
+          }
         >
           {recovery ? (
             <RecoveryShow code={recovery} onDone={() => setRecovery(null)} />
           ) : phase === 'new' ? (
-            <CreateView />
+            <>
+              {reason && (
+                <p className="dim small" id="lockReason" role="status" style={{ marginBottom: 10 }}>
+                  {reason}
+                </p>
+              )}
+              <CreateView />
+            </>
           ) : phase === 'locked' ? (
             <UnlockViews reason={reason} />
           ) : phase === 'checking' ? (
             <p className="dim small" role="status">
               Checking for your profile…
             </p>
+          ) : phase === 'offline' ? (
+            <OfflineView />
           ) : (
             <p className="dim small">{reason}</p>
           )}

@@ -29,7 +29,10 @@ export function getDraft(key: string): Draft | null {
 export function saveDraftSoon(key: string, d: Omit<Draft, 'at' | 'device'>, ms = 2000) {
   if (useProfile.getState().phase !== 'unlocked') return;
   clearTimeout(timers[key]);
+  const owner = useProfile.getState().owner;
   timers[key] = setTimeout(() => {
+    // Another account may have unlocked since: never save this draft into theirs.
+    if (useProfile.getState().owner !== owner) return;
     const all = { ...drafts() };
     if (!d.text.trim()) {
       if (!all[key]) return;

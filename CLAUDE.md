@@ -71,6 +71,7 @@ pnpm dev                                         # http://localhost:5173/?pw=fra
 pnpm lint && pnpm format:check && pnpm typecheck && pnpm test
 pnpm build && pnpm guard && pnpm zip             # dist/ → guards → ../web.zip
 pnpm e2e                                         # Playwright against the built app, phone + desktop
+pnpm test:smoke | test:features | test:cyber | test:security | test:ui   # one suite at a time (run pnpm build first)
 ```
 
 - `crates/paccrypt-core`: pure Rust crypto with no web dependencies (RustCrypto, `argon2`, `x25519-dalek`/`ed25519-dalek`, `zeroize`).

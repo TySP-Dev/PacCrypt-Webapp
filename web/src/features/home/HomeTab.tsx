@@ -177,7 +177,7 @@ function Recent() {
     <div className="glass card">
       <div className="hdr">
         <h3>Recent activity</h3>
-        <span className={`pill ${on ? 'ok' : ''}`} title="Stored encrypted in the history slot">
+        <span className={`pill ${on ? 'ok' : ''}`} title="Stored encrypted. Only you can read it">
           ● Private history · {on ? 'on' : 'off'}
         </span>
       </div>
@@ -200,7 +200,7 @@ function Recent() {
       )}
       <div className="row between wrap" style={{ marginTop: 8 }}>
         <span className="tiny dim">
-          Only you can read this list. Never plaintext, passwords or file names.
+          Only you can read this. It never holds message text, passwords or file names.
         </span>
         <button className="linkish" onClick={() => go('me', 'logcard')}>
           Full log →
