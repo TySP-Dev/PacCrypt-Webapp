@@ -1,0 +1,105 @@
+import { isMember, usePlatform } from '../patchwork/store';
+import { useNav } from '../state/nav';
+import { useSession } from '../state/session';
+import { PixelText } from '../theme/PixelText';
+import { CloudSyncing, GradientBadge } from '../components/rui/effects';
+import { Icon } from './Sprite';
+import { reportBug } from './support';
+import { useSync } from '../state/sync';
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
+export function TopBar() {
+  const setPalette = useNav((s) => s.setPalette);
+  const lock = useSession((s) => s.lock);
+  const platform = usePlatform();
+  const sync = useSync();
+  const member = isMember(platform);
+  const name = platform.player.username;
+  return (
+    <>
+      <header className="top">
+        <div className="brand">
+          <svg width="34" height="34" aria-hidden="true" style={{ flex: 'none' }}>
+            <use href="#i-pac" />
+          </svg>
+          <div style={{ minWidth: 0 }}>
+            <div id="logo" data-rui="ShinyText">
+              <PixelText text="PACCRYPT" px={4} color="url(#shine)" label={false} />
+              <span className="sr">PacCrypt</span>
+            </div>
+            <div className="row" style={{ gap: 6, marginTop: 5 }}>
+              <GradientBadge className="ver">V2</GradientBadge>
+              <span className="tiny dim">Rust + WASM</span>
+            </div>
+          </div>
+        </div>
+        <button
+          className="kbd"
+          id="cmdBtn"
+          title="Command palette"
+          aria-label="Open command palette"
+          onClick={() => setPalette(true)}
+        >
+          <Icon id="cmd" small />
+          <span>{isMac ? 'K' : 'Ctrl K'}</span>
+        </button>
+        <button
+          className="ibtn"
+          id="bugBtn"
+          title="Report a bug"
+          aria-label="Report a bug"
+          onClick={() => void reportBug()}
+        >
+          <Icon id="bug" />
+        </button>
+        <button
+          className="ibtn"
+          id="lockBtn"
+          title="Lock now"
+          aria-label="Lock now"
+          onClick={() => lock('Locked. Keys were wiped from memory.')}
+        >
+          <Icon id="lock" />
+        </button>
+      </header>
+      <div className="pwstrip">
+        <span className="chip" id="playerChip">
+          <Avatar size="sm" />
+          {member ? <span>@{name}</span> : <span>Guest</span>}
+          {member && <span className="pwlogo">PW</span>}
+        </span>
+        <CloudSyncing text={sync.label} state={member ? sync.state : 'local'} />
+        <span className="chip np" id="modeChip">
+          {platform.mode === 'framed'
+            ? 'On Patchwork'
+            : platform.mode === 'direct'
+              ? 'Direct play'
+              : 'This device only'}
+        </span>
+      </div>
+    </>
+  );
+}
+
+export function Avatar({ size, className }: { size?: 'sm' | 'lg' | 'xl'; className?: string }) {
+  const player = usePlatform((s) => s.player);
+  const signedIn = usePlatform((s) => isMember(s));
+  const initials = signedIn
+    ? (player.displayName ?? player.username ?? '?')
+        .split(/\s+/)
+        .map((w) => w[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'G';
+  return (
+    <span className={`avatar ${size ?? ''} me ${className ?? ''}`} data-av aria-hidden="true">
+      {signedIn && player.avatar ? (
+        <img src={player.avatar} alt="" width="100%" height="100%" style={{ borderRadius: '50%' }} />
+      ) : (
+        initials
+      )}
+    </span>
+  );
+}

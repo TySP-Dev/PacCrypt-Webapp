@@ -4,7 +4,7 @@ test('boots without errors and the worker answers', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await openApp(page);
-  await expect(page.locator('#enc-run')).toBeVisible();
+  await expect(page.locator('#dock')).toBeVisible();
   expect(await page.evaluate(() => typeof (window as unknown as { Patchwork?: unknown }).Patchwork)).toBe(
     'object',
   );
@@ -27,6 +27,7 @@ test('still runs when the SDK script is missing entirely', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('./');
-  await expect(page.locator('#enc-run')).toBeVisible();
+  await expect(page.locator('#dock')).toBeVisible();
+  await expect(page.locator('#modeChip')).toHaveText('This device only');
   expect(errors).toEqual([]);
 });

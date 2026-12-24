@@ -533,6 +533,19 @@
     invites: invites,
     mp: mp,
   };
+  // Test hooks, not part of the real SDK: simulate the launcher reporting a player change.
+  api.__mock = {
+    switchPlayer: function (username) {
+      if (username) {
+        me = username;
+        signedIn = true;
+      } else signedIn = false;
+      var p = player();
+      playerListeners.forEach(function (cb) {
+        cb(p);
+      });
+    },
+  };
   window.Patchwork = api;
   console.info('[pw mock] mode=' + mode + ' as=' + (signedIn ? me : '(signed out)'));
 })();

@@ -3,6 +3,8 @@ import { crypto } from '../../crypto/client';
 import { describeError } from '../../crypto/rpc';
 import { ALGORITHMS, type AlgId, type RsaInfo, type TextAlg } from '../../crypto/types';
 import { useSettings } from '../../state/settings';
+import { BarsLoader, RandomSequence, ScrambleText, ShinyButton } from '../../components/rui/effects';
+import { copyText } from '../../app/clipboard';
 
 type Mode = 'encrypt' | 'decrypt';
 
@@ -10,7 +12,14 @@ type Mode = 'encrypt' | 'decrypt';
  * Text encrypt/decrypt with all four algorithms. Passwords go to the worker and the field is
  * cleared at once. Output is rendered as text only.
  */
-export function EncryptTool({ onEncrypted }: { onEncrypted?: () => void }) {
+export function EncryptTool({
+  onEncrypted,
+  extraKeyActions,
+}: {
+  onEncrypted?: () => void;
+  /** Extra buttons next to Import PEM (Phase 5: "Use a key from my vault"). */
+  extraKeyActions?: (current: number | null, use: (handle: number) => void) => React.ReactNode;
+}) {
   const settings = useSettings((s) => s.settings);
   const [mode, setMode] = useState<Mode>('encrypt');
   const [alg, setAlg] = useState<TextAlg | 'auto'>(settings.defaultAlgorithm);
@@ -78,26 +87,31 @@ export function EncryptTool({ onEncrypted }: { onEncrypted?: () => void }) {
   };
 
   return (
-    <section className="tool encrypt-tool" aria-label="Encrypt and decrypt text">
-      <div className="seg" role="tablist" aria-label="Mode">
-        {(['encrypt', 'decrypt'] as const).map((m) => (
-          <button
-            key={m}
-            role="tab"
-            aria-selected={mode === m}
-            className={mode === m ? 'on' : ''}
-            onClick={() => {
-              setMode(m);
-              setOutput(null);
-              setStatus({ kind: 'idle', text: '' });
-            }}
-          >
-            {m === 'encrypt' ? 'Encrypt' : 'Decrypt'}
-          </button>
-        ))}
+    <div className="glass card encwrap" id="t-text">
+      <RandomSequence />
+      <div className="hdr">
+        <h3>{mode === 'encrypt' ? 'Encrypt text' : 'Decrypt text'}</h3>
+        <div className="seg" role="tablist" aria-label="Mode">
+          {(['encrypt', 'decrypt'] as const).map((m) => (
+            <button
+              key={m}
+              role="tab"
+              aria-selected={mode === m}
+              className={mode === m ? 'on' : ''}
+              onClick={() => {
+                setMode(m);
+                setOutput(null);
+                setStatus({ kind: 'idle', text: '' });
+                if (m === 'encrypt' && alg === 'auto') setAlg(settings.defaultAlgorithm);
+              }}
+            >
+              {m === 'encrypt' ? 'Encrypt' : 'Decrypt'}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="algs" role="radiogroup" aria-label="Algorithm">
+      <div className="algos" role="radiogroup" aria-label="Algorithm">
         {mode === 'decrypt' && (
           <button
             role="radio"
@@ -123,40 +137,43 @@ export function EncryptTool({ onEncrypted }: { onEncrypted?: () => void }) {
         ))}
       </div>
 
-      <label className="field">
-        <span>{mode === 'encrypt' ? 'Message' : 'Encrypted text'}</span>
-        <textarea
-          id="enc-input"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={onKey}
-          rows={5}
-          spellCheck={mode === 'encrypt'}
-          placeholder={mode === 'encrypt' ? 'Type a secret…' : 'Paste PacCrypt ciphertext…'}
-        />
-      </label>
+      <textarea
+        className="field"
+        id="enc-input"
+        aria-label={mode === 'encrypt' ? 'Message' : 'Encrypted text'}
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        onKeyDown={onKey}
+        rows={5}
+        spellCheck={mode === 'encrypt'}
+        placeholder={mode === 'encrypt' ? 'Type a secret… (Ctrl+Enter to run)' : 'Paste PacCrypt ciphertext…'}
+      />
 
       {isRsa ? (
-        <div className="rsa-key">
+        <div className="rsa-key sub">
           {rsa ? (
-            <p className="keyline">
+            <p className="keyline small">
               <b>{rsa.info.hasPrivate ? 'Key pair' : 'Public key'}</b> · {rsa.info.bits}-bit ·{' '}
               <code>{rsa.info.fingerprint}</code>
             </p>
           ) : (
-            <p className="hint">Generate a key pair, or paste a PEM key.</p>
+            <p className="hint small dim">
+              Generate a key pair, use one from your vault, or paste a PEM key.
+            </p>
           )}
-          <div className="row">
+          <div className="row wrap">
             <button
+              className="btn sm"
               disabled={busy}
               onClick={() =>
-                loadKey(crypto.rsaGenerate(4096), 'Generating a 4096-bit key (this can take a while)…')
+                loadKey(crypto.rsaGenerate(4096), 'Generating a 4096-bit key. This can take a little while…')
               }
             >
               Generate key pair
             </button>
             {mode === 'encrypt' && (
               <select
+                className="field sel"
                 value={innerAlg}
                 onChange={(e) => setInnerAlg(e.target.value as AlgId)}
                 aria-label="Inner cipher"
@@ -168,58 +185,86 @@ export function EncryptTool({ onEncrypted }: { onEncrypted?: () => void }) {
             )}
           </div>
           <textarea
+            className="field"
             ref={pemRef}
             rows={3}
             placeholder="-----BEGIN PUBLIC KEY----- or PRIVATE KEY-----"
             aria-label="PEM key"
           />
-          <button
-            disabled={busy}
-            onClick={() => {
-              const pem = pemRef.current?.value ?? '';
-              if (pemRef.current) pemRef.current.value = '';
-              if (pem.trim()) void loadKey(crypto.rsaImport(pem), 'Importing key…');
-            }}
-          >
-            Import PEM
-          </button>
+          <div className="row wrap">
+            <button
+              className="btn sm"
+              disabled={busy}
+              onClick={() => {
+                const pem = pemRef.current?.value ?? '';
+                if (pemRef.current) pemRef.current.value = '';
+                if (pem.trim()) void loadKey(crypto.rsaImport(pem), 'Importing key…');
+              }}
+            >
+              Import PEM
+            </button>
+            {extraKeyActions?.(rsa?.handle ?? null, (h) => void loadKey(Promise.resolve(h), 'Loading key…'))}
+          </div>
           {rsa && (
             <details>
-              <summary>Public key</summary>
+              <summary className="small">Public key</summary>
               <pre className="pem">{rsa.info.publicPem}</pre>
             </details>
           )}
         </div>
       ) : (
-        <label className="field">
-          <span>Password</span>
+        <div className="row wrap" style={{ marginTop: 12 }}>
           <input
+            className="field"
             id="enc-password"
             ref={pwRef}
             type="password"
             autoComplete="off"
             onKeyDown={onKey}
-            placeholder="Never sent anywhere"
+            aria-label="Password"
+            placeholder="Password (never leaves this device)"
+            style={{ flex: '1 1 200px', width: 'auto' }}
           />
-        </label>
+          <ShinyButton id="enc-run" disabled={busy} onClick={() => void run()}>
+            {busy ? 'Working…' : mode === 'encrypt' ? 'Encrypt' : 'Decrypt'}
+          </ShinyButton>
+        </div>
+      )}
+      {isRsa && (
+        <ShinyButton
+          id="enc-run"
+          className="block"
+          style={{ marginTop: 12 }}
+          disabled={busy}
+          onClick={() => void run()}
+        >
+          {busy ? 'Working…' : mode === 'encrypt' ? 'Encrypt' : 'Decrypt'}
+        </ShinyButton>
       )}
 
-      <button id="enc-run" className="primary" disabled={busy} onClick={() => void run()}>
-        {busy ? 'Working…' : mode === 'encrypt' ? 'Encrypt' : 'Decrypt'}
-      </button>
-
-      <p className={`status ${status.kind}`} role="status" aria-live="polite">
+      {status.kind === 'busy' && <BarsLoader label={status.text} />}
+      <p
+        className={`status small ${status.kind}`}
+        role="status"
+        aria-live="polite"
+        hidden={status.kind === 'busy'}
+      >
         {status.text}
       </p>
 
       {output !== null && (
-        <div className="output">
-          <pre id="enc-output" tabIndex={0} data-empty={output === '' || undefined}>
-            {output}
-          </pre>
-          <button onClick={() => void navigator.clipboard?.writeText(output)}>Copy</button>
-        </div>
+        <>
+          <ScrambleText id="enc-output" className={`out ${output === '' ? 'empty' : ''}`} text={output} />
+          <div className="row between tiny dim wrap" style={{ marginTop: 8 }}>
+            <span>
+              {mode === 'encrypt' ? 'v1 compatible · base64' : 'Shown as plain text, never as HTML'}
+            </span>
+            <button className="pill" onClick={() => void copyText(output)}>
+              Copy
+            </button>
+          </div>
+        </>
       )}
-    </section>
+    </div>
   );
 }

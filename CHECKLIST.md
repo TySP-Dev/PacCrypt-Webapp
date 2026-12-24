@@ -65,17 +65,18 @@ The phased build checklist for the v2 rewrite: a React front end over a Rust/WAS
 
 ## Phase 3: UI shell and Patchwork wrapper (M2)
 
-- [ ] Arcade Pocket shell from mock 7: lock screen, Home / Vault / Share / Tools / Me, bottom tab bar on phones, floating dock + 3 columns at 1120px and up
-- [ ] Design tokens in `web/src/theme/`: palette, radii, easing, glass, maze grid and scanlines (PLAN §9)
-- [ ] `<PixelText>` component: the 5×7 pixel font (A–Z, 0–9) drawn as SVG
-- [ ] Keyboard: ⌘K / Ctrl+K palette, keys 1–5 for tabs
-- [ ] Typed `web/src/patchwork/` wrapper: `ready`, `player`, `saves`, `settings`, `support`, error-code mapping
-- [ ] Framed, unframed (`unavailable` → local fallback) and direct-play detection
-- [ ] Player chip, sync indicator, and Report a bug (`pw.support.open`)
-- [ ] Wire the 24 Reverse UI components from the mock 7 component map (PLAN §9), starting with the shell: ShinyText, CloudSyncing, NavigationIndicator, CommandK, SMSAlert
-- [ ] No `<form>` submits (click and Enter handlers only), no `alert`/`confirm`/`prompt`, decrypted text never rendered as HTML
-- [ ] Encrypt and Decrypt tool wired to the worker
-- [ ] Respect `prefers-reduced-motion`, and load each tab only when it opens
+- [x] Arcade Pocket shell from mock 7: lock screen, Home / Vault / Share / Tools / Me, bottom tab bar on phones, floating dock + 3 columns at 1120px and up
+- [x] Design tokens in `web/src/theme/`: palette, radii, easing, glass, maze grid and scanlines (PLAN §9). `arcade.css` is mock 7's stylesheet; `app.css` holds the React additions
+- [x] `<PixelText>` component: the 5×7 pixel font (A–Z, 0–9) drawn as SVG
+- [x] Keyboard: ⌘K / Ctrl+K palette, keys 1–5 for tabs
+- [x] Typed `web/src/patchwork/` wrapper: `ready`, `player`, `saves`, `settings`, `support`, error-code mapping, retry with backoff for `rate_limited` and `busy`
+- [x] Framed, unframed (`unavailable` → local fallback) and direct-play detection. A different account in `player.onChange` locks the app
+- [x] Player chip, sync indicator, and Report a bug (`pw.support.open`)
+- [x] The mock 7 component map (PLAN §9) as **our own re-implementations** in `web/src/components/rui/`, tagged `data-rui`, starting with the shell: ShinyText, CloudSyncing, NavigationIndicator, CommandK, SMSAlert, GradientBadge, ShinyButton, TextScrambleEffect, RandomSequence, BarsLoader, GlowingOrb
+- [ ] ⛔ Swap in the licensed `@reverse-ui/react` components where they fit (blocked on B5)
+- [x] No `<form>` submits (click and Enter handlers only), no `alert`/`confirm`/`prompt`, decrypted text never rendered as HTML (enforced by ESLint)
+- [x] Encrypt and Decrypt tool wired to the worker
+- [x] Respect `prefers-reduced-motion`, and load each tab only when it opens
 
 **Done when:** the shell runs framed and unframed on Patchwork, and text encryption works end to end.
 
