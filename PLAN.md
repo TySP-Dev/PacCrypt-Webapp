@@ -245,7 +245,7 @@ These come from the SDK docs, "Social" and "Multiplayer":
 | Path | When | How |
 |---|---|---|
 | **Inline** | The file fits the chunk cap (≤ ~2.5 KB) | The same envelope as text with `type = file`, plus the filename and MIME in the encrypted meta |
-| **Live transfer** | Both players are online | 1. The sender opens a private 2-player `relay` room with `pw.mp.create({ private: true, max: 2 })`.<br>2. The sender posts an encrypted **file offer** in chat: a normal `PCMSG1` envelope of kind `offer` carrying the name, size, room code, a transfer id and a fresh 32-byte transfer key. A `pw.invites.send` nudge (no secrets in it) tells the recipient to look.<br>3. The recipient accepts and joins with `pw.mp.join`. An offer older than 10 minutes is shown as expired.<br>4. The file streams as XChaCha20-Poly1305 segments (8 KiB plaintext, ~11 KB base64, under the 16 KB limit). The nonce binds the transfer id, the index and a last-segment flag, and the AAD is the transfer id. A window of 4 unacknowledged segments, and at most 20 segments a second, because `send` drops messages over the limits (30 a second) without reporting it.<br>5. **Resume is not built yet:** a dropped room fails the transfer and it is sent again.<br>Size cap: the `liveTransferMaxMB` setting |
+| **Live transfer** | Both players are online | 1. The sender opens a private 2-player `relay` room with `pw.mp.create({ private: true, max: 2 })`.<br>2. The sender posts an encrypted **file offer** in chat: a normal `PCMSG1` envelope of kind `offer` carrying the name, size, room code, a transfer id and a fresh 32-byte transfer key. A `pw.invites.send` nudge (no secrets in it) tells the recipient to look.<br>3. The recipient accepts and joins with `pw.mp.join`. An offer older than 10 minutes is shown as expired.<br>4. The file streams as XChaCha20-Poly1305 segments (8 KiB plaintext, ~11 KB base64, under the 16 KB limit). The nonce binds the transfer id, the index and a last-segment flag, and the AAD is the transfer id. A window of 4 unacknowledged segments, and at most 20 segments a second, because `send` drops messages over the limits (30 a second) without reporting it.<br>5. The offer's message holds the controls on both sides: **Accept** and **Deny** for the friend, **Cancel transfer** for the sender, and the progress bar. A cancel or a deny is an `offer-end` note in the encrypted chat (one chat message, never shown), so it arrives even if the friend never joined the room. A player can be in one room, so one transfer at a time. If the other side is silent for 70 s, it fails.<br>6. **Resume is not built yet:** a dropped room fails the transfer and it is sent again.<br>Size cap: the `liveTransferMaxMB` setting |
 | **Offline** | The recipient isn't online | A **recipient-targeted `.pacmsg`** package (`PCMSG1` + the same signed envelope as chat), wrapped to the recipient's and the sender's identity keys instead of passwords. It is shared outside Patchwork and opened from Share → Open. It currently carries text; files go by live transfer or a password PacShare |
 
 ### 6.5 Security notes
@@ -420,7 +420,7 @@ PacCrypt/
   - Display text uses a **5×7 pixel font** drawn as SVG: the logo, section titles, TOTP codes and release codes. This is a `<PixelText>` component covering A–Z and 0–9. It is not a font file, so nothing needs licensing or loading.
   - The mascot is a padlock that is also a skull (`art/pixels.py`), with keys, bits and glitches as the motifs. Nothing borrows from Pac-Man: no wedge, ghosts or power pellets. A TOTP countdown is a key eating bits.
 - **Motion:** every animated effect turns off under `prefers-reduced-motion`.
-- **Reverse UI component map.** The mock re-implements these 24 components and tags each one with `data-rui`. All 24 are in the local `reverse-ui` copy.
+- **Reverse UI component map.** The mock re-implements these 23 components and tags each one with `data-rui`. All 23 are in the local `reverse-ui` copy.
 
   | Area | Components |
   |---|---|
@@ -428,7 +428,7 @@ PacCrypt/
   | Shell | ShinyText (logo), CloudSyncing (sync chip), NavigationIndicator (dock and tab bar), CommandK (palette), SMSAlert (toasts), GradientBadge |
   | Tools | ShinyButton, RandomSequence (cipher stream behind Encrypt), TextScrambleEffect (encrypt and decrypt output, password generator) |
   | Vault | StackedCards (swipeable TOTP cards) |
-  | Share | Radar (friends online), DataFeedingIn (live transfer), LinkPreview (`#ps1` link), RainbowShineButton (create link or package), TimelineProgress and InteractiveEnvelope (recipient pickup) |
+  | Share | Radar (friends online), LinkPreview (`#ps1` link), RainbowShineButton (create link or package), TimelineProgress and InteractiveEnvelope (recipient pickup) |
   | Me and achievements | OrbitRings (key hierarchy and save slots), LogsExplorer (private activity log), AwardBadge, CoolBadge |
 
 **Front-end stack:**
@@ -508,7 +508,7 @@ The detailed, phased checklist, including the outside blockers, is in [CHECKLIST
 
 - [ ] **M0: Scaffold.** Cargo workspace (`paccrypt-core`, `paccrypt-wasm`), React + Vite app loading WASM in a worker, private `reverse-ui` wiring, `patchwork.json`, and a working Gitea Action that produces `web.zip` with all guards.
 - [ ] **M1: Core crypto.** Port the four engines and PBKDF2 to `paccrypt-core`, and pass the fixed test vectors.
-- [ ] **M2: UI shell and SDK wrapper.** The Arcade Pocket layout from [mock 7](mockups/mock-7-arcade-pocket.html) with its 24 Reverse UI components (§9), the typed `web/src/patchwork/` wrapper, the framed/unframed fallback and the player chip.
+- [ ] **M2: UI shell and SDK wrapper.** The Arcade Pocket layout from [mock 7](mockups/mock-7-arcade-pocket.html) with its 23 Reverse UI components (§9), the typed `web/src/patchwork/` wrapper, the framed/unframed fallback and the player chip.
 - [ ] **M3: Accounts and profile.** Key hierarchy (AK + Argon2id + binding, DK, sub-keys), the 8-slot layout and save schema, unlock, quick unlock, recovery code, devices, sync and merge, guest mode and upgrade, backup and restore, personal home.
 - [ ] **M3b: TOTP and vault.** TOTP engine checked against RFC 6238 test vectors, account list, QR generation, saved logins, secure notes.
 - [ ] **M4: Files and PacShare.** Worker-based file crypto, bulk mode, the `.pacshare` envelope (pickup and encryption passwords, release code, optional authenticator code, expiry), **My shares**, `#ps1` links and QR, **direct-play pickup mode** for signed-out visitors, and the download-path decision for the framed app.

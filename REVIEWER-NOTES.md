@@ -53,7 +53,7 @@ Players can send each other encrypted text and files over Patchwork chat. Here i
 
 - **Key cards** (`PCKEY1.…`): a player's public keys (X25519 for encryption, Ed25519 for signing), signed and bound to their Patchwork username. A key card is posted once per conversation.
 - **Messages** (`PCMSG1.<id>.<i>/<n>.…`): ciphertext only. Each chat line stays within the 500-character limit, and sending stays within 6 messages per 12 seconds.
-- **Live file transfers**: a private two-person `pw.mp` relay room carries encrypted segments of about 11 KB. The offer, including the transfer key, travels inside an encrypted chat message. The invite nudge contains no secrets.
+- **Live file transfers**: a private two-person `pw.mp` relay room carries encrypted segments of about 11 KB. The offer, including the transfer key, travels inside an encrypted chat message. Cancelling or denying a transfer sends one more encrypted chat message. The invite nudge contains no secrets.
 
 What this means for moderation:
 

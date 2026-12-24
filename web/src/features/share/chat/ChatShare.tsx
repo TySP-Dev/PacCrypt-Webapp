@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { crypto } from '../../../crypto/client';
 import { describeError } from '../../../crypto/rpc';
-import type { PublicIdentity } from '../../../crypto/types';
+import type { ChatOpened, PublicIdentity } from '../../../crypto/types';
 import { isMember, usePlatform } from '../../../patchwork/store';
 import { pw } from '../../../patchwork/pw';
 import { putItem, useProfile } from '../../../account/profile';
@@ -15,19 +15,20 @@ import {
   chunksFor,
   isOnline,
   presenceText,
+  offerLive,
   openConversation,
   pubOf,
   rejectKeyChange,
   rotateIdentity,
   sendContent,
-  sendLines,
+  sendOfferEnd,
   setVerified,
   shareMyKey,
   startChat,
   useChat,
   type ChatMsg,
 } from './service';
-import { acceptOffer, clearTransfer, declineOffer, sendLive, useTransfers } from './transfer';
+import { acceptOffer, cancelTransfer, declineOffer, offerInfo, useTransfers } from './transfer';
 import { Pix } from '../../../components/Pix';
 import { Radar } from './Radar';
 import { Icon } from '../../../app/Sprite';
@@ -144,7 +145,6 @@ export function ChatShare() {
           {active && <Conversation peer={active} />}
         </>
       )}
-      <Transfers />
     </div>
   );
 }
@@ -300,7 +300,7 @@ function Conversation({ peer }: { peer: string }) {
       } catch (e) {
         if (!/chat messages|too long|too large/i.test(describeError(e))) throw e;
         // Too big for chat: hand it to a live transfer instead.
-        await sendLive(peer, f, pub, (l) => sendLines(peer, l));
+        await offerLive(peer, f);
         toast(`${f.name} is too big for chat, so it was offered as a live transfer.`);
       }
     });
@@ -309,8 +309,7 @@ function Conversation({ peer }: { peer: string }) {
     run(async () => {
       const f = await pickFile('*/*');
       if (!f) return;
-      if (!pub) throw new Error(`@${peer} hasn't shared a PacCrypt key yet.`);
-      await sendLive(peer, f, pub, (l) => sendLines(peer, l));
+      await offerLive(peer, f);
     });
 
   const pkg = () =>
@@ -526,9 +525,7 @@ function Bubble({ m }: { m: ChatMsg }) {
           </button>
         </span>
       ) : c?.kind === 'offer' ? (
-        <span>
-          <Pix id="signal" /> Live transfer: <b>{c.name}</b>
-        </span>
+        <LiveTransfer c={c} mine={m.mine} />
       ) : null}
       <div className="meta">
         <Pix id="lock" />{' '}
@@ -548,75 +545,87 @@ function Bubble({ m }: { m: ChatMsg }) {
   );
 }
 
-function Transfers() {
-  const list = useTransfers((s) => s.list);
-  if (!list.length) return null;
+/** A live transfer inside its message: accept or deny it, watch it, cancel it, save it. */
+function LiveTransfer({ c, mine }: { c: ChatOpened; mine: boolean }) {
+  const info = useMemo(() => offerInfo(c.text), [c.text]);
+  const t = useTransfers((s) => s.list.find((x) => x.xfer === info?.xfer));
+  const past = useTransfers((s) => (info ? s.ended[info.xfer] : undefined));
+  const [busy, setBusy] = useState(false);
+  const state = t?.state ?? past ?? 'over';
+  const pct = t ? Math.floor((t.done / t.segs) * 100) : 0;
+  const moving = state === 'sending' || state === 'receiving';
+  const status = {
+    offered: 'Wants to send you this file',
+    waiting: 'Waiting for them to accept',
+    sending: 'Sending',
+    receiving: t?.done ? 'Receiving' : 'Connecting',
+    complete: mine ? 'Delivered' : t?.blob ? 'Received' : 'Received earlier',
+    declined: mine ? 'They denied it' : 'You denied it',
+    cancelled: mine ? 'You cancelled it' : 'They cancelled it',
+    failed: t?.error ?? 'It was not delivered',
+    over: 'This transfer is over',
+  }[state];
+  const act = (f: () => Promise<void>) => () => {
+    setBusy(true);
+    void f()
+      .catch((e) => toast(describeError(e), { kind: 'warn', title: 'Live transfer' }))
+      .finally(() => setBusy(false));
+  };
+  const id = info?.xfer ?? '';
   return (
-    <div className="sub" style={{ padding: 14, marginTop: 14 }} id="transfers">
-      <div className="hdr" style={{ marginBottom: 8 }}>
-        <b>Live file transfers</b>
-        <span className="pill ok">private relay room</span>
+    <div className="livexfer" data-xfer={id} data-state={state}>
+      <div className="row between">
+        <span className="fname">
+          <Pix id="signal" /> <b>{c.name}</b>
+        </span>
+        {info && <span className="size tiny dim">{fmtBytes(info.size)}</span>}
       </div>
-      {list.map((t) => {
-        const pct = t.segs ? Math.round((t.done / t.segs) * 100) : 0;
-        return (
+      {(moving || (t && state === 'complete')) && (
+        <div className="row" aria-live="off">
           <div
-            key={t.xfer}
-            className="xfer-item"
-            data-xfer={t.xfer}
-            data-state={t.state}
-            style={{ marginBottom: 12 }}
+            className="prog"
+            role="progressbar"
+            aria-label={`${c.name}: transfer progress`}
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
           >
-            <div className="row between">
-              <b>{t.name}</b>
-              <span className="small" style={{ color: 'var(--yellow)' }}>
-                {t.state === 'complete' ? 'done' : `${pct}%`}
-              </span>
-            </div>
-            <div className="tiny dim">
-              {t.dir === 'in' ? `from @${t.peer}` : `to @${t.peer}`} · {fmtBytes(t.size)} · XChaCha20-Poly1305
-              segments · {t.state === 'waiting' ? `waiting for @${t.peer} to accept` : t.state}
-            </div>
-            {t.error && (
-              <div className="small" style={{ color: 'var(--orange)' }}>
-                {t.error}
-              </div>
-            )}
-            <div
-              className="prog"
-              style={{ marginTop: 8 }}
-              role="progressbar"
-              aria-valuenow={pct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <i style={{ width: `${pct}%` }} />
-            </div>
-            <div className="row wrap" style={{ marginTop: 8 }}>
-              {t.state === 'offered' && (
-                <>
-                  <button className="btn sm" data-accept onClick={() => void acceptOffer(t.xfer)}>
-                    Accept
-                  </button>
-                  <button className="btn sm ghost" onClick={() => void declineOffer(t.xfer)}>
-                    Decline
-                  </button>
-                </>
-              )}
-              {t.state === 'complete' && t.blob && (
-                <button className="btn sm" data-save onClick={() => saveBlob(t.blob!, t.name)}>
-                  Save {t.name}
-                </button>
-              )}
-              {['complete', 'failed', 'declined'].includes(t.state) && (
-                <button className="btn sm ghost" onClick={() => clearTransfer(t.xfer)}>
-                  Clear
-                </button>
-              )}
-            </div>
+            <i style={{ width: `${pct}%` }} />
           </div>
-        );
-      })}
+          <span className="small pct">{pct}%</span>
+        </div>
+      )}
+      <div className={`small st ${state}`}>{status}</div>
+      {state === 'offered' && (
+        <div className="row wrap">
+          <button className="btn sm" data-accept disabled={busy} onClick={act(() => acceptOffer(id))}>
+            Accept
+          </button>
+          <button
+            className="btn sm ghost"
+            data-deny
+            disabled={busy}
+            onClick={act(() => declineOffer(id, sendOfferEnd))}
+          >
+            Deny
+          </button>
+        </div>
+      )}
+      {mine && (state === 'waiting' || state === 'sending') && (
+        <button
+          className="btn sm ghost"
+          data-cancel
+          disabled={busy}
+          onClick={act(() => cancelTransfer(id, sendOfferEnd))}
+        >
+          Cancel transfer
+        </button>
+      )}
+      {state === 'complete' && t?.blob && (
+        <button className="btn sm" data-save onClick={() => saveBlob(t.blob!, t.name)}>
+          Save file
+        </button>
+      )}
     </div>
   );
 }

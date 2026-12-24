@@ -165,7 +165,7 @@ The phased build checklist for PacCrypt: a React front end over a Rust/WASM core
 - [x] Chunking (`PCMSG1`, up to `chatMaxChunks`) and a send queue that respects 6 messages per 12 s
 - [x] Inbox: `onMessage` and `history`, reassembly, de-duplication, signature checks; "Keep" re-encrypts into the `inbox` slot
 - [x] Inline small files (too big for `chatMaxChunks` → offered as a live transfer)
-- [x] Live transfer: private `pw.mp` relay room, encrypted offer (in chat, plus an `invites` nudge), chunked stream with acknowledgements. **Resume is not built:** a dropped transfer is sent again (PLAN §6.4)
+- [x] Live transfer: private `pw.mp` relay room, encrypted offer (in chat, plus an `invites` nudge), chunked stream with acknowledgements. Accept, Deny, Cancel and the progress bar are in the chat message itself. **Resume is not built:** a dropped transfer is sent again (PLAN §6.4)
 - [x] Recipient-targeted package for recipients who are offline: `.pacmsg` (text), opened from Share → Open
 - [x] Consent prompt handling (`refused` → explain and "Ask again")
 - [ ] Test with two accounts on two devices. Done in the dev mock (`e2e/chat.spec.ts`: two personas, key exchange, text, safety numbers, live transfer, key change, refused consent). **You:** repeat on real Patchwork with two accounts, including a 50 MB transfer

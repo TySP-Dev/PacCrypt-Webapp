@@ -14,7 +14,7 @@ It is a **React front end over a Rust core compiled to WebAssembly**, running en
 - The profile lives in WASM (`crates/paccrypt-wasm/src/account.rs`). JS drives it through `web/src/account/profile.ts`, which only moves ciphertext and redacted views. Read secret fields with `reveal`.
 - Re-keying (passphrase change, new recovery code, revoke) makes a new MK, DK and recovery code. Earlier DKs are kept in `prev_dk`. Unreadable slots are read-only in JS (`blocked` in `profile.ts`). See SECURITY.md for the review and its open items.
 - Progress is tracked in [CHECKLIST.md](CHECKLIST.md). Items marked **You:** or ⛔ need someone outside the code (Patchwork Dev Login, blockers B1–B6).
-- **Design direction: mock 7, Arcade Pocket** (`mockups/mock-7-arcade-pocket.html`). It is the visual spec for the UI. Tokens and the 24-component Reverse UI map are in PLAN §9.
+- **Design direction: mock 7, Arcade Pocket** (`mockups/mock-7-arcade-pocket.html`). It is the visual spec for the UI. Tokens and the 23-component Reverse UI map are in PLAN §9.
 
 ## Source-of-truth docs (read before changing behaviour)
 

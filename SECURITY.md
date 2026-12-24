@@ -43,6 +43,7 @@ Before submission, a separate reviewer read the key hierarchy, the envelopes, Pa
    - The last-segment flag comes from the signed offer, not from the relay.
    - Offer metadata (size, segment count, ids) is validated.
    - Unused transfer key handles are dropped.
+   - Only the sender's signed note can cancel an offer, and only the receiver's can deny it.
 5. **Chat.**
    - Chunks are reassembled per sender.
    - Older key cards replayed from history no longer raise a key-change warning.

@@ -2206,6 +2206,41 @@ body.guest .member-only {
   color: var(--green);
   margin-top: 6px;
 }
+.livexfer {
+  display: grid;
+  gap: 8px;
+  width: 260px;
+  max-width: 100%;
+}
+.livexfer .fname {
+  min-width: 0;
+}
+.livexfer .size {
+  flex: none;
+  white-space: nowrap;
+}
+.livexfer .prog {
+  flex: 1;
+}
+.livexfer .pct {
+  min-width: 4ch;
+  text-align: right;
+  color: var(--yellow);
+}
+.livexfer .st {
+  color: var(--dim);
+}
+.livexfer .st.complete {
+  color: var(--green);
+}
+.livexfer .st.failed,
+.livexfer .st.declined,
+.livexfer .st.cancelled {
+  color: var(--orange);
+}
+.livexfer > .btn {
+  justify-self: start;
+}
 .bub.raw {
   font-size: 10.5px;
   color: #5d6aa8;
@@ -2231,89 +2266,6 @@ body.guest .member-only {
 .meter i.f {
   background: var(--magenta);
   box-shadow: 0 0 6px var(--magenta);
-}
-/* Reverse UI: DataFeedingIn (re-implemented) — encrypted segments stream into the file */
-.feed {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 2px 0 12px;
-}
-.lane {
-  position: relative;
-  flex: 1;
-  height: 28px;
-  border: 2px dashed var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-  background: rgba(4, 6, 22, 0.6);
-}
-.lane i {
-  position: absolute;
-  top: 5px;
-  left: -30px;
-  height: 14px;
-  padding: 0 4px;
-  font-size: 9px;
-  font-style: normal;
-  font-weight: 900;
-  line-height: 14px;
-  color: #05060f;
-  background: var(--cyan);
-  border-radius: 3px;
-  box-shadow: 0 0 8px var(--cyan);
-  animation: feed 2.8s linear infinite;
-}
-.lane i:nth-child(3n) {
-  background: var(--magenta);
-  box-shadow: 0 0 8px var(--magenta);
-}
-.lane i:nth-child(4n) {
-  background: var(--yellow);
-  box-shadow: 0 0 8px var(--yellow);
-}
-@keyframes feed {
-  0% {
-    left: -30px;
-    opacity: 0;
-  }
-  10% {
-    opacity: 1;
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    left: 100%;
-    opacity: 0;
-  }
-}
-.fdst {
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  font-size: 22px;
-  border: 2px solid var(--cyan);
-  background: #06122e;
-  flex: none;
-  animation: gulp 0.35s ease-in-out infinite alternate;
-}
-@keyframes gulp {
-  to {
-    box-shadow: 0 0 16px var(--cyan);
-  }
-}
-.feed.paused i,
-.feed.paused .fdst {
-  animation-play-state: paused;
-}
-.xfer {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  padding: 14px;
 }
 .disabled-wrap {
   position: relative;
@@ -3999,7 +3951,6 @@ body.locked .ruipanel {
   .orb2,
   .orbpulse,
   .sweep,
-  .lane i,
   .rseq,
   .oring,
   .onode,
@@ -4008,15 +3959,8 @@ body.locked .ruipanel {
   .cs-line b,
   .shiny::after,
   .gh,
-  .coin .big,
-  .fdst {
+  .coin .big {
     animation: none !important;
-  }
-  .lane i {
-    position: static;
-    display: inline-block;
-    margin: 5px 2px 0;
-    opacity: 1;
   }
   .rseq {
     display: none;

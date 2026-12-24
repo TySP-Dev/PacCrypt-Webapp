@@ -22,7 +22,7 @@ import { unlock as unlockAchievement } from '../../../app/rewards';
 import { onLock } from '../../../state/session';
 import { useSettings } from '../../../state/settings';
 import { toast } from '../../../state/toasts';
-import { handleOffer } from './transfer';
+import { handleOffer, handleOfferEnd, sendLive } from './transfer';
 
 /** How PacCrypt spots its own lines in Patchwork chat. Must match `chat.rs`. */
 const KEYCARD_PREFIX = 'PCKEY1.';
@@ -196,9 +196,10 @@ async function pinCard(from: string, text: string) {
   });
 }
 
-async function decryptMsg(peer: string, key: string, id: string) {
+/** Resolves true for a new message worth a notification. */
+async function decryptMsg(peer: string, key: string, id: string): Promise<boolean> {
   const p = partial.get(key);
-  if (!p) return;
+  if (!p) return false;
   partial.delete(key);
   const joined = Array.from({ length: p.total }, (_, i) => p.parts.get(i + 1) ?? '').join('');
   const myName = me();
@@ -211,23 +212,29 @@ async function decryptMsg(peer: string, key: string, id: string) {
   const base: ChatMsg = { id, from: p.from, mine: p.mine, at: p.at, chunks: p.total };
   if (!sender) {
     addMsg(peer, { ...base, error: `No key card from @${p.from} yet, so this can't be checked.` });
-    return;
+    return true;
   }
   try {
     const content = await crypto.chatOpen(p.from, to, sender, joined);
     seenMsg.add(`${p.from}:${id}`);
+    if (content.kind === 'offer-end') {
+      handleOfferEnd(peer, p.mine, content.text);
+      return false;
+    }
     addMsg(peer, { ...base, content });
     // Only an incoming, valid, new offer keeps its transfer key; drop every other handle.
     const kept = !p.mine && content.kind === 'offer' && handleOffer(peer, content);
     if (content.keyHandle != null && !kept) void crypto.keyDrop(content.keyHandle).catch(() => undefined);
+    return content.kind !== 'offer'; // a new offer has its own notification
   } catch (e) {
     addMsg(peer, { ...base, error: describeError(e) });
+    return true;
   }
 }
 
 /** One line at a time per friend: two key cards read at once would both look like the first. */
-const inbox = new Map<string, Promise<void>>();
-function processLine(peer: string, m: PwChatMessage): Promise<void> {
+const inbox = new Map<string, Promise<unknown>>();
+function processLine(peer: string, m: PwChatMessage): Promise<boolean> {
   const next = (inbox.get(peer) ?? Promise.resolve()).then(() => readLine(peer, m));
   inbox.set(
     peer,
@@ -237,25 +244,25 @@ function processLine(peer: string, m: PwChatMessage): Promise<void> {
 }
 
 /** Handles one chat line from `peer`'s conversation. */
-async function readLine(peer: string, m: PwChatMessage) {
+async function readLine(peer: string, m: PwChatMessage): Promise<boolean> {
   // No sender (their account is gone) means nothing to check a signature against.
-  if (!m.from || seenLine.has(m.id)) return;
+  if (!m.from || seenLine.has(m.id)) return false;
   seenLine.add(m.id);
   const text = m.text.trim();
   if (text.startsWith(KEYCARD_PREFIX)) {
     if (!m.mine) await pinCard(m.from.username, text);
     // Our current card is already in this chat (not one from before a key change).
     else if (!hasMyKey(peer) && hasIdentity() && (await myIdentity()).card === text) await markShared(peer);
-    return;
+    return false;
   }
-  if (!text.startsWith(CHUNK_PREFIX)) return;
+  if (!text.startsWith(CHUNK_PREFIX)) return false;
   const head = text.slice(CHUNK_PREFIX.length);
   const [id, pos] = head.split('.', 2) as [string, string];
   const [i, n] = (pos ?? '').split('/').map(Number) as [number, number];
-  if (!id || !Number.isInteger(i) || !Number.isInteger(n) || i < 1 || n < 1 || i > n || n > 64) return;
+  if (!id || !Number.isInteger(i) || !Number.isInteger(n) || i < 1 || n < 1 || i > n || n > 64) return false;
   // Keyed by sender too, so someone else's chunks can't collide with a message.
   const key = `${m.from.username}:${id}`;
-  if (seenMsg.has(key)) return;
+  if (seenMsg.has(key)) return false;
   const part = head.slice(id.length + pos.length + 2);
   const p = partial.get(key) ?? {
     total: n,
@@ -265,10 +272,10 @@ async function readLine(peer: string, m: PwChatMessage) {
     mine: m.mine,
     conv: peer,
   };
-  if (p.total !== n) return;
+  if (p.total !== n) return false;
   p.parts.set(i, part);
   partial.set(key, p);
-  if (p.parts.size === p.total) await decryptMsg(peer, key, id);
+  return p.parts.size === p.total && (await decryptMsg(peer, key, id));
 }
 
 // ---------------------------------------------------------------- lifecycle
@@ -331,8 +338,8 @@ async function onLine(conversation: string, m: PwChatMessage) {
   if (!peerOf() && !otherConvs.has(conversation)) await loadConvs();
   const peer = peerOf();
   if (!peer) return void otherConvs.add(conversation);
-  await processLine(peer, m);
-  notify(peer, m);
+  if ((await processLine(peer, m)) && !m.mine && useChat.getState().active !== peer)
+    toast(`New encrypted message from @${peer}`, { title: 'Chat Share' });
 }
 
 /** Reads the chat with `peer`. Goes back a few pages while their key card hasn't turned up. */
@@ -393,11 +400,6 @@ export async function startChat() {
           : describePwError(err.code),
     });
   }
-}
-
-function notify(peer: string, m: PwChatMessage) {
-  if (m.mine || useChat.getState().active === peer) return;
-  if (m.text.startsWith(CHUNK_PREFIX)) toast(`New encrypted message from @${peer}`, { title: 'Chat Share' });
 }
 
 /** Opens a conversation: loads and decrypts its history, and sends our key card once. */
@@ -461,7 +463,8 @@ useProfile.subscribe((s, prev) => {
   }
 });
 
-export async function sendContent(peer: string, content: Omit<ChatContent, 'sent'>) {
+/** The friend's key, once everything a message needs is in place. Throws with the reason if not. */
+async function readyToSend(peer: string): Promise<{ conv: string; pub: PublicIdentity }> {
   const c = contactOf(peer);
   const pub = pubOf(c);
   if (!pub)
@@ -472,8 +475,25 @@ export async function sendContent(peer: string, content: Omit<ChatContent, 'sent
   const conv = await needConv(peer);
   // They can't check our signature without our card, so it has to arrive first.
   await ensureCardSent(peer);
+  return { conv, pub };
+}
+
+export async function sendContent(peer: string, content: Omit<ChatContent, 'sent'>) {
+  const { conv, pub } = await readyToSend(peer);
   const max = useSettings.getState().settings.chatMaxChunks;
   const sealed = await crypto.chatSeal(me(), peer, pub, { ...content, sent: Date.now() }, max);
+  await post(peer, conv, sealed, content);
+  void unlockAchievement('secure-message');
+  logActivity('share', `Sent an encrypted ${content.kind === 'file' ? 'file' : 'message'} to @${peer}`);
+}
+
+/** Shows a sealed message in the conversation and sends it. */
+async function post(
+  peer: string,
+  conv: string,
+  sealed: { msgId: string; lines: string[] },
+  content: Omit<ChatContent, 'sent'>,
+) {
   // Show it straight away; the queue paces the actual sends.
   seenMsg.add(`${me()}:${sealed.msgId}`);
   addMsg(peer, {
@@ -493,12 +513,29 @@ export async function sendContent(peer: string, content: Omit<ChatContent, 'sent
     }));
     throw e;
   }
-  void unlockAchievement('secure-message');
-  logActivity('share', `Sent an encrypted ${content.kind === 'file' ? 'file' : 'message'} to @${peer}`);
 }
 
-export async function sendLines(peer: string, lines: string[]) {
-  await enqueue(await needConv(peer), lines);
+/** Offers a file as a live transfer. The offer is a message in the conversation. */
+export async function offerLive(peer: string, file: File) {
+  const { conv, pub } = await readyToSend(peer);
+  await sendLive(peer, file, pub, (offer, name, meta) =>
+    post(peer, conv, offer, { kind: 'offer', text: meta, name, mime: '', data: '' }),
+  );
+}
+
+/** Tells `peer` that a transfer was cancelled or denied: encrypted and signed like any message. */
+export async function sendOfferEnd(peer: string, xfer: string, why: 'cancelled' | 'declined') {
+  const { conv, pub } = await readyToSend(peer);
+  const text = JSON.stringify({ xfer, why });
+  const sealed = await crypto.chatSeal(
+    me(),
+    peer,
+    pub,
+    { kind: 'offer-end', text, name: '', mime: '', data: '', sent: Date.now() },
+    useSettings.getState().settings.chatMaxChunks,
+  );
+  seenMsg.add(`${me()}:${sealed.msgId}`);
+  await enqueue(conv, sealed.lines);
 }
 
 /** Replaces this account's chat identity and sends the new key card to every pinned contact. */

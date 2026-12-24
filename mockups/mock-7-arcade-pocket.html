@@ -382,17 +382,7 @@
   .meter{display:flex;gap:5px;align-items:center;font-size:11.5px;color:var(--dim);margin:10px 2px;flex-wrap:wrap}
   .meter i{width:20px;height:6px;border-radius:3px;background:#2a2050}
   .meter i.f{background:var(--magenta);box-shadow:0 0 6px var(--magenta)}
-  /* Reverse UI: DataFeedingIn (re-implemented) — encrypted segments stream into the file */
-  .feed{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
-  .lane{position:relative;flex:1;height:28px;border:2px dashed var(--line);border-radius:8px;overflow:hidden;background:rgba(4,6,22,.6)}
-  .lane i{position:absolute;top:5px;left:-30px;height:14px;padding:0 4px;font-size:9px;font-style:normal;font-weight:900;line-height:14px;color:#05060f;background:var(--cyan);border-radius:3px;box-shadow:0 0 8px var(--cyan);animation:feed 2.8s linear infinite}
-  .lane i:nth-child(3n){background:var(--magenta);box-shadow:0 0 8px var(--magenta)}
-  .lane i:nth-child(4n){background:var(--yellow);box-shadow:0 0 8px var(--yellow)}
-  @keyframes feed{0%{left:-30px;opacity:0}10%{opacity:1}88%{opacity:1}100%{left:100%;opacity:0}}
-  .fdst{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:22px;border:2px solid var(--cyan);background:#06122e;flex:none;animation:gulp .35s ease-in-out infinite alternate}
-  @keyframes gulp{to{box-shadow:0 0 16px var(--cyan)}}
-  .feed.paused i,.feed.paused .fdst{animation-play-state:paused}
-  .xfer{display:flex;gap:14px;align-items:center;padding:14px}
+  .livexfer{display:grid;gap:8px;width:260px;max-width:100%}.livexfer>.btn{justify-self:start}
   .disabled-wrap{position:relative}
   .gate{display:none;position:absolute;inset:0;z-index:4;border-radius:var(--r);background:rgba(5,6,15,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);place-items:center;text-align:center;padding:24px;border:2px dashed var(--orange)}
   .gate > div{max-width:340px}
@@ -674,8 +664,7 @@
   /* ===== Reduced motion: stop scramble/stream/orb/aurora/sweeps ===== */
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
-    .bgfx i,.orb,.orb2,.orbpulse,.sweep,.lane i,.rseq,.oring,.onode,.ray::after,.cs-cloud i,.cs-line b,.shiny::after,.gh,.coin .big,.fdst{animation:none!important}
-    .lane i{position:static;display:inline-block;margin:5px 2px 0;opacity:1}
+    .bgfx i,.orb,.orb2,.orbpulse,.sweep,.rseq,.oring,.onode,.ray::after,.cs-cloud i,.cs-line b,.shiny::after,.gh,.coin .big{animation:none!important}
     .rseq{display:none}
     .shiny::after{display:none}
   }
@@ -990,6 +979,9 @@
                 <div class="bub in">Can you send me the jam server login?<div class="meta">🔒 decrypted on this device · 9:12</div></div>
                 <div class="bub out">Sure, sending it now. Delete after you copy it<div class="meta">🔒 sent as 1 chat message · 9:13</div></div>
                 <div class="bub in">Got it, thanks! Sending you the sprite pack now.<div class="meta">🔒 signature ok · 9:15</div></div>
+                <div class="bub in"><div class="livexfer"><div class="row between"><span>📡 <b>sprite-pack.zip</b></span><span class="tiny dim">4.2 MB</span></div><div class="row"><div class="prog" style="flex:1"><i id="xferBar" style="width:0%"></i></div><span class="small" style="color:var(--yellow)" id="xferPct">0%</span></div><div class="small dim" id="xferTxt">Receiving</div></div><div class="meta">🔒 signature ok · 9:16</div></div>
+                <div class="bub in"><div class="livexfer"><div class="row between"><span>📡 <b>tileset.zip</b></span><span class="tiny dim">1.1 MB</span></div><div class="small dim">Wants to send you this file</div><div class="row"><button class="btn sm" data-sdk="pw.mp.join(room) · transfer accepted">Accept</button><button class="btn sm ghost" data-sdk="pw.chat.send(dm, encrypted) · transfer denied">Deny</button></div></div></div>
+                <div class="bub out"><div class="livexfer"><div class="row between"><span>📡 <b>theme.ogg</b></span><span class="tiny dim">2.8 MB</span></div><div class="small dim">Waiting for them to accept</div><button class="btn sm ghost" data-sdk="pw.mp.close() + pw.chat.send(dm, encrypted) · transfer cancelled">Cancel transfer</button></div></div>
                 <div class="bub raw">What Patchwork chat sees: PCMSG1.7f2a91c0.1/1.Qm9vb3oxS2…</div>
               </div>
             </div>
@@ -999,27 +991,6 @@
             <div class="row wrap">
               <button class="btn m shiny" data-sdk='2 × pw.chat.send(dm, "PCMSG1.…") · rate 6/12 s'>🔒 Send encrypted</button>
               <button class="btn ghost" data-sdk='pw.saves.save("profile") · encrypted draft'>Save draft</button>
-            </div>
-          </div>
-
-          <div class="glass card">
-            <div class="hdr"><h3>Live file transfer</h3><span class="pill ok">private relay room</span></div>
-            <!-- Reverse UI: DataFeedingIn (re-implemented) -->
-            <div class="feed" id="feed" data-rui="DataFeedingIn">
-              <span class="avatar sm c" style="--av:#ff9a3c">WW</span>
-              <div class="lane" id="lane" aria-hidden="true"></div>
-              <span class="fdst">🎨</span>
-            </div>
-            <div class="sub xfer">
-              <div class="grow">
-                <div class="row between"><b>sprite-pack.zip</b><span class="small" style="color:var(--yellow)" id="xferPct">0%</span></div>
-                <div class="tiny dim" id="xferTxt">from @nullbyte · 4.2 MB · XChaCha20 STREAM</div>
-                <div class="prog" style="margin-top:8px"><i id="xferBar" style="width:0%"></i></div>
-              </div>
-            </div>
-            <div class="row wrap" style="margin-top:12px">
-              <button class="btn sm" data-sdk='pw.mp.create({private:true,max:2}) + pw.invites.send("wakawaka", offer)'>📎 Send a file</button>
-              <button class="btn sm ghost" data-sdk='pw.saves.save("inbox") · re-encrypted under your key'>Keep in inbox</button>
             </div>
           </div>
 
@@ -1716,14 +1687,12 @@ $$('.medal').forEach(m=>{
 /* chunk meter */
 $('#compose').addEventListener('input',e=>{const n=Math.min(8,Math.max(1,Math.ceil(new TextEncoder().encode(e.target.value).length*0.62/90)));$$('#chunkMeter i').forEach((i,k)=>i.classList.toggle('f',k<n));$('#chunkTxt').textContent='Sends as '+n+' chat message'+(n>1?'s':'')+' · max 8'});
 
-/* DataFeedingIn lane + live file transfer + bulk progress */
-$('#lane').innerHTML=Array.from({length:8},(_,i)=>`<i style="animation-delay:${(-i*0.35).toFixed(2)}s">${(Math.random()*256|0).toString(16).padStart(2,'0')}</i>`).join('');
+/* live file transfer + bulk progress */
 let xp=0,fp=40;
 setInterval(()=>{
   xp=xp>=100?0:Math.min(100,xp+Math.random()*7+2);
   $('#xferBar').style.width=xp+'%';$('#xferPct').textContent=Math.floor(xp)+'%';
-  $('#xferTxt').textContent=xp>=100?'from @nullbyte · 4.2 MB · SHA-256 verified ✓':'from @nullbyte · '+(4.2*xp/100).toFixed(1)+' of 4.2 MB · segment '+Math.floor(xp*3.8)+'/380';
-  $('#feed').classList.toggle('paused',xp>=100);
+  $('#xferTxt').textContent=xp>=100?'Received':'Receiving';
   fp=fp>=100?40:fp+3;$('#fileBar').style.width=fp+'%';$('#fileTag').textContent=fp>=100?'done':fp+'%';
 },700);
 
@@ -1940,7 +1909,7 @@ const RUI_WHERE={
   BarsLoader:'Lock screen · deriving key',ShinyButton:'Unlock / Encrypt buttons',
   CloudSyncing:'Top strip · Synced · 3 devices',NavigationIndicator:'Bottom tab bar / dock',
   CommandK:'⌘K / Ctrl K palette',StackedCards:'Vault · authenticator deck',
-  Radar:'Share · friends in PacCrypt',DataFeedingIn:'Share · live file transfer',
+  Radar:'Share · friends in PacCrypt',
   LinkPreview:'PacShare · #ps1 link preview',RainbowShineButton:'PacShare · Create link',
   TimelineProgress:'PacShare · recipient steps',InteractiveEnvelope:'PacShare · recipient step 2',
   RandomSequence:'Tools · behind Encrypt card',TextScrambleEffect:'Tools · cipher output + passwords',

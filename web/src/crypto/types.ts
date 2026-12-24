@@ -149,7 +149,8 @@ export interface ChatIdentity extends PublicIdentity {
 }
 
 export interface ChatContent {
-  kind: 'text' | 'file' | 'offer';
+  /** `offer-end` cancels or declines a live transfer; it is never shown as a message. */
+  kind: 'text' | 'file' | 'offer' | 'offer-end';
   text: string;
   name: string;
   mime: string;

@@ -21,6 +21,8 @@ const WINDOW = 4;
 const GAP_MS = 50;
 const OFFER_TTL = 10 * 60_000;
 
+export type EndState = 'complete' | 'failed' | 'declined' | 'cancelled';
+
 export interface Transfer {
   xfer: string;
   peer: string;
@@ -30,14 +32,52 @@ export interface Transfer {
   mime: string;
   segs: number;
   done: number;
-  state: 'offered' | 'waiting' | 'sending' | 'receiving' | 'complete' | 'failed' | 'declined';
+  state: 'offered' | 'waiting' | 'sending' | 'receiving' | EndState;
   error?: string;
   room?: string;
   keyHandle: number;
   blob?: Blob;
 }
 
-export const useTransfers = create<{ list: Transfer[] }>(() => ({ list: [] }));
+/** How past transfers ended, by their random id. Kept for this tab's session, so an offer read
+ *  again from the chat history after a reload or a lock doesn't ask to be accepted again. */
+const ENDED_KEY = 'paccrypt.transfers';
+function loadEnded(): Record<string, EndState> {
+  try {
+    return JSON.parse(sessionStorage.getItem(ENDED_KEY) ?? '{}') as Record<string, EndState>;
+  } catch {
+    return {};
+  }
+}
+
+export const useTransfers = create<{ list: Transfer[]; ended: Record<string, EndState> }>(() => ({
+  list: [],
+  ended: loadEnded(),
+}));
+
+function markEnded(xfer: string, state: EndState) {
+  const ended = { ...useTransfers.getState().ended, [xfer]: state };
+  useTransfers.setState({ ended });
+  try {
+    sessionStorage.setItem(ENDED_KEY, JSON.stringify(ended));
+  } catch {
+    /* storage is off: an old offer may ask again after a reload */
+  }
+}
+
+const isActive = (t: Transfer | undefined) =>
+  !!t && ['offered', 'waiting', 'sending', 'receiving'].includes(t.state);
+/** Patchwork gives a player one relay room at a time, so one transfer at a time. */
+const inRoom = (t: Transfer | undefined) => !!t && isActive(t) && t.state !== 'offered';
+function needFreeRoom() {
+  const t = useTransfers.getState().list.find(inRoom);
+  if (t) throw new Error(`One live transfer at a time: ${t.name} with @${t.peer} isn't finished yet.`);
+}
+
+/** Tells `peer` in the encrypted chat that a transfer is over. Set by the chat service. */
+type SendEnd = (peer: string, xfer: string, why: 'cancelled' | 'declined') => Promise<void>;
+/** Puts the offer in the conversation and sends it. */
+type Post = (offer: { msgId: string; lines: string[] }, name: string, meta: string) => Promise<void>;
 
 function patch(xfer: string, p: Partial<Transfer>) {
   useTransfers.setState((s) => ({ list: s.list.map((t) => (t.xfer === xfer ? { ...t, ...p } : t)) }));
@@ -70,8 +110,15 @@ function wire() {
   });
   s.mp.onClose(() => {
     for (const t of useTransfers.getState().list)
-      if (t.state === 'sending' || t.state === 'receiving' || t.state === 'waiting')
-        patch(t.xfer, { state: 'failed', error: 'The relay room closed before the transfer finished.' });
+      // The sender closes the room on the last ack, which can get here before our own send returns.
+      if (inRoom(t) && t.blob) finish(t.xfer, 'complete');
+      else if (inRoom(t))
+        fail(
+          t.xfer,
+          t.state === 'waiting'
+            ? "They didn't accept it in time."
+            : 'The connection closed before the transfer finished.',
+        );
   });
 }
 
@@ -85,11 +132,12 @@ export async function sendLive(
   peer: string,
   file: File,
   rcpt: { xPub: string; edPub: string; created: number },
-  sendLines: (l: string[]) => Promise<void>,
+  post: Post,
 ) {
   const maxMb = useSettings.getState().settings.liveTransferMaxMB;
   if (file.size > maxMb * 1024 * 1024)
     throw new Error(`Live transfers are limited to ${maxMb} MB in this game.`);
+  needFreeRoom();
   wire();
   let room: string;
   try {
@@ -121,10 +169,6 @@ export async function sendLive(
       },
     ],
   }));
-  await sendLines(offer.lines);
-  // A nudge outside chat; ignored if invites are refused. Patchwork can read it, so no file name.
-  void pw((s) => s.invites.send(peer, { app: 'paccrypt', t: 'pcf1' })).catch(() => {});
-
   let next = 0;
   let acked = -1;
   let pumping = false;
@@ -148,35 +192,63 @@ export async function sendLive(
   };
   handlers.set(xfer, (w) => {
     if (w.t === 'ready') {
+      if (get(xfer)?.state !== 'waiting') return;
       patch(xfer, { state: 'sending' });
+      alive(xfer);
       void pump().catch((e) => fail(xfer, describeError(e)));
     } else if (w.t === 'ack') {
       acked = Math.max(acked, w.i);
       patch(xfer, { done: acked + 1 });
+      alive(xfer);
       if (acked === segs - 1) finish(xfer, 'complete');
       else void pump().catch((e) => fail(xfer, describeError(e)));
     } else if (w.t === 'abort') {
-      fail(
-        xfer,
-        w.why === 'declined' ? 'They declined the file.' : w.why,
-        w.why === 'declined' ? 'declined' : 'failed',
-      );
+      fail(xfer, w.why);
     }
   });
+  try {
+    await post(offer, file.name, meta);
+  } catch (e) {
+    // The offer never arrived, so there is nothing to wait for.
+    finish(xfer, 'failed');
+    throw e;
+  }
+  // A nudge outside chat; ignored if invites are refused. Patchwork can read it, so no file name.
+  if (isActive(get(xfer)))
+    void pw((s) => s.invites.send(peer, { app: 'paccrypt', t: 'pcf1' })).catch(() => {});
 }
 
-function fail(xfer: string, error: string, state: Transfer['state'] = 'failed') {
-  patch(xfer, { state, error });
-  finish(xfer, state);
+/** A little longer than Patchwork keeps a dropped player's place in the room. */
+const QUIET_MS = 70_000;
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** Restarts the countdown that ends a transfer when the other side goes silent. */
+function alive(xfer: string) {
+  clearTimeout(timers.get(xfer));
+  timers.set(
+    xfer,
+    setTimeout(() => fail(xfer, 'The other side stopped answering.'), QUIET_MS),
+  );
 }
 
-function finish(xfer: string, state: Transfer['state']) {
-  handlers.delete(xfer);
-  patch(xfer, { state });
+function fail(xfer: string, error: string) {
+  // Work still running when a transfer was cancelled fails too; that isn't news.
+  if (!isActive(get(xfer))) return;
+  patch(xfer, { error });
+  finish(xfer, 'failed');
+}
+
+function finish(xfer: string, state: EndState) {
   const t = get(xfer);
-  if (t?.dir === 'out') void pw((s) => s.mp.close()).catch(() => {});
-  else void pw((s) => s.mp.leave()).catch(() => {});
-  if (t) void crypto.keyDrop(t.keyHandle).catch(() => {});
+  if (!t || !isActive(t)) return;
+  const wasIn = inRoom(t);
+  handlers.delete(xfer);
+  clearTimeout(timers.get(xfer));
+  timers.delete(xfer);
+  patch(xfer, { state });
+  markEnded(xfer, state);
+  // An offer that was never accepted has no room to leave, and another transfer may be in one.
+  if (wasIn) void pw((s) => (t.dir === 'out' ? s.mp.close() : s.mp.leave())).catch(() => {});
+  void crypto.keyDrop(t.keyHandle).catch(() => {});
 }
 
 const SEG_MAX = 8 * 1024;
@@ -202,7 +274,7 @@ export function handleOffer(peer: string, c: ChatOpened): boolean {
     Number.isInteger(meta.segs) &&
     meta.segs === Math.max(1, Math.ceil(meta.size / SEG_MAX)) &&
     typeof meta.mime === 'string';
-  if (!c.keyHandle || !sane || get(meta.xfer)) return false;
+  if (!c.keyHandle || !sane || get(meta.xfer) || useTransfers.getState().ended[meta.xfer]) return false;
   const stale = Date.now() - c.sent > OFFER_TTL;
   useTransfers.setState((s) => ({
     list: [
@@ -230,13 +302,16 @@ export function handleOffer(peer: string, c: ChatOpened): boolean {
 export async function acceptOffer(xfer: string) {
   const t = get(xfer);
   if (!t || t.state !== 'offered' || !t.room) return;
+  needFreeRoom();
   wire();
+  patch(xfer, { state: 'receiving' });
   const parts: Uint8Array[] = new Array(t.segs);
   // Claimed before the (async) decrypt, so a segment delivered twice is only counted once.
   const claimed = new Set<number>();
   let got = 0;
   handlers.set(xfer, (w) => {
     if (w.t === 'seg') {
+      alive(xfer);
       if (!Number.isInteger(w.i) || w.i < 0 || w.i >= t.segs || claimed.has(w.i)) return;
       claimed.add(w.i);
       // Our own idea of "last", never the relay's: it is bound into the nonce.
@@ -246,17 +321,24 @@ export async function acceptOffer(xfer: string) {
           if (parts[w.i]) return;
           parts[w.i] = plain;
           got++;
-          patch(xfer, { done: got });
-          await pw((s) => s.mp.send({ t: 'ack', xfer, i: contiguous(parts) } satisfies Wire));
-          if (got === t.segs) {
-            if (parts.some((x) => !x) || parts.length !== t.segs) throw new Error('a segment is missing');
-            patch(xfer, {
-              blob: new Blob(parts as BlobPart[], { type: t.mime || 'application/octet-stream' }),
-            });
-            finish(xfer, 'complete');
-          }
+          const all = got === t.segs;
+          patch(
+            xfer,
+            all
+              ? {
+                  done: got,
+                  blob: new Blob(parts as BlobPart[], { type: t.mime || 'application/octet-stream' }),
+                }
+              : { done: got },
+          );
+          const ack = pw((s) => s.mp.send({ t: 'ack', xfer, i: contiguous(parts) } satisfies Wire));
+          if (!all) return void (await ack);
+          // The whole file is here, whatever happens to the last ack.
+          await ack.catch(() => {});
+          finish(xfer, 'complete');
         })
         .catch((e) => {
+          if (!isActive(get(xfer))) return;
           void pw((s) =>
             s.mp.send({ t: 'abort', xfer, why: 'A segment failed its check.' } satisfies Wire),
           ).catch(() => {});
@@ -266,10 +348,16 @@ export async function acceptOffer(xfer: string) {
   });
   try {
     await pw((s) => s.mp.join(t.room!));
-    patch(xfer, { state: 'receiving' });
+    alive(xfer);
     await pw((s) => s.mp.send({ t: 'ready', xfer } satisfies Wire));
   } catch (e) {
-    fail(xfer, describePwError(toPwError(e).code));
+    const code = toPwError(e).code;
+    fail(
+      xfer,
+      code === 'not_found'
+        ? "This transfer isn't open any more. Ask them to send it again."
+        : describePwError(code),
+    );
   }
 }
 
@@ -279,24 +367,65 @@ function contiguous(parts: Uint8Array[]): number {
   return i - 1;
 }
 
-export async function declineOffer(xfer: string) {
+/** The friend's Deny button. */
+export async function declineOffer(xfer: string, tell: SendEnd) {
   const t = get(xfer);
-  if (!t?.room) return;
-  try {
-    await pw((s) => s.mp.join(t.room!));
-    await pw((s) => s.mp.send({ t: 'abort', xfer, why: 'declined' } satisfies Wire));
-  } catch {
-    /* the sender will time out */
-  }
+  if (t?.state !== 'offered') return;
   finish(xfer, 'declined');
+  await tell(t.peer, xfer, 'declined');
 }
 
-export function clearTransfer(xfer: string) {
-  useTransfers.setState((s) => ({ list: s.list.filter((t) => t.xfer !== xfer) }));
+/** The sender's Cancel button. */
+export async function cancelTransfer(xfer: string, tell: SendEnd) {
+  const t = get(xfer);
+  if (t?.dir !== 'out' || !isActive(t)) return;
+  finish(xfer, 'cancelled');
+  // In chat, not in the room: a friend who hasn't accepted yet isn't in the room.
+  await tell(t.peer, xfer, 'cancelled');
+}
+
+/** What an offer in the conversation is about. */
+export function offerInfo(text: string): { xfer: string; size: number } | null {
+  try {
+    const m = JSON.parse(text) as { xfer: unknown; size: unknown };
+    return typeof m.xfer === 'string' && typeof m.size === 'number' ? { xfer: m.xfer, size: m.size } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Called by the inbox for a cancel or a deny, sent by `peer` or (`mine`) by this account. */
+export function handleOfferEnd(peer: string, mine: boolean, text: string) {
+  let m: { xfer: unknown; why: unknown };
+  try {
+    m = JSON.parse(text);
+  } catch {
+    return;
+  }
+  if (typeof m?.xfer !== 'string' || !/^[0-9a-f]{16}$/.test(m.xfer)) return;
+  if (m.why !== 'cancelled' && m.why !== 'declined') return;
+  const t = get(m.xfer);
+  if (!t) {
+    if (!useTransfers.getState().ended[m.xfer]) markEnded(m.xfer, m.why);
+    return;
+  }
+  // Only the sender can cancel and only the receiver can deny, each in their own chat.
+  const writer = m.why === 'cancelled' ? 'out' : 'in';
+  if (t.peer !== peer || (t.dir === writer) !== mine) return;
+  if (isActive(t)) return finish(m.xfer, m.why);
+  // The room closing can get here before the note that says why.
+  if (t.state === 'failed') {
+    patch(m.xfer, { state: m.why, error: undefined });
+    markEnded(m.xfer, m.why);
+  }
 }
 
 onLock(() => {
   for (const t of useTransfers.getState().list) void crypto.keyDrop(t.keyHandle).catch(() => {});
   handlers.clear();
+  for (const t of timers.values()) clearTimeout(t);
+  timers.clear();
+  const open = useTransfers.getState().list.find(inRoom);
+  if (open) void pw((s) => (open.dir === 'out' ? s.mp.close() : s.mp.leave())).catch(() => {});
   useTransfers.setState({ list: [] });
 });

@@ -363,6 +363,12 @@
       hist.push(msg);
       ls('chat:' + id, hist.slice(-500));
       if (bus) bus.postMessage({ t: 'chat', conversation: id, message: msg });
+      // The launcher tells the sender's own page about it too.
+      setTimeout(function () {
+        chatListeners.forEach(function (cb) {
+          cb({ conversation: id, message: Object.assign({}, msg, { mine: true }) });
+        });
+      }, 10);
       return Object.assign({}, msg, { mine: true });
     }),
     onMessage: function (cb) {
@@ -437,10 +443,12 @@
       while (code.length < 6) code += abc[Math.floor(Math.random() * abc.length)];
       mpRoom = { code: code, members: [], host: me, max: (opts && opts.max) || 2 };
       mpRoom.members = [mpSelf()];
+      ls('mp-room:' + code, true);
       if (bus) bus.postMessage({ t: 'mp-open', code: code, host: me });
       return { code: code, mode: 'default', model: 'relay', private: true, max: mpRoom.max, data: null, me: mpSelf().id, members: mpRoom.members };
     }),
     join: call(true, true, function (code) {
+      if (!ls('mp-room:' + code)) return { __error: 'not_found' };
       mpRoom = { code: code, members: [mpSelf()], host: null, max: 2 };
       if (bus) bus.postMessage({ t: 'mp-join', code: code, who: mpSelf() });
       return { code: code, mode: 'default', model: 'relay', private: true, max: 2, data: null, me: mpSelf().id, members: mpRoom.members };
@@ -451,6 +459,7 @@
       return null;
     }),
     close: call(true, false, function () {
+      if (mpRoom) ls('mp-room:' + mpRoom.code, null);
       if (mpRoom && bus) bus.postMessage({ t: 'mp-close', code: mpRoom.code });
       mpRoom = null;
       return null;

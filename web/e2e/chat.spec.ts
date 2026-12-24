@@ -52,11 +52,18 @@ test.describe('Secure Chat Share', () => {
     await (
       await chooser
     ).setFiles({ name: 'sprites.txt', mimeType: 'text/plain', buffer: Buffer.from(body) });
-    const incoming = b.locator('#transfers [data-xfer]');
+    const incoming = b.locator('#bubbles .bub.in [data-xfer]');
+    const outgoing = a.locator('#bubbles .bub.out [data-xfer]');
     await expect(incoming).toHaveAttribute('data-state', 'offered');
+    await expect(incoming).toContainText('sprites.txt');
+    await expect(incoming.locator('[data-deny]')).toBeVisible();
+    await expect(outgoing).toHaveAttribute('data-state', 'waiting');
+    await expect(outgoing.locator('[data-cancel]')).toBeVisible();
     await incoming.locator('[data-accept]').click();
+    await expect(incoming.getByRole('progressbar')).toBeVisible();
+    await expect(outgoing.getByRole('progressbar')).toBeVisible();
     await expect(incoming).toHaveAttribute('data-state', 'complete', { timeout: 30_000 });
-    await expect(a.locator('#transfers [data-xfer]')).toHaveAttribute('data-state', 'complete');
+    await expect(outgoing).toHaveAttribute('data-state', 'complete');
     await b.bringToFront(); // a background tab can't start a download on mobile
     const dl = b.waitForEvent('download');
     await incoming.locator('[data-save]').click();
@@ -64,6 +71,70 @@ test.describe('Secure Chat Share', () => {
     expect(file.suggestedFilename()).toBe('sprites.txt');
     const { readFileSync } = await import('node:fs');
     expect(readFileSync((await file.path())!, 'utf8')).toBe(body);
+
+    // After a reload the finished offer doesn't ask again.
+    await b.reload();
+    await unlock(b, PASS);
+    await openTab(b, 'share');
+    await b.locator('[data-friend="pixelfox"]').click();
+    await expect(incoming).toHaveAttribute('data-state', 'complete');
+    await expect(incoming.locator('button')).toHaveCount(0);
+    await ctx.close();
+  });
+
+  test('live transfers can be cancelled and denied from their message', async ({ browser }) => {
+    test.setTimeout(120_000);
+    const ctx = await browser.newContext();
+    const a = await ctx.newPage();
+    const b = await ctx.newPage();
+    await openApp(a, '?pw=framed&as=pixelfox');
+    await openApp(b, '?pw=framed&as=ghostbyte');
+    await openTab(a, 'share');
+    await a.locator('[data-friend="ghostbyte"]').click();
+    await openTab(b, 'share');
+    await b.locator('[data-friend="pixelfox"]').click();
+    await expect(a.locator('[data-friend="ghostbyte"]')).toContainText('key pinned');
+    const out = a.locator('#bubbles [data-xfer]');
+    const inc = b.locator('#bubbles [data-xfer]');
+    const offer = async (name: string, bytes: number) => {
+      const chooser = a.waitForEvent('filechooser');
+      await a.locator('#chatLive').click();
+      await (await chooser).setFiles({ name, mimeType: 'text/plain', buffer: Buffer.alloc(bytes, 'x') });
+    };
+
+    // Cancelled before the friend answers: they never joined the room, but still hear of it.
+    await offer('one.txt', 100);
+    await expect(inc.last()).toHaveAttribute('data-state', 'offered', { timeout: 15_000 });
+    // One room at a time.
+    await offer('early.txt', 100);
+    await expect(a.locator('#chatErr')).toContainText('One live transfer at a time');
+    await expect(out).toHaveCount(1);
+    await out.last().locator('[data-cancel]').click();
+    await expect(out.last()).toContainText('You cancelled it');
+    await expect(inc.last()).toContainText('They cancelled it', { timeout: 20_000 });
+    await expect(inc.last().locator('button')).toHaveCount(0);
+
+    // Denied by the friend.
+    await offer('a-very-long-file-name-for-the-summer-build-with-all-assets-final.txt', 100);
+    await expect(inc).toHaveCount(2, { timeout: 20_000 });
+    // A long name wraps; the size next to it stays on one line.
+    expect((await inc.last().locator('.size').boundingBox())!.height).toBeLessThan(24);
+    await inc.last().locator('[data-deny]').click();
+    await expect(inc.last()).toContainText('You denied it');
+    await expect(out.last()).toContainText('They denied it', { timeout: 20_000 });
+
+    // Cancelled halfway.
+    await offer('three.txt', 3_000_000);
+    await expect(inc).toHaveCount(3, { timeout: 20_000 });
+    await inc.last().locator('[data-accept]').click();
+    await expect(out.last()).toHaveAttribute('data-state', 'sending');
+    await expect(inc.last()).toContainText('Receiving');
+    await out.last().locator('[data-cancel]').click();
+    await expect(out.last()).toContainText('You cancelled it');
+    await expect(inc.last()).toContainText('They cancelled it', { timeout: 20_000 });
+    // The notes that carry this never show as messages.
+    await expect(b.locator('#bubbles .bub')).toHaveCount(3);
+    await expect(a.locator('#bubbles .bub')).toHaveCount(3);
     await ctx.close();
   });
 
