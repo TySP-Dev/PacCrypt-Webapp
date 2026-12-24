@@ -10,7 +10,7 @@ This document provides AI slop documentation for the PacCrypt REST API, covering
 ## 🌐 Base URLs
 
 - **Official Instance**: `https://paccrypt.unnaturalll.dev`
-- **Self-hosted**: `http://YOUR_SERVER_IP:5000` or `https://your-domain.com`
+- **Self-hosted**: `http://YOUR_SERVER_IP:5055` or `https://your-domain.com`
 
 ## 📋 Table of Contents
 
@@ -381,12 +381,12 @@ All API endpoints return appropriate HTTP status codes and error messages.
 
 ### Self-Hosted Usage
 
-Replace `localhost:5000` with your server's IP address or domain.
+Replace `localhost:5055` with your server's IP address or domain.
 
 #### Text Encryption Example
 
 ```bash
-curl -X POST "http://localhost:5000/api/encrypt" \
+curl -X POST "http://localhost:5055/api/encrypt" \
   -H "Content-Type: application/json" \
   -d '{
     "message": "Confidential information",
@@ -398,7 +398,7 @@ curl -X POST "http://localhost:5000/api/encrypt" \
 #### File Upload Example
 
 ```bash
-curl -X POST "http://localhost:5000/api/pacshare" \
+curl -X POST "http://localhost:5055/api/pacshare" \
   -F "file=@confidential.pdf" \
   -F "enc_password=file_encryption_key" \
   -F "pickup_password=pickup_key_123" \
@@ -410,13 +410,13 @@ curl -X POST "http://localhost:5000/api/pacshare" \
 
 ```bash
 # 1. Generate key pair
-curl -X POST "http://localhost:5000/api/generate-keypair" \
+curl -X POST "http://localhost:5055/api/generate-keypair" \
   -H "Content-Type: application/json" \
   -d '{"algorithm": "rsa_hybrid"}' > keys.json
 
 # 2. Extract public key and encrypt
 PUBLIC_KEY=$(cat keys.json | jq -r '.public_key')
-curl -X POST "http://localhost:5000/api/encrypt" \
+curl -X POST "http://localhost:5055/api/encrypt" \
   -H "Content-Type: application/json" \
   -d "{
     \"message\": \"RSA encrypted message\",

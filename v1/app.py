@@ -41,6 +41,11 @@ from paccrypt_algos import aes_cbc, aes_gcm, xchacha, rsa_hybrid
 # Post-quantum crypto removed for simplicity
 
 # ===== Application Configuration =====
+# Run from this file's folder (v1/) so relative paths such as application_data/ and pacshare/
+# resolve here, whatever directory the app was launched from.
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+os.chdir(BASE_DIR)
+
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET", os.urandom(24))
 CORS(app, origins=["https://pdf.unnaturalll.dev"])
@@ -1511,8 +1516,8 @@ if __name__ == "__main__":
     if PRODUCTION:
         from waitress import serve
         print("[INFO] Running in PRODUCTION mode with Waitress.")
-        serve(app, host="0.0.0.0", port=5000)
+        serve(app, host="0.0.0.0", port=5055)
     else:
         print("[INFO] Running in DEVELOPMENT mode with Flask server.")
-        app.run(debug=True, host="0.0.0.0", port=5000)
+        app.run(debug=True, host="0.0.0.0", port=5055)
 

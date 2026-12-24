@@ -1,6 +1,9 @@
 > [!WARNING]
 > PacCrypt is currently maintenance only, please submit issues for bugs. Only major bugs will be addressed right now. Development will continue in the future.
 
+> [!IMPORTANT]
+> **v2 rewrite in progress: React front end over a Rust/WASM core, hosted on Patchwork Studios.** The Flask app documented below is **v1 (legacy)**. See [PLAN.md](PLAN.md) for the full v2 plan.
+
 <div align="center">
 
 [![Main Repo](https://img.shields.io/badge/Main%20Repo-git.tysstech.com-blue?logo=gitea)](https://git.tysstech.com/TySS-Dev/PacCrypt-Webapp)
@@ -22,7 +25,22 @@
 
 ---
 
-## ✨ Features
+## 🚧 Upcoming in v2
+
+PacCrypt v2 is a full rewrite: a **Rust crypto core compiled to WebAssembly**, with a **React** front end. It runs entirely in the browser as a hosted app on **Patchwork Studios** and is built into a `web.zip` by a Gitea Action. Details are in [PLAN.md](PLAN.md), progress is tracked in [CHECKLIST.md](CHECKLIST.md), and the chosen design, **Arcade Pocket**, is in [mockups/mock-7-arcade-pocket.html](mockups/mock-7-arcade-pocket.html).
+
+- ⏱️ **TOTP generator**: RFC 6238 codes from a secret or `otpauth://` URI, with a live countdown, multiple accounts and QR generation for new secrets
+- 👤 **Encrypted profile tied to your Patchwork account**: a personal home, chosen design, presets and drafts. It is encrypted with a key that combines a random account key in your private save slot with your passphrase, and it syncs to every device. Includes PIN quick unlock, a recovery code, device management and encrypted backups
+- 🔐 **Encrypted vault**: TOTP accounts, keys, saved logins, secure notes, contacts and an opt-in private history, each in its own encrypted save slot
+- 💬 **Secure Chat Share**: send end-to-end encrypted text and files directly in Patchwork chat, using account-tied identity keys (X25519/Ed25519) with safety numbers. Files go inline, as a live transfer between two online players, or as an offline package
+- 📦 **PacShare for anyone**: share with people who have no Patchwork account. It keeps the two passwords and adds a release code, kept only in the sender's cloud saves, that the recipient asks the sender for. An authenticator code is optional. It is delivered as a link or a `.pacshare` file that the recipient opens in their browser through Patchwork **direct play**
+- 🏆 **Patchwork integration**: player profile, cloud saves, a Pac-Man leaderboard, achievements, app settings through `patchwork.json`, and in-app bug reports
+- ♻️ **Kept**: all four algorithms (v1 ciphertext stays decryptable), file and bulk encryption, password generator, key management, Pac-Man
+- ❌ **Removed**: REST API, admin panel, server-hosted PacShare pickup links and the server control scripts
+
+---
+
+## ✨ Features (v1 – legacy Flask)
 
 ### 🔒 **Multi-Algorithm Encryption**
 - **AES-GCM**: Text encryption with authenticated encryption
@@ -35,7 +53,7 @@
 - Text and file encryption/decryption
 - Key pair generation for RSA hybrid
 - PacShare file sharing with secure pickup URLs
-- Full API documentation (see [API.md](API.md))
+- Full API documentation (see [v1/API.md](v1/API.md))
 
 ### 📁 **PacShare - Secure File Sharing**
 - End-to-end encrypted file uploads
@@ -75,7 +93,7 @@
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Quick Start (v1 – legacy Flask)
 
 ### Prerequisites
 
@@ -100,7 +118,7 @@ source venv/bin/activate
 venv\Scripts\activate
 
 # Install dependencies
-pip install -r application_data/requirements.txt
+pip install -r v1/application_data/requirements.txt
 ```
 
 ### Running the Application
@@ -108,26 +126,26 @@ pip install -r application_data/requirements.txt
 #### Development Mode
 ```bash
 # Linux/macOS
-python application_data/control_scripts/start_dev.py
+python v1/application_data/control_scripts/start_dev.py
 
 # Windows  
-python application_data\control_scripts\start_dev.py
+python v1\application_data\control_scripts\start_dev.py
 ```
 
 #### Production Mode
 ```bash
 # Linux/macOS
-python application_data/control_scripts/start_prod.py
+python v1/application_data/control_scripts/start_prod.py
 
 # Windows
-python application_data\control_scripts\start_prod.py
+python v1\application_data\control_scripts\start_prod.py
 ```
 
 ### Access the Application
 
-- **Local access**: http://127.0.0.1:5000
-- **Network access**: http://YOUR_IP_ADDRESS:5000
-- **Admin setup**: http://127.0.0.1:5000/admin-setup (first-time only)
+- **Local access**: http://127.0.0.1:5055
+- **Network access**: http://YOUR_IP_ADDRESS:5055
+- **Admin setup**: http://127.0.0.1:5055/admin-setup (first-time only)
 
 ---
 
@@ -213,7 +231,7 @@ server {
 
     # Hardened Proxy Settings
     location / {
-        proxy_pass http://127.0.0.1:5000;
+        proxy_pass http://127.0.0.1:5055;
 
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -289,7 +307,7 @@ server {
 
     # Reverse proxy to Flask
     location / {
-        proxy_pass http://127.0.0.1:5000;
+        proxy_pass http://127.0.0.1:5055;
         proxy_set_header Host $host;
 
         # Comment these out if you want complete anonymity between client and app
@@ -304,9 +322,9 @@ server {
 ```
 ---
 
-## 📋 API Integration
+## 📋 API Integration (v1 – legacy, removed in v2)
 
-PacCrypt provides a comprehensive REST API for programmatic access. See the detailed [API Documentation](API.md) for:
+PacCrypt provides a comprehensive REST API for programmatic access. See the detailed [API Documentation](v1/API.md) for:
 
 - **Encryption Operations**: Text and file encryption/decryption
 - **Key Management**: RSA key pair generation
@@ -333,42 +351,48 @@ curl -X POST "https://paccrypt.unnaturalll.dev/api/pacshare" \
 
 ```
 PacCrypt-Webapp/
-├── app.py                          # Main Flask application
 ├── README.md                       # This file
-├── ROADMAP.md                     # Development roadmap
-├── API.md                         # API documentation
-├── application_data/              # Application configuration
-│   ├── control_scripts/           # Server management scripts
-│   │   ├── start_dev.py          # Development mode starter
-│   │   ├── start_prod.py         # Production mode starter
-│   │   ├── restart_dev.py        # Development restart
-│   │   ├── restart_prod.py       # Production restart
-│   │   └── stop.py               # Server stop script
-│   ├── requirements.txt          # Python dependencies
-│   ├── settings.json            # Application settings
-│   ├── admin_creds.json         # Encrypted admin credentials
-│   ├── admin_key.key           # Admin encryption key
-│   └── admin_logs.enc          # Encrypted audit logs
-├── paccrypt_algos/               # Encryption modules
-│   ├── __init__.py              # Package initialization
-│   ├── aes_cbc.py              # AES-CBC implementation
-│   ├── aes_gcm.py              # AES-GCM implementation
-│   ├── xchacha.py              # XChaCha20-Poly1305
-│   └── rsa_hybrid.py           # RSA hybrid encryption
-├── pacshare/                    # File upload storage
-│   ├── *.encrypted             # Encrypted uploaded files
-│   └── *.json                  # File metadata
-├── templates/                   # HTML templates
-│   ├── index.html              # Main interface
-│   ├── pickup.html             # File pickup page
-│   ├── admin*.html             # Admin panel pages
-│   └── error pages (403,404,500)
-└── static/                     # Static assets
-    ├── css/styles.css          # Application styling
-    ├── js/                     # JavaScript modules
-    ├── img/                    # Images and icons
-    ├── fonts/                  # Custom fonts
-    └── audio/                  # Sound effects
+├── PLAN.md                         # v2 rewrite plan (React + Rust/WASM on Patchwork)
+├── CHECKLIST.md                    # v2 phased build checklist
+├── SECURITY.md                     # Security policy
+├── mockups/                        # v2 design: mock-7-arcade-pocket.html (Arcade Pocket)
+├── PatchworkDOCS/                  # Patchwork SDK docs and OpenAPI spec
+└── v1/                             # v1 (legacy Flask) application
+    ├── app.py                      # Main Flask application
+    ├── API.md                      # API documentation
+    ├── LICENSE                     # License
+    ├── application_data/           # Application configuration
+    │   ├── control_scripts/        # Server management scripts
+    │   │   ├── start_dev.py        # Development mode starter
+    │   │   ├── start_prod.py       # Production mode starter
+    │   │   ├── restart_dev.py      # Development restart
+    │   │   ├── restart_prod.py     # Production restart
+    │   │   └── stop.py             # Server stop script
+    │   ├── requirements.txt        # Python dependencies
+    │   ├── settings.json           # Application settings (created at runtime)
+    │   ├── admin_creds.json        # Encrypted admin credentials (created at runtime)
+    │   ├── admin_key.key           # Admin encryption key (created at runtime)
+    │   └── admin_logs.enc          # Encrypted audit logs (created at runtime)
+    ├── paccrypt_algos/             # Encryption modules
+    │   ├── __init__.py             # Package initialization
+    │   ├── aes_cbc.py              # AES-CBC implementation
+    │   ├── aes_gcm.py              # AES-GCM implementation
+    │   ├── xchacha.py              # XChaCha20-Poly1305
+    │   └── rsa_hybrid.py           # RSA hybrid encryption
+    ├── pacshare/                   # File upload storage (created at runtime)
+    │   ├── *.encrypted             # Encrypted uploaded files
+    │   └── *.json                  # File metadata
+    ├── templates/                  # HTML templates
+    │   ├── index.html              # Main interface
+    │   ├── pickup.html             # File pickup page
+    │   ├── admin*.html             # Admin panel pages
+    │   └── error pages (403,404,500)
+    └── static/                     # Static assets
+        ├── css/styles.css          # Application styling
+        ├── js/                     # JavaScript modules
+        ├── img/                    # Images and icons
+        ├── fonts/                  # Custom fonts
+        └── audio/                  # Sound effects
 ```
 
 ---
@@ -393,7 +417,7 @@ PacCrypt-Webapp/
 
 ## 🤝 Contributing
 
-We welcome contributions! Please see our [ROADMAP.md](ROADMAP.md) for planned features and development priorities.
+We welcome contributions! Please see [PLAN.md](PLAN.md) for the v2 rewrite plan, feature list and milestones.
 
 1. Fork the repository
 2. Create a feature branch
@@ -403,7 +427,7 @@ We welcome contributions! Please see our [ROADMAP.md](ROADMAP.md) for planned fe
 
 ## 📞 Support
 
-- **Documentation**: See [API.md](API.md) for API details
+- **Documentation**: See [v1/API.md](v1/API.md) for API details
 - **Issues**: Report bugs via GitHub Issues
 - **Discussions**: Use GitHub Discussions for questions
 - **Element/Matrix Chat**: 

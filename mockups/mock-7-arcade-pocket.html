@@ -1,0 +1,1978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>PacCrypt v2 · Mock 7 · Arcade Pocket</title>
+<!--
+  Mock 7 · Arcade Pocket
+  Look: mock 1 (Neo-Arcade). Layout + UX: mock 4 (Pocket).
+  Animated effects are OUR OWN vanilla CSS/JS re-implementations modelled on Reverse UI components
+  (the user holds a licence). No Reverse UI code, SVG paths, masks or assets are copied here.
+  Every spot is marked with  data-rui="ComponentName"  and an HTML comment; press the RUI button
+  (bottom-left) to outline them.
+-->
+<style>
+  :root{
+    --bg:#05060f;--bg2:#0a0d22;--panel:#0d1130;--line:#1d2a6b;--line2:#141c4d;
+    --yellow:#ffd400;--cyan:#22f3ff;--magenta:#ff3ea5;--orange:#ff9a3c;--red:#ff4d5e;--green:#39ff88;
+    --text:#e8ecff;--mut:#aab3e0;--dim:#7f8bc4;
+    --r:20px;--r2:14px;--r3:10px;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --spring:cubic-bezier(.34,1.56,.64,1);--io:cubic-bezier(.65,0,.35,1);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{font-family:var(--mono);font-size:14px;background:var(--bg);color:var(--text);line-height:1.45;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+  button,input,textarea,select{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none;padding:0}
+  svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  svg.s{width:15px;height:15px}
+  .px{image-rendering:pixelated;display:block;max-width:100%;height:auto}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* ===== Background: maze grid + slow neon aurora ===== */
+  .bgfx{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+  .bgfx i{position:absolute;width:60vmax;height:60vmax;border-radius:50%;filter:blur(110px);opacity:.2;animation:drift 32s ease-in-out infinite alternate}
+  .bgfx i:nth-child(1){background:#22f3ff;top:-26vmax;left:-18vmax}
+  .bgfx i:nth-child(2){background:#ff3ea5;top:16vmax;right:-26vmax;animation-duration:38s;animation-delay:-9s}
+  .bgfx i:nth-child(3){background:#3b2bff;bottom:-30vmax;left:6vmax;animation-duration:44s;animation-delay:-18s;opacity:.3}
+  .bgfx i:nth-child(4){background:#ffd400;top:34vmax;left:-24vmax;width:36vmax;height:36vmax;opacity:.08;animation-duration:30s}
+  .bgfx::before{content:"";position:absolute;inset:0;opacity:.2;background-image:linear-gradient(var(--line) 2px,transparent 2px),linear-gradient(90deg,var(--line) 2px,transparent 2px);background-size:48px 48px;-webkit-mask-image:radial-gradient(circle at 50% 30%,#000 30%,transparent 85%);mask-image:radial-gradient(circle at 50% 30%,#000 30%,transparent 85%)}
+  .bgfx::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,.18) 3px 4px);opacity:.5}
+  @keyframes drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(6vmax,4vmax) scale(1.12)}100%{transform:translate(-5vmax,7vmax) scale(.95)}}
+
+  /* ===== Dark neon-edged glass ===== */
+  .glass{background:linear-gradient(180deg,rgba(15,20,62,.62),rgba(6,8,28,.74));-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border:2px solid rgba(34,243,255,.26);border-radius:var(--r);box-shadow:0 0 0 1px rgba(5,6,15,.8),0 14px 40px rgba(0,0,0,.45),0 0 26px rgba(34,243,255,.07),inset 0 1px 0 rgba(255,255,255,.06)}
+  .glass.m{border-color:rgba(255,62,165,.35);box-shadow:0 0 0 1px rgba(5,6,15,.8),0 14px 40px rgba(0,0,0,.45),0 0 26px rgba(255,62,165,.1)}
+  .glass.y{border-color:rgba(255,212,0,.38)}
+  .card{padding:20px}
+  .card + .card{margin-top:16px}
+  .sub{background:rgba(5,8,26,.55);border:2px solid var(--line2);border-radius:var(--r2)}
+  h1,h2,h3,h4{margin:0}
+  h1{font-size:18px;letter-spacing:.04em}
+  h3{font-size:12.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--cyan);font-weight:800}
+  .muted{color:var(--mut)}.dim{color:var(--dim)}
+  .small{font-size:12.5px}.tiny{font-size:11.5px}
+  .row{display:flex;align-items:center;gap:10px}
+  .between{justify-content:space-between}
+  .wrap{flex-wrap:wrap}
+  .grow{flex:1;min-width:0}
+  .hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+  .hdr .dim{font-size:12px}
+  .mono{font-family:var(--mono)}
+  b{color:var(--text)}
+
+  /* buttons (chunky neon, mock 1) */
+  .btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border-radius:12px;border:2px solid var(--cyan);background:rgba(7,16,48,.75);color:var(--cyan);text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:800;transition:background .15s,color .15s,box-shadow .15s,transform .1s;white-space:nowrap}
+  .btn:hover{background:var(--cyan);color:#05060f;box-shadow:0 0 18px var(--cyan)}
+  .btn:active{transform:scale(.97)}
+  .btn.y,.btn.pri{border-color:var(--yellow);color:var(--yellow)}
+  .btn.y:hover,.btn.pri:hover{background:var(--yellow);color:#05060f;box-shadow:0 0 18px var(--yellow)}
+  .btn.m{border-color:var(--magenta);color:var(--magenta)}
+  .btn.m:hover{background:var(--magenta);color:#05060f;box-shadow:0 0 18px var(--magenta)}
+  .btn.ghost{border-color:var(--line);color:var(--mut)}
+  .btn.ghost:hover{background:var(--line);color:var(--text);box-shadow:none}
+  .btn.danger{border-color:rgba(255,77,94,.6);color:var(--red)}
+  .btn.danger:hover{background:var(--red);color:#05060f;box-shadow:0 0 18px var(--red)}
+  .btn.sm{padding:7px 11px;font-size:11px;border-radius:10px}
+  .btn.block{width:100%}
+  .btn:disabled{opacity:.45;pointer-events:none}
+  /* Reverse UI: ShinyButton (re-implemented) — a light sweep crossing the button every few seconds */
+  .shiny::after{content:"";position:absolute;top:-2px;bottom:-2px;width:38%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:sweep 3s ease-in-out infinite;pointer-events:none}
+  @keyframes sweep{0%{left:-60%}55%,100%{left:135%}}
+  /* Reverse UI: RainbowShineButton (re-implemented) — travelling neon gradient border + glow */
+  .rainbow{border-color:transparent;color:var(--yellow);background:linear-gradient(#0a0d26,#0a0d26) padding-box,linear-gradient(90deg,#ffd400,#22f3ff,#ff3ea5,#ffd400,#22f3ff) border-box;background-size:100% 100%,300% 100%;animation:rbw 3.5s linear infinite;box-shadow:0 0 18px rgba(255,62,165,.25),0 0 30px rgba(34,243,255,.15)}
+  .rainbow:hover{color:#05060f;background:linear-gradient(90deg,#ffd400,#22f3ff,#ff3ea5,#ffd400,#22f3ff) padding-box,linear-gradient(90deg,#ffd400,#22f3ff,#ff3ea5,#ffd400,#22f3ff) border-box;background-size:300% 100%,300% 100%}
+  @keyframes rbw{to{background-position:0 0,300% 0}}
+
+  .ibtn{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:rgba(7,16,48,.7);border:2px solid var(--line);color:var(--cyan);flex:none;transition:.15s}
+  .ibtn:hover{border-color:var(--cyan);box-shadow:0 0 12px rgba(34,243,255,.4)}
+  .kbd{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--mut);border:2px solid var(--line);border-radius:10px;padding:0 10px;height:42px;display:inline-flex;align-items:center;gap:6px;background:rgba(7,16,48,.7)}
+  .kbd:hover{border-color:var(--magenta);color:var(--magenta)}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em;border:1px solid var(--line);color:var(--mut);background:rgba(7,10,34,.6);white-space:nowrap}
+  .pill.ok{color:var(--green);border-color:rgba(57,255,136,.45)}
+  .pill.warn{color:var(--orange);border-color:rgba(255,154,60,.5)}
+  .pill.vio{color:var(--magenta);border-color:rgba(255,62,165,.5)}
+  .pill.bad{color:var(--red);border-color:rgba(255,77,94,.5)}
+  button.pill:hover{border-color:var(--cyan);color:var(--cyan)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);flex:none}
+  .dot.off{background:var(--dim);box-shadow:none}
+  .dot.warn{background:var(--orange);box-shadow:0 0 8px var(--orange)}
+  /* Reverse UI: GradientBadge (re-implemented) */
+  .gbadge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:.12em;color:#05060f;background:linear-gradient(90deg,#ffd400,#ff3ea5,#22f3ff,#ffd400);background-size:300% 100%;animation:gbm 5s linear infinite;white-space:nowrap}
+  @keyframes gbm{to{background-position:300% 0}}
+  /* Reverse UI: CoolBadge (re-implemented) */
+  .cbadge{position:relative;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--cyan);border:1px solid var(--cyan);background:#06122e;box-shadow:inset 0 0 10px rgba(34,243,255,.35),0 0 8px rgba(34,243,255,.25);white-space:nowrap}
+  .cbadge::before{content:"✦";color:var(--yellow);animation:twinkle 1.6s ease-in-out infinite}
+  @keyframes twinkle{50%{opacity:.25;transform:scale(.7) rotate(45deg)}}
+
+  .field{width:100%;padding:12px 14px;border-radius:var(--r3);background:rgba(4,6,22,.8);border:2px solid var(--line);outline:none;font-size:15px;color:var(--text)}
+  .field::placeholder{color:#4f5a90}
+  .field:focus{border-color:var(--cyan);box-shadow:0 0 12px rgba(34,243,255,.3)}
+  textarea.field{resize:vertical;min-height:92px;line-height:1.45;font-size:13.5px}
+  .label{font-size:11px;color:var(--dim);margin:0 0 6px 2px;display:block;letter-spacing:.14em;text-transform:uppercase}
+
+  .seg{display:inline-flex;gap:6px;max-width:100%;overflow-x:auto;scrollbar-width:none;padding:2px}
+  .seg::-webkit-scrollbar{display:none}
+  .seg button{padding:6px 12px;border-radius:999px;border:2px solid var(--line);background:#070a22;font-size:12px;font-weight:700;color:var(--dim);white-space:nowrap}
+  .seg button.on{border-color:var(--yellow);color:var(--yellow);box-shadow:0 0 10px rgba(255,212,0,.3)}
+
+  .sw{position:relative;display:inline-block;width:46px;height:26px;flex:none}
+  .sw input{opacity:0;width:0;height:0;position:absolute}
+  .sw span{position:absolute;inset:0;border-radius:999px;background:#1a2156;border:2px solid var(--line);transition:.2s}
+  .sw span::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:var(--dim);transition:.2s}
+  .sw input:checked + span{background:#2a2300;border-color:var(--yellow)}
+  .sw input:checked + span::after{transform:translateX(20px);background:var(--yellow);box-shadow:0 0 8px var(--yellow)}
+  .sw input:focus-visible + span{box-shadow:0 0 0 3px rgba(34,243,255,.4)}
+
+  .avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:15px;color:var(--yellow);background:radial-gradient(circle,#0b0f30 60%,transparent 62%),conic-gradient(var(--yellow),var(--magenta),var(--cyan),var(--yellow));flex:none;text-shadow:0 0 8px rgba(255,212,0,.6)}
+  .avatar.xl{width:96px;height:96px;font-size:34px}
+  .avatar.lg{width:64px;height:64px;font-size:22px}
+  .avatar.sm{width:32px;height:32px;font-size:11px}
+  .avatar.c{background:var(--av);color:#05060f;text-shadow:none;box-shadow:0 0 10px color-mix(in srgb,var(--av) 50%,transparent)}
+  body.guest .avatar.me{background:radial-gradient(circle,#0b0f30 60%,transparent 62%),conic-gradient(var(--orange),#7f8bc4,var(--orange));color:var(--orange)}
+
+  /* ===== Lock screen ===== */
+  .lock{position:fixed;inset:0;z-index:40;display:none;place-items:center;padding:24px 16px;overflow-y:auto}
+  body.locked .lock{display:grid}
+  body.locked .shell,body.locked .dock{display:none}
+  .lockcard{width:100%;max-width:440px;padding:26px 24px 22px;text-align:center;border:3px solid var(--cyan);box-shadow:0 0 0 3px #05060f,0 0 0 6px var(--magenta),0 0 40px rgba(34,243,255,.2) inset,0 0 50px rgba(255,62,165,.25);animation:pop .45s cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes pop{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+  .locklogo{display:flex;justify-content:center;margin-bottom:6px}
+  .lockcard h1{margin-top:4px}
+  .lockcard .who{color:var(--dim);font-size:12px;margin:4px 0 18px}
+  /* Reverse UI: GlowingOrb (re-implemented) */
+  .orbwrap{position:relative;width:156px;height:156px;margin:2px auto 4px;display:grid;place-items:center}
+  .orbpulse{position:absolute;inset:0;animation:orbpulse 2.6s ease-in-out infinite alternate}
+  .orb{position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#22f3ff,transparent 55%),radial-gradient(circle at 72% 66%,#ff3ea5,transparent 55%),radial-gradient(circle at 50% 50%,rgba(255,212,0,.8),transparent 46%);filter:blur(16px);opacity:.8;animation:spin 10s linear infinite}
+  .orb2{position:absolute;inset:26px;border-radius:50%;background:conic-gradient(from 0deg,#22f3ff,#ff3ea5,#ffd400,#22f3ff);filter:blur(20px);opacity:.55;animation:spin 6s linear infinite reverse}
+  .orbwrap .avatar{position:relative;z-index:1;box-shadow:0 0 0 4px #05060f,0 0 30px rgba(34,243,255,.5)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes orbpulse{from{transform:scale(.92)}to{transform:scale(1.08)}}
+  .pwrow{position:relative}
+  .pwrow .field{padding-right:52px;text-align:left}
+  .pwrow .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--dim)}
+  .explain{display:flex;gap:10px;text-align:left;font-size:12px;color:var(--mut);padding:12px 14px;margin:16px 0 4px;border-radius:var(--r3);background:rgba(4,6,22,.6);border:2px dashed var(--line)}
+  .linkish{color:var(--cyan);font-weight:700;font-size:12px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(34,243,255,.4)}
+  .linkish:hover{color:var(--yellow)}
+  .lockfoot{margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  /* Reverse UI: BarsLoader (re-implemented) */
+  .derive{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;font-size:12px;color:var(--yellow);letter-spacing:.06em}
+  .derive[hidden]{display:none}
+  .bars{display:inline-flex;gap:3px;align-items:flex-end;height:18px}
+  .bars i{width:4px;height:100%;background:var(--yellow);box-shadow:0 0 6px var(--yellow);border-radius:1px;animation:bar .9s ease-in-out infinite;transform-origin:bottom}
+  .bars i:nth-child(2){animation-delay:.1s;background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+  .bars i:nth-child(3){animation-delay:.2s;background:var(--magenta);box-shadow:0 0 6px var(--magenta)}
+  .bars i:nth-child(4){animation-delay:.3s;background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+  .bars i:nth-child(5){animation-delay:.4s}
+  @keyframes bar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+  /* Reverse UI: FingerprintScan (re-implemented) */
+  .bio{display:flex;align-items:center;gap:14px;margin-top:16px;padding:12px;border-radius:var(--r2);background:rgba(4,6,22,.55);border:2px solid var(--line2);text-align:left}
+  .fp{position:relative;width:68px;height:68px;border-radius:50%;flex:none;display:grid;place-items:center;background:#070a22;border:2px solid var(--line);color:var(--cyan);touch-action:none;-webkit-user-select:none;user-select:none;overflow:hidden}
+  .fp .ring{position:absolute;inset:-2px;transform:rotate(-90deg)}
+  .fp .glyph{width:38px;height:38px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:color .2s}
+  .fp .scan{position:absolute;left:16%;right:16%;height:2px;top:22%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);opacity:0}
+  .fp.holding{color:var(--yellow);border-color:var(--yellow)}
+  .fp.holding .scan{opacity:1;animation:scan .7s ease-in-out infinite alternate}
+  .fp.done{color:var(--green);border-color:var(--green)}
+  @keyframes scan{to{top:74%}}
+  .view{display:none}.view.on{display:block}
+  /* Reverse UI: MultifactorAuthentication (re-implemented) — sliding highlight + cursor that hops box to box */
+  .mfa{position:relative;display:inline-flex;gap:12px;margin:6px auto 18px}
+  .mfa .bx{width:36px;height:44px;border-radius:8px;background:rgba(34,243,255,.04);border:1px solid rgba(34,243,255,.2);display:grid;place-items:center;font-size:18px;font-weight:900;color:var(--yellow);text-shadow:0 0 8px var(--yellow)}
+  .mfa .bx span{transform:scale(.1);opacity:0;transition:transform .14s var(--spring),opacity .1s}
+  .mfa .bx.f span{transform:scale(1);opacity:1}
+  .mfa-hl{position:absolute;left:0;top:0;width:36px;height:44px;transition:transform .3s var(--io);pointer-events:none}
+  .mfa-hl i{position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 2px var(--cyan),0 0 8px 2px rgba(34,243,255,.35)}
+  .mfa-hl i.bump{animation:bump .16s var(--io)}
+  .mfa-hl b{position:absolute;left:8px;bottom:6px;width:18px;height:2px;background:var(--cyan);box-shadow:0 0 6px var(--cyan);animation:blink 1s steps(1) infinite}
+  .mfa.ok .mfa-hl i{box-shadow:inset 0 0 0 2px var(--green),0 0 12px 3px rgba(57,255,136,.45)}
+  .mfa.ok .mfa-hl b{display:none}
+  @keyframes bump{50%{transform:scale(.88)}}
+  @keyframes blink{50%{opacity:0}}
+  .pad{display:grid;grid-template-columns:repeat(3,70px);gap:12px;justify-content:center}
+  .pad button{width:70px;height:70px;border-radius:50%;background:rgba(7,10,34,.7);border:2px solid var(--line);font-size:24px;font-weight:800;color:var(--cyan);transition:transform .1s,background .1s,border-color .1s}
+  .pad button:hover{border-color:var(--cyan);box-shadow:0 0 12px rgba(34,243,255,.35)}
+  .pad button:active{transform:scale(.92);background:rgba(34,243,255,.2)}
+  .pad button.nb{background:transparent;border-color:transparent;font-size:11px;color:var(--dim);box-shadow:none}
+  .rc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 14px}
+  .rc input{text-align:center;padding:11px 4px;font-size:13px;text-transform:uppercase}
+
+  /* ===== Shell ===== */
+  .shell{position:relative;z-index:1;max-width:1440px;margin:0 auto;padding:12px 14px 130px}
+  .top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .brand{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
+  .brand .ver{font-size:10px}
+  .pwstrip{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px;margin-bottom:12px}
+  .pwstrip::-webkit-scrollbar{display:none}
+  .chip{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;background:rgba(7,10,34,.75);border:2px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-size:12px;font-weight:700;white-space:nowrap;flex:none}
+  .chip.np{padding:6px 12px}
+  .chip .pwlogo{font-size:9px;font-weight:900;letter-spacing:.06em;color:#05060f;background:var(--orange);padding:2px 6px;border-radius:5px}
+  .chip label{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--mut)}
+  .chip .sw{width:36px;height:22px}
+  .chip .sw span::after{width:14px;height:14px}
+  .chip .sw input:checked + span{border-color:var(--orange);background:#3a1b08}
+  .chip .sw input:checked + span::after{transform:translateX(14px);background:var(--orange);box-shadow:0 0 8px var(--orange)}
+  /* Reverse UI: CloudSyncing (re-implemented) — ripple rings + pulse along a line */
+  .csync{display:inline-flex;align-items:center;gap:4px;color:var(--green)}
+  .cs-cloud{position:relative;width:24px;height:24px;display:grid;place-items:center}
+  .cs-cloud i{position:absolute;inset:4px;border-radius:50%;border:2px solid currentColor;opacity:0;animation:ripple 2.4s ease-out infinite}
+  .cs-cloud i:nth-child(2){animation-delay:1.2s}
+  .cs-cloud svg{width:18px;height:18px;fill:#05060f;stroke:currentColor;stroke-width:2;position:relative;filter:drop-shadow(0 0 4px currentColor)}
+  .cs-line{position:relative;width:26px;height:2px;border-radius:2px;background:var(--line);overflow:hidden}
+  .cs-line b{position:absolute;top:0;left:-8px;width:8px;height:2px;background:currentColor;box-shadow:0 0 6px currentColor;animation:pline 1.6s linear infinite}
+  .cs-dev{width:8px;height:8px;border-radius:2px;border:2px solid currentColor}
+  @keyframes ripple{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.7);opacity:0}}
+  @keyframes pline{to{left:100%}}
+  body.guest .csync{color:var(--orange)}
+  body.guest .csync i,body.guest .csync b{animation:none;opacity:0}
+
+  .layout{display:block}
+  .side{display:none}
+  .main{max-width:640px;margin:0 auto;min-width:0}
+  @media (min-width:1120px){
+    .shell{padding:22px 28px 140px}
+    .layout{display:grid;grid-template-columns:300px minmax(0,640px) 320px;gap:26px;justify-content:center;align-items:start}
+    .side{display:block;position:sticky;top:22px}
+    .main{margin:0}
+    .top{max-width:1312px;margin:0 auto 14px}
+    .pwstrip{justify-content:flex-end;margin:-56px auto 26px;max-width:1312px;padding-right:240px}
+  }
+
+  .sec{display:none;animation:fade .35s ease}
+  .sec.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .sechead{margin:8px 4px 16px}
+  .sechead h2{display:block;filter:drop-shadow(0 0 8px rgba(255,212,0,.55))}
+  .sechead p{margin:8px 0 0;color:var(--mut);font-size:12.5px}
+
+  /* ===== Dock / tab bar ===== */
+  .dock{position:fixed;z-index:30;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:6px 6px calc(10px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;border-bottom:0}
+  .dock button{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 8px 4px;border-radius:14px;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);min-width:58px;transition:color .18s}
+  .dock button.on{color:var(--yellow)}
+  .dock button.on svg{filter:drop-shadow(0 0 6px var(--yellow))}
+  /* Reverse UI: NavigationIndicator (re-implemented) — bars scale by distance to the hovered item, label blurs in */
+  .ni{display:block;width:30px;height:4px;border-radius:4px;background:#3a4482;transform:scaleX(.4);transition:transform .4s var(--spring),background .2s,box-shadow .2s}
+  .dock button.on .ni{background:var(--yellow);box-shadow:0 0 8px var(--yellow)}
+  .nitip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%) scale(.4);opacity:0;filter:blur(5px);font-size:10px;letter-spacing:.12em;color:var(--yellow);background:#0a0d26;border:1px solid var(--line);padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;transition:opacity .15s .09s,transform .15s .09s,filter .15s .09s}
+  @media (hover:hover){.dock button:hover .nitip{opacity:1;filter:none;transform:translateX(-50%) scale(1)}}
+  @media (min-width:900px){
+    .dock{left:50%;right:auto;bottom:20px;transform:translateX(-50%);border-radius:22px;border-bottom:2px solid rgba(34,243,255,.26);padding:8px 10px;gap:4px}
+    .dock button{font-size:12px;padding:8px 16px 6px;min-width:86px}
+    .dock button .lbl{display:flex;align-items:center;gap:8px}
+  }
+  .dock button .lbl{display:flex;flex-direction:inherit;align-items:center;gap:3px}
+  @media (min-width:900px){.dock button .lbl{flex-direction:row;gap:8px}}
+
+  /* home */
+  .hello{display:flex;gap:16px;align-items:center;padding:20px}
+  .hello h2{font-size:22px;line-height:1.15;color:var(--yellow);text-shadow:0 0 12px rgba(255,212,0,.5)}
+  .pinned{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .tile{--c:var(--cyan);position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px;border-radius:var(--r2);background:rgba(7,10,34,.65);border:2px solid var(--line);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-align:center;color:var(--c);transition:.15s}
+  .tile:hover{border-color:var(--c);box-shadow:0 0 0 2px #05060f,0 0 20px color-mix(in srgb,var(--c) 45%,transparent);transform:translateY(-2px)}
+  .tile .ti{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:20px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 12%,#05060f)}
+  .draft{display:flex;gap:14px;align-items:center;padding:14px;margin-top:10px}
+  .draft .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#070a22;border:2px solid var(--line);flex:none;font-size:20px}
+  .prog{height:8px;border-radius:4px;background:#141a45;overflow:hidden}
+  .prog > i{display:block;height:100%;background:repeating-linear-gradient(90deg,var(--yellow) 0 8px,#05060f 8px 11px);transition:width .4s;box-shadow:0 0 8px rgba(255,212,0,.5)}
+  .acts{list-style:none;margin:0;padding:0}
+  .acts li{display:flex;gap:12px;align-items:center;padding:10px 2px;border-top:1px dashed var(--line);font-size:13px}
+  .acts li:first-child{border-top:0}
+  .acts .e{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#070a22;border:2px solid var(--line2);flex:none;font-size:16px}
+  .acts .t{margin-left:auto;color:var(--dim);font-size:11px;white-space:nowrap;padding-left:8px}
+  .devs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .dev{padding:14px 8px;text-align:center;border-radius:var(--r2);background:rgba(7,10,34,.65);border:2px solid var(--line2)}
+  .dev .g{font-size:24px}
+  .dev b{display:block;font-size:13px;margin-top:4px;color:var(--cyan)}
+  .dev span{font-size:11px;color:var(--dim)}
+  .upgrade{display:none;padding:18px 20px;border-radius:var(--r);background:linear-gradient(135deg,rgba(255,154,60,.18),rgba(255,62,165,.14));border:2px dashed var(--orange);margin-bottom:16px;color:var(--mut)}
+  body.guest .upgrade{display:block}
+  .upgrade h3{margin-bottom:6px;color:var(--orange)}
+  .guest-only{display:none !important}
+  body.guest .guest-only{display:revert !important}
+  body.guest .member-only{display:none !important}
+
+  /* vault: Reverse UI: StackedCards (re-implemented) */
+  .deck{position:relative;height:262px;margin:4px auto 12px;max-width:340px;touch-action:none}
+  .dcard{--c:var(--yellow);position:absolute;left:0;right:0;top:0;height:220px;border-radius:18px;border:2px solid var(--c);background:linear-gradient(160deg,#141c54,#070a22 70%);box-shadow:0 0 0 2px #05060f,0 12px 30px rgba(0,0,0,.5),0 0 22px color-mix(in srgb,var(--c) 28%,transparent);padding:16px;transition:transform .5s var(--spring),opacity .3s;cursor:grab;-webkit-user-select:none;user-select:none;transform-origin:50% 100%;color:var(--c);outline:none}
+  .dcard.drag{transition:none;cursor:grabbing}
+  .dcard:focus-visible{box-shadow:0 0 0 2px #05060f,0 0 0 5px var(--cyan)}
+  .dcard .ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:900;color:#05060f;background:var(--c);flex:none}
+  .dcard .n{font-weight:800;color:var(--text);letter-spacing:.06em}
+  .dcard .u{font-size:11px;color:var(--dim)}
+  .pcode{display:flex;justify-content:center;margin:22px 0 14px;filter:drop-shadow(0 0 10px currentColor)}
+  .dhint{text-align:center;font-size:10.5px;color:var(--dim);margin-top:10px;letter-spacing:.06em}
+  .pellets{display:flex;justify-content:center;gap:6px;align-items:center;height:18px}
+  .pellets i{width:7px;height:7px;border-radius:50%;background:var(--yellow);box-shadow:0 0 6px var(--yellow);transition:.2s}
+  .pellets i.big{width:13px;height:13px}
+  .pellets i.eaten{background:transparent;box-shadow:none;border:1px dotted #3a3f6a}
+  .pellets .pac{width:15px;height:15px;border-radius:50%;background:conic-gradient(from 60deg,transparent 0 60deg,var(--yellow) 60deg);animation:chomp .3s infinite alternate}
+  .pellets.warn i{background:var(--magenta);box-shadow:0 0 6px var(--magenta)}
+  .pellets.warn i.eaten{background:transparent;box-shadow:none}
+  @keyframes chomp{to{background:conic-gradient(from 80deg,transparent 0 20deg,var(--yellow) 20deg)}}
+  .deckbar{display:flex;justify-content:center;gap:8px;margin-bottom:16px}
+  .totps{display:grid;gap:8px}
+  .acct{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:#070a22;border:2px solid var(--line);text-align:left;width:100%;position:relative;transition:.15s}
+  .acct:hover{border-color:var(--yellow)}
+  .acct .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-weight:900;font-size:13px;color:#05060f;flex:none}
+  .acct .n{font-weight:800;font-size:13px}
+  .acct .u{font-size:10.5px;color:var(--dim)}
+  .acct .code{font-weight:900;font-size:17px;letter-spacing:.16em;color:var(--yellow);text-shadow:0 0 8px rgba(255,212,0,.5);margin-left:auto}
+  .code.warn{color:var(--magenta)!important;text-shadow:0 0 8px rgba(255,62,165,.5)!important}
+  .ring{position:relative;width:30px;height:30px;flex:none}
+  .ring svg{transform:rotate(-90deg)}
+  .ring span{position:absolute;inset:0;display:grid;place-items:center;font-size:10px;font-weight:800;color:var(--mut)}
+  .acct .copied{position:absolute;right:52px;top:-9px;font-size:10px;font-weight:800;color:#05060f;background:var(--green);padding:1px 6px;border-radius:4px;opacity:0;transition:.2s}
+  .acct.flash .copied{opacity:1}
+  .acct.flash{border-color:var(--green)}
+  .addacct{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+  .addacct button{padding:11px 6px;border-radius:10px;border:2px dashed var(--line);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+  .addacct button:hover{color:var(--cyan);border-color:var(--cyan)}
+  .list{list-style:none;margin:0;padding:0}
+  .list li{display:flex;align-items:center;gap:12px;padding:12px 2px;border-top:1px dashed var(--line)}
+  .list li:first-child{border-top:0}
+  .list .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:#070a22;border:2px solid var(--line);flex:none;font-size:17px;font-weight:900}
+  .list .n{font-weight:800;font-size:13.5px}
+  .list .u{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .masked{letter-spacing:.14em;color:var(--dim);font-size:12px}
+  .notes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .note{padding:14px;border-radius:var(--r2);background:#070a22;border:2px solid var(--line);font-size:12px;color:var(--mut);min-height:118px;text-align:left;transition:.15s}
+  .note:hover{border-color:var(--magenta);box-shadow:0 0 14px rgba(255,62,165,.3)}
+  .note b{display:block;color:var(--yellow);font-size:13.5px;margin-bottom:6px}
+  .note .tags{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+  .tag{font-size:10px;font-weight:800;padding:2px 7px;border-radius:4px;border:1px solid var(--line);color:var(--cyan)}
+  .search{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:12px;background:rgba(4,6,22,.8);border:2px solid var(--line);margin-bottom:14px;color:var(--dim)}
+  .search:focus-within{border-color:var(--cyan)}
+  .search input{background:none;border:0;outline:0;flex:1;min-width:0;font-size:14px}
+
+  /* ===== Share ===== */
+  .chattop{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  /* Reverse UI: Radar (re-implemented) */
+  .radar{position:relative;width:200px;height:200px;border-radius:50%;flex:none;margin:0 auto;overflow:hidden;border:2px solid rgba(57,255,136,.45);background:repeating-radial-gradient(circle,transparent 0 31px,rgba(57,255,136,.2) 31px 32px),radial-gradient(circle,#082418 0,#040a10 72%);box-shadow:0 0 24px rgba(57,255,136,.2),inset 0 0 30px rgba(57,255,136,.15)}
+  .radar::before,.radar::after{content:"";position:absolute;background:rgba(57,255,136,.18)}
+  .radar::before{left:50%;top:0;bottom:0;width:1px}
+  .radar::after{top:50%;left:0;right:0;height:1px}
+  .sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 270deg,rgba(57,255,136,.06) 300deg,rgba(57,255,136,.5) 360deg);animation:spin 4s linear infinite}
+  .blip{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--green);opacity:.35;animation:ping 4s linear infinite;z-index:1}
+  .blip.away{background:var(--orange);animation:none;opacity:.6}
+  .blip b{position:absolute;left:13px;top:-3px;font-size:9px;font-weight:800;color:var(--green);white-space:nowrap;text-shadow:0 0 4px #000}
+  .blip.l b{left:auto;right:13px}
+  .blip.away b{color:var(--orange)}
+  .radar .me{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:9px;font-weight:900;color:#05060f;background:var(--yellow);border-radius:4px;padding:1px 4px;z-index:1}
+  @keyframes ping{0%{opacity:1;transform:scale(1.5);box-shadow:0 0 0 0 rgba(57,255,136,.7)}35%{opacity:.6;transform:scale(1);box-shadow:0 0 0 12px rgba(57,255,136,0)}100%{opacity:.35}}
+  .friends{display:grid;gap:8px;flex:1;min-width:220px}
+  .friend{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:2px solid var(--line);background:#070a22;font-size:12.5px;font-weight:700;text-align:left;transition:.15s}
+  .friend.on{border-color:var(--magenta);box-shadow:0 0 12px rgba(255,62,165,.3)}
+  .friend .avatar{position:relative}
+  .friend .avatar em{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;border:2px solid #070a22;background:#5d6698}
+  .friend .avatar em.on{background:var(--green);box-shadow:0 0 6px var(--green)}
+  .friend small{display:block;font-size:10.5px;font-weight:700;color:var(--dim)}
+  .friend small.v{color:var(--green)}
+  .friend small.x{color:var(--orange)}
+  .bubbles{display:flex;flex-direction:column;gap:10px;padding:6px 2px}
+  .bub{max-width:84%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.4;border:2px solid var(--line);background:#070a22}
+  .bub.in{align-self:flex-start;border-bottom-left-radius:3px}
+  .bub.out{align-self:flex-end;border-color:var(--magenta);background:#170a24;border-bottom-right-radius:3px}
+  .bub .meta{display:flex;gap:6px;align-items:center;font-size:10px;color:var(--green);margin-top:6px}
+  .bub.raw{font-size:10.5px;color:#5d6aa8;border-style:dashed;word-break:break-all;max-width:100%}
+  .meter{display:flex;gap:5px;align-items:center;font-size:11.5px;color:var(--dim);margin:10px 2px;flex-wrap:wrap}
+  .meter i{width:20px;height:6px;border-radius:3px;background:#2a2050}
+  .meter i.f{background:var(--magenta);box-shadow:0 0 6px var(--magenta)}
+  /* Reverse UI: DataFeedingIn (re-implemented) — encrypted segments stream into the file */
+  .feed{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
+  .lane{position:relative;flex:1;height:28px;border:2px dashed var(--line);border-radius:8px;overflow:hidden;background:rgba(4,6,22,.6)}
+  .lane i{position:absolute;top:5px;left:-30px;height:14px;padding:0 4px;font-size:9px;font-style:normal;font-weight:900;line-height:14px;color:#05060f;background:var(--cyan);border-radius:3px;box-shadow:0 0 8px var(--cyan);animation:feed 2.8s linear infinite}
+  .lane i:nth-child(3n){background:var(--magenta);box-shadow:0 0 8px var(--magenta)}
+  .lane i:nth-child(4n){background:var(--yellow);box-shadow:0 0 8px var(--yellow)}
+  @keyframes feed{0%{left:-30px;opacity:0}10%{opacity:1}88%{opacity:1}100%{left:100%;opacity:0}}
+  .fdst{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:22px;border:2px solid var(--cyan);background:#06122e;flex:none;animation:gulp .35s ease-in-out infinite alternate}
+  @keyframes gulp{to{box-shadow:0 0 16px var(--cyan)}}
+  .feed.paused i,.feed.paused .fdst{animation-play-state:paused}
+  .xfer{display:flex;gap:14px;align-items:center;padding:14px}
+  .disabled-wrap{position:relative}
+  .gate{display:none;position:absolute;inset:0;z-index:4;border-radius:var(--r);background:rgba(5,6,15,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);place-items:center;text-align:center;padding:24px;border:2px dashed var(--orange)}
+  .gate > div{max-width:340px}
+  .gate .e{font-size:32px}
+  .gate h3{color:var(--orange)}
+  body.guest .gate{display:grid}
+  .twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+  /* PacShare */
+  .qrbox{display:flex;gap:14px;align-items:center;padding:12px;margin:4px 0}
+  .qrbox.hide{display:none}
+  .qr{width:104px;height:104px;background:#fff;border-radius:10px;padding:7px;flex:none;box-shadow:0 0 0 2px var(--yellow),0 0 16px rgba(255,212,0,.4)}
+  .qr svg{width:100%;height:100%;display:block}
+  .set{display:flex;align-items:center;gap:12px;padding:13px 2px;border-top:1px dashed var(--line);flex-wrap:wrap}
+  .set .e{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#070a22;border:2px solid var(--line2);font-size:17px;flex:none}
+  .set .grow{min-width:160px}
+  .set .grow b{display:block;font-size:13.5px}
+  .set .grow span{font-size:11.5px;color:var(--dim)}
+  .out{font-size:12px;word-break:break-all;padding:12px 14px;border-radius:var(--r3);background:rgba(4,6,22,.85);border:2px solid var(--line);color:var(--cyan);margin-top:10px;min-height:44px}
+  /* Reverse UI: LinkPreview (re-implemented) */
+  .lpwrap{position:relative}
+  .lpwrap .out{cursor:help;outline:none}
+  .lpwrap .out:focus-visible{border-color:var(--cyan)}
+  .lpcard{position:absolute;left:0;bottom:calc(100% + 8px);width:min(320px,100%);z-index:6;opacity:0;filter:blur(6px);transform:translateY(8px) scale(.96);transform-origin:20% 100%;transition:opacity .2s,filter .2s,transform .25s var(--spring);pointer-events:none;border-radius:14px;overflow:hidden;background:#0a0d26;border:2px solid var(--cyan);box-shadow:0 18px 40px rgba(0,0,0,.6),0 0 22px rgba(34,243,255,.3)}
+  .lpwrap:hover .lpcard,.lpwrap:focus-within .lpcard,.lpwrap.pin .lpcard{opacity:1;filter:none;transform:none}
+  .lpwrap.nolink .lpcard{display:none}
+  .lpthumb{height:96px;display:flex;align-items:center;justify-content:center;gap:12px;background:linear-gradient(var(--line) 2px,transparent 2px) 0 0/24px 24px,linear-gradient(90deg,var(--line) 2px,transparent 2px) 0 0/24px 24px,#05060f}
+  .lpbody{padding:10px 12px;font-size:11.5px;color:var(--mut)}
+  .lpbody b{display:block;font-size:13px;color:var(--yellow);margin-bottom:2px}
+  .lpbody .dm{color:var(--cyan);font-size:10.5px;margin-top:6px}
+  .share{padding:14px;margin-top:10px;transition:opacity .2s}
+  .share.revoked{opacity:.5}
+  .share .sid{font-weight:900;font-size:11.5px;padding:3px 8px;border-radius:6px;border:2px solid var(--yellow);color:var(--yellow);letter-spacing:.06em}
+  .share .acts2{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .relcode{display:none;margin-top:10px;padding:14px;border-radius:12px;background:#07040f;border:2px solid #2b1a3f;box-shadow:inset 0 0 30px rgba(255,62,165,.15);text-align:center}
+  .relcode .relpx{display:flex;justify-content:center;margin:8px 0;filter:drop-shadow(0 0 10px rgba(255,212,0,.6))}
+  .share.show .relcode{display:block}
+  .sotp{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11.5px;color:var(--dim)}
+  .sotp .code{font-weight:900;font-size:16px;color:var(--yellow);letter-spacing:.1em}
+  .pickup{border-radius:var(--r2);overflow:hidden;background:#070a1f;border:2px solid var(--cyan);box-shadow:0 0 0 2px #05060f,0 0 24px rgba(34,243,255,.2)}
+  .urlbar{display:flex;gap:8px;align-items:center;padding:9px 14px;background:#0d1238;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;border-bottom:2px solid var(--line)}
+  .urlbar svg{color:var(--green)}
+  .urlbar .dots{display:flex;gap:5px;margin-right:4px}
+  .urlbar .dots i{width:8px;height:8px;border-radius:50%;background:var(--red)}
+  .urlbar .dots i:nth-child(2){background:var(--yellow)}.urlbar .dots i:nth-child(3){background:var(--green)}
+  .pkbody{padding:18px}
+  /* Reverse UI: TimelineProgress (re-implemented) */
+  .steps{position:relative;margin-top:12px}
+  .tl-line,.tl-fill{position:absolute;left:13px;width:2px;top:26px;border-radius:2px}
+  .tl-line{bottom:26px;background:var(--line)}
+  .tl-fill{height:0;background:linear-gradient(var(--yellow),var(--magenta));box-shadow:0 0 8px var(--yellow);transition:height .6s var(--io)}
+  .step{position:static;display:flex;gap:14px;padding:12px 0;opacity:.45;transition:opacity .2s}
+  .step.on,.step.done{opacity:1}
+  .step .num{position:relative;z-index:1;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:12px;background:#070a22;border:2px solid var(--line);flex:none;color:var(--dim)}
+  .step.on .num{border-color:var(--yellow);color:var(--yellow);box-shadow:0 0 12px rgba(255,212,0,.5);animation:breathe 1.4s ease-in-out infinite alternate}
+  .step.done .num{background:var(--green);border-color:var(--green);color:#05060f;font-size:0}
+  .step.done .num::after{content:"✓";font-size:13px}
+  @keyframes breathe{to{box-shadow:0 0 2px rgba(255,212,0,.2)}}
+  .step .act{display:none;margin-top:8px}
+  .step.on .act{display:block}
+  .meta-box{display:none;margin-top:10px;padding:12px;border-radius:12px;background:#0b0f2c;border:2px solid var(--line);font-size:13px}
+  .step.done .meta-box{display:block}
+  .ask{margin-top:10px;padding:10px 12px;border-radius:10px;background:#1a1200;border:2px dashed var(--yellow);font-size:12.5px;color:var(--yellow)}
+  .cta{font-size:11px;font-weight:800;color:var(--dim);padding:7px 12px;border-radius:999px;border:2px solid var(--line);letter-spacing:.06em}
+  .cta:hover{color:var(--yellow);border-color:var(--yellow)}
+  /* Reverse UI: InteractiveEnvelope (re-implemented) */
+  .env{position:relative;width:230px;height:132px;margin:6px auto 12px;perspective:700px;transition:margin .45s var(--io)}
+  .env.open{margin-top:78px}
+  .env-back{position:absolute;inset:0;border-radius:8px;background:#0d1338;border:2px solid var(--cyan)}
+  .env-letter{position:absolute;left:14px;right:14px;top:10px;height:112px;z-index:2;border-radius:6px;background:linear-gradient(#141a45,#0a0d26);border:2px solid var(--yellow);padding:10px 12px;text-align:left;font-size:11px;color:var(--mut);transition:transform .65s .3s var(--spring);box-shadow:0 0 16px rgba(255,212,0,.3)}
+  .env-letter b{display:block;color:var(--yellow);font-size:12.5px;margin:2px 0}
+  .env.open .env-letter{transform:translateY(-74px)}
+  .env-front{position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none}
+  .env-flap{position:absolute;left:0;top:0;width:100%;height:78px;z-index:4;transform-origin:50% 0;transition:transform .5s var(--io),z-index 0s .25s;pointer-events:none}
+  .env.open .env-flap{transform:rotateX(180deg);z-index:1}
+
+  /* tools */
+  .toolpick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+  .encwrap{position:relative;overflow:hidden}
+  .encwrap > *:not(.rseq){position:relative;z-index:1}
+  /* Reverse UI: RandomSequence (re-implemented) */
+  .rseq{position:absolute;inset:0;z-index:0;padding:6px;font-size:11px;line-height:14px;letter-spacing:.12em;color:var(--cyan);opacity:.14;word-break:break-all;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(110deg,transparent 15%,#000 45%,#000 55%,transparent 85%);mask-image:linear-gradient(110deg,transparent 15%,#000 45%,#000 55%,transparent 85%);-webkit-mask-size:260% 100%;mask-size:260% 100%;animation:rmask 7s linear infinite}
+  @keyframes rmask{from{-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-position:-160% 0;mask-position:-160% 0}}
+  .algos{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+  .algos button{padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;background:#070a22;border:2px solid var(--line);color:var(--dim)}
+  .algos button.on{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 10px rgba(34,243,255,.35)}
+  .scr{white-space:pre-wrap}
+  .drop{padding:24px 16px;text-align:center;border-radius:var(--r2);border:2px dashed var(--cyan);color:var(--dim);background:rgba(6,16,42,.7)}
+  .drop b{color:var(--cyan)}
+  .drop .e{font-size:30px}
+  .files li .prog{margin-top:6px}
+  .pw{font-size:19px;font-weight:700;word-break:break-all;padding:16px;border-radius:var(--r2);background:rgba(4,6,22,.85);border:2px solid var(--line);text-align:center;letter-spacing:.05em;color:var(--yellow);text-shadow:0 0 8px rgba(255,212,0,.45);min-height:62px}
+  input[type=range]{width:100%;accent-color:#ffd400}
+  .chk{display:flex;flex-wrap:wrap;gap:8px}
+  .chk button{padding:6px 11px;border-radius:999px;font-size:12px;font-weight:700;background:#070a22;border:2px solid var(--line);color:var(--dim)}
+  .chk button.on{border-color:var(--magenta);color:var(--magenta);box-shadow:0 0 10px rgba(255,62,165,.3)}
+  .strength{display:flex;gap:4px;margin:12px 0 4px}
+  .strength i{flex:1;height:6px;border-radius:3px;background:#141a45}
+  .strength i.f{background:var(--green);box-shadow:0 0 6px var(--green)}
+  .coin{display:flex;align-items:center;gap:16px;flex-wrap:wrap;border:3px solid var(--yellow);border-radius:16px;padding:16px;background:linear-gradient(90deg,#1a1500,#05060f 70%);box-shadow:0 0 22px rgba(255,212,0,.25)}
+  .coin .txt{flex:1;min-width:160px}
+  .coin .big{font-size:19px;font-weight:900;color:var(--yellow);letter-spacing:.15em;animation:blink 1.2s steps(1) infinite}
+  .ghosts{display:flex;gap:8px}
+  .gh{width:24px;height:26px;border-radius:12px 12px 3px 3px;position:relative;animation:bob 1s ease-in-out infinite alternate}
+  .gh:nth-child(2){animation-delay:.2s}.gh:nth-child(3){animation-delay:.4s}.gh:nth-child(4){animation-delay:.6s}
+  .gh::before,.gh::after{content:"";position:absolute;top:7px;width:7px;height:8px;background:#fff;border-radius:50%}
+  .gh::before{left:4px}.gh::after{right:4px}
+  @keyframes bob{to{transform:translateY(-4px)}}
+  .arcade{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
+  .maze{border-radius:var(--r2);background:#05060f;border:2px solid var(--line);padding:10px;display:grid;place-items:center}
+  table.hs{width:100%;border-collapse:collapse;font-size:12.5px}
+  table.hs td{padding:6px 6px}
+  table.hs tr td:first-child{color:var(--magenta);width:42px;font-weight:800}
+  table.hs tr td:last-child{text-align:right;color:var(--yellow);letter-spacing:.1em;font-weight:800}
+  table.hs tr.me td{background:#1c1640;color:var(--cyan)}
+  table.hs tr.me td:first-child{box-shadow:inset 3px 0 0 var(--yellow)}
+  table.hs tr.gap td{text-align:center;color:var(--dim);padding:2px}
+  @media (min-width:560px){.arcade{grid-template-columns:1fr 1fr}}
+  /* Reverse UI: AwardBadge (re-implemented) — tilt + moving shine */
+  .achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:12px}
+  .ach{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:10px;font-weight:700;text-align:center;color:var(--dim);perspective:420px}
+  .medal{position:relative;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;font-size:23px;background:#070a22;border:2px solid var(--line);overflow:hidden;transition:transform .25s var(--spring);transform-style:preserve-3d}
+  .medal .em{filter:grayscale(1);opacity:.45}
+  .medal .shine{position:absolute;inset:0;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.5),transparent 45%),linear-gradient(115deg,transparent 30%,rgba(34,243,255,.25) 45%,rgba(255,62,165,.25) 55%,transparent 70%);opacity:0;transition:opacity .2s;mix-blend-mode:screen}
+  .ach.got{color:var(--text)}
+  .ach.got .medal{border-color:var(--yellow);background:linear-gradient(145deg,#2a2300,#0a0d22);box-shadow:0 0 14px rgba(255,212,0,.35)}
+  .ach.got .medal .em{filter:none;opacity:1}
+  .medal:hover .shine{opacity:1}
+
+  /* me */
+  .profilehead{display:flex;gap:18px;align-items:center;padding:20px;flex-wrap:wrap}
+  .emojis{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .emojis button{width:38px;height:38px;border-radius:10px;background:#070a22;border:2px solid var(--line);font-size:15px;font-weight:900;color:var(--yellow)}
+  .emojis button.on{border-color:var(--yellow);box-shadow:0 0 10px rgba(255,212,0,.4)}
+  .themes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .theme{padding:8px;border-radius:var(--r2);border:2px solid var(--line);background:#070a22;text-align:center;font-size:11px;font-weight:800;color:var(--dim);transition:.15s;letter-spacing:.04em}
+  .theme .sw6{height:58px;border-radius:10px;margin-bottom:8px;position:relative;overflow:hidden}
+  .theme.on{border-color:var(--yellow);color:var(--yellow);box-shadow:0 0 14px rgba(255,212,0,.35)}
+  .theme.on .sw6::after{content:"✓";position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;background:var(--yellow);color:#05060f;display:grid;place-items:center;font-size:12px;font-weight:900}
+  /* Reverse UI: OrbitRings (re-implemented) */
+  .orbit{position:relative;width:270px;height:270px;max-width:100%;margin:6px auto 12px}
+  .orbit .core{position:absolute;left:50%;top:50%;width:86px;height:86px;margin:-43px 0 0 -43px;border-radius:50%;display:grid;place-items:center;text-align:center;font-size:9.5px;font-weight:900;letter-spacing:.1em;color:#05060f;background:radial-gradient(circle at 35% 30%,#fff6b0,var(--yellow) 45%,#b89400);box-shadow:0 0 30px rgba(255,212,0,.6),0 0 0 6px rgba(255,212,0,.12);z-index:2}
+  .oring{position:absolute;left:50%;top:50%;border-radius:50%;border:1px dashed rgba(34,243,255,.4);animation:spin var(--d) linear infinite}
+  .oring.r1{width:160px;height:160px;margin:-80px 0 0 -80px;--d:22s;--r:80px}
+  .oring.r2{width:262px;height:262px;margin:-131px 0 0 -131px;--d:48s;--r:131px;animation-direction:reverse;border-color:rgba(255,62,165,.35)}
+  .onode{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(var(--a)) translateY(calc(var(--r) * -1)) rotate(calc(var(--a) * -1))}
+  .onode > span{position:absolute;display:block;white-space:nowrap;font-size:9.5px;font-weight:800;padding:3px 7px;border-radius:6px;background:#0a0d26;border:2px solid var(--nc,var(--cyan));color:var(--nc,var(--cyan));box-shadow:0 0 10px color-mix(in srgb,var(--nc,var(--cyan)) 40%,transparent);animation:cspin var(--d) linear infinite}
+  .r2 .onode > span{animation-direction:reverse;padding:1px 5px;font-size:8.5px;border-width:1px}
+  @keyframes cspin{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(-360deg)}}
+  .keymap{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;font-weight:700;justify-content:center}
+  .keymap span{padding:6px 9px;border-radius:8px;background:#070a22;border:2px solid var(--line)}
+  .keymap span.k{border-color:var(--yellow);color:var(--yellow)}
+  .keymap em{font-style:normal;color:var(--dim)}
+  .slots{display:grid;gap:12px}
+  .slot{display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:12px;font-size:12px}
+  .slot code{font-weight:800;font-size:12.5px;color:var(--cyan)}
+  .slot .bar{height:10px;border-radius:3px;background:#141a45;overflow:hidden}
+  .slot .bar i{display:block;height:100%;border-radius:3px}
+  .slot .sz{font-size:11px;color:var(--dim);text-align:right;min-width:118px}
+  .slot .lk{font-size:10px;font-weight:800;color:var(--green)}
+  .slot .lk.h{color:var(--orange)}
+  .danger-zone{border-color:rgba(255,77,94,.4)}
+  /* Reverse UI: LogsExplorer (re-implemented) */
+  .logtools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .logtools .search{margin:0;flex:1 1 160px;padding:7px 12px}
+  .logs{list-style:none;margin:0;padding:6px;border-radius:12px;background:#04050f;border:2px solid var(--line);max-height:300px;overflow:auto;font-size:11.5px}
+  .logs li{display:grid;grid-template-columns:62px 64px minmax(0,1fr);gap:8px;align-items:start;padding:6px 6px;border-radius:6px;cursor:pointer}
+  .logs li:hover{background:#0d1130}
+  .logs li.new{animation:lnew 1.2s ease-out}
+  @keyframes lnew{from{background:rgba(255,212,0,.22)}}
+  .logs .lt{color:var(--dim)}
+  .logs .lv{font-weight:900;font-size:9.5px;letter-spacing:.08em;padding:1px 5px;border-radius:4px;border:1px solid;text-align:center}
+  .lv.unlock{color:var(--yellow)}.lv.vault{color:var(--cyan)}.lv.share{color:var(--magenta)}.lv.sync{color:var(--green)}
+  .logs .lm{color:var(--text);overflow-wrap:anywhere}
+  .logs pre{grid-column:2/-1;margin:4px 0 2px;padding:8px;border-radius:6px;background:#0a0d22;border:1px dashed var(--line);color:var(--mut);font-size:10.5px;white-space:pre-wrap;display:none}
+  .logs li.open pre{display:block}
+  .logs .empty{display:block;color:var(--dim);text-align:center;padding:16px;cursor:default}
+
+  /* side panels */
+  .side .card{padding:18px}
+  .mini{display:flex;align-items:center;gap:10px;padding:9px 2px;border-top:1px dashed var(--line);width:100%;text-align:left}
+  .mini:first-child{border-top:0}
+  .mini .ic{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-weight:900;color:#05060f;flex:none;font-size:13px}
+  .mini .n{font-size:12.5px;font-weight:800}
+  .mini .u{font-size:10.5px;color:var(--dim)}
+  .mini .c{margin-left:auto;font-weight:900;font-size:14px;text-align:right;color:var(--yellow);letter-spacing:.08em}
+  .mini .c small{display:block;font-size:9.5px;color:var(--dim);font-weight:700;letter-spacing:0}
+  button.mini:hover .n{color:var(--yellow)}
+  .ring-lg{width:120px;height:120px;position:relative;margin:4px auto 10px}
+  .ring-lg svg{transform:rotate(-90deg)}
+  .ring-lg > div{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .ring-lg b{font-size:22px;display:block;line-height:1;color:var(--yellow);text-shadow:0 0 10px rgba(255,212,0,.5)}
+  .ring-lg span{font-size:10px;color:var(--dim)}
+
+  /* Reverse UI: SMSAlert (re-implemented) — notification cards slide in for SDK calls */
+  .toasts{position:fixed;top:14px;right:14px;z-index:90;display:flex;flex-direction:column;gap:8px;width:min(360px,calc(100vw - 28px));pointer-events:none}
+  .sms{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:16px;background:rgba(10,13,38,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:2px solid rgba(255,212,0,.55);box-shadow:0 12px 30px rgba(0,0,0,.55),0 0 18px rgba(255,212,0,.18);transform:translateY(-130%) scale(.9);opacity:0;transition:transform .5s cubic-bezier(.2,1.3,.4,1),opacity .3s}
+  .sms.in{transform:none;opacity:1}
+  .sms.out{transform:translateX(115%);opacity:0;transition:transform .35s ease-in,opacity .35s}
+  .sms .sic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:#05060f;border:2px solid var(--yellow);flex:none}
+  .sms .sh{display:flex;justify-content:space-between;gap:8px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--yellow);font-weight:900}
+  .sms .sh span{color:var(--dim);letter-spacing:.04em;text-transform:none;font-weight:600}
+  .sms .sb{font-size:12px;color:var(--text);margin-top:3px;overflow-wrap:anywhere}
+  @media (max-width:560px){.toasts{left:10px;right:10px;top:10px;width:auto}}
+
+  /* Reverse UI: CommandK (re-implemented) */
+  .cmdk{position:fixed;inset:0;z-index:80;display:none;place-items:start center;padding:12vh 14px 0;background:rgba(3,4,12,.66);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .cmdk.on{display:grid}
+  .cmdbox{width:100%;max-width:560px;border-radius:18px;background:rgba(10,13,38,.96);border:2px solid var(--magenta);box-shadow:0 0 0 2px #05060f,0 0 0 5px rgba(34,243,255,.5),0 30px 60px rgba(0,0,0,.6),0 0 40px rgba(255,62,165,.3);overflow:hidden;animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
+  .cmdin{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:2px solid var(--line);color:var(--magenta)}
+  .cmdin input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:16px;color:var(--text)}
+  .cmdin kbd,.ci kbd{font-family:var(--mono);font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+  .cmdlist{list-style:none;margin:0;padding:8px;max-height:52vh;overflow:auto}
+  .cg{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);padding:10px 10px 4px}
+  .ci{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;cursor:pointer}
+  .ci .ce{width:22px;text-align:center}
+  .ci kbd{margin-left:auto}
+  .ci.sel{background:rgba(255,212,0,.12);color:var(--yellow);box-shadow:inset 3px 0 0 var(--yellow)}
+  .cmdfoot{display:flex;gap:14px;flex-wrap:wrap;padding:9px 16px;border-top:2px solid var(--line);font-size:10.5px;color:var(--dim)}
+
+  /* Reverse UI component map overlay (design aid) */
+  .ruibtn{position:fixed;left:14px;bottom:96px;z-index:96;height:36px;padding:0 12px;border-radius:10px;font-size:11px;font-weight:900;letter-spacing:.14em;color:var(--magenta);background:rgba(10,13,38,.92);border:2px solid var(--magenta);box-shadow:0 0 14px rgba(255,62,165,.35)}
+  body.locked .ruibtn{bottom:14px}
+  @media (min-width:900px){.ruibtn{bottom:22px;left:22px}}
+  body.rui .ruibtn{background:var(--magenta);color:#05060f}
+  .ruilayer{position:fixed;inset:0;z-index:95;pointer-events:none;display:none}
+  body.rui .ruilayer{display:block}
+  .rb{position:absolute;border:2px dashed var(--magenta);border-radius:8px;box-shadow:0 0 0 1px rgba(5,6,15,.7),inset 0 0 0 1px rgba(5,6,15,.5)}
+  .rb b{position:absolute;left:-2px;top:-19px;font-size:10px;line-height:15px;padding:1px 6px;background:var(--magenta);color:#05060f;border-radius:4px 4px 4px 0;white-space:nowrap;font-weight:900;letter-spacing:.02em}
+  .rb.in b{top:0;border-radius:0 0 4px 0}
+  .ruipanel{position:fixed;left:14px;bottom:140px;z-index:96;width:min(300px,calc(100vw - 28px));max-height:46vh;overflow:auto;display:none;border-radius:14px;background:rgba(10,13,38,.96);border:2px solid var(--magenta);box-shadow:0 18px 40px rgba(0,0,0,.6);font-size:11.5px}
+  body.rui .ruipanel{display:block}
+  body.locked .ruipanel{bottom:58px}
+  @media (min-width:900px){.ruipanel{left:22px;bottom:68px}}
+  .ruipanel summary{cursor:pointer;padding:10px 12px;font-weight:900;letter-spacing:.1em;color:var(--magenta);text-transform:uppercase;font-size:11px}
+  .ruipanel ul{list-style:none;margin:0;padding:0 8px 8px}
+  .ruipanel li button{display:block;width:100%;text-align:left;padding:6px;border-radius:6px}
+  .ruipanel li b,.ruipanel li span{display:block}
+  .ruipanel li button:hover{background:#1a1440}
+  .ruipanel li b{color:var(--text);font-size:11.5px}
+  .ruipanel li span{color:var(--dim);font-size:10.5px}
+  .ruipanel li.vis b{color:var(--magenta)}
+  .ruipanel li.vis b::before{content:"● ";color:var(--green)}
+  .ruipanel .note2{padding:0 12px 10px;color:var(--dim);font-size:10.5px}
+
+  @media (max-width:430px){
+    .card{padding:16px 14px}
+    .pinned{gap:7px}
+    .tile{font-size:9.5px;padding:12px 4px}
+    .tile .ti{width:40px;height:40px}
+    .slot{grid-template-columns:76px 1fr}
+    .slot .sz{grid-column:1/-1;text-align:left;min-width:0;margin-top:-6px}
+    .twocol{grid-template-columns:1fr}
+    .toolpick{grid-template-columns:repeat(2,1fr)}
+    .themes{grid-template-columns:repeat(2,1fr)}
+    .pad{grid-template-columns:repeat(3,64px)}.pad button{width:64px;height:64px}
+    .qrbox{flex-direction:column;text-align:center}
+    .lockcard{padding:22px 16px 18px}
+    .mfa{gap:9px}
+    .devs{gap:6px}
+    .dock button{min-width:0;padding:6px 4px 4px}
+    .logs li{grid-template-columns:56px minmax(0,1fr)}
+    .logs .lv{grid-column:2;justify-self:start}
+    .logs .lm{grid-column:1/-1}
+    .logs pre{grid-column:1/-1}
+  }
+
+  /* ===== Reduced motion: stop scramble/stream/orb/aurora/sweeps ===== */
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+    .bgfx i,.orb,.orb2,.orbpulse,.sweep,.lane i,.rseq,.oring,.onode>span,.cs-cloud i,.cs-line b,.shiny::after,.gh,.coin .big,.fdst{animation:none!important}
+    .lane i{position:static;display:inline-block;margin:5px 2px 0;opacity:1}
+    .rseq{display:none}
+    .shiny::after{display:none}
+  }
+</style>
+</head>
+<body class="locked">
+
+<!-- SVG sprite: our own icons + the shine gradient used by the pixel logo -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Reverse UI: ShinyText (re-implemented) — a white band sweeping across the yellow pixel letters -->
+    <linearGradient id="shine" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="192" y2="0">
+      <stop offset="0" stop-color="#ffd400"/><stop offset=".42" stop-color="#ffd400"/><stop offset=".5" stop-color="#ffffff"/><stop offset=".58" stop-color="#ffd400"/><stop offset="1" stop-color="#ffd400"/>
+      <animateTransform class="smil" attributeName="gradientTransform" type="translate" values="-230 0;260 0;260 0" keyTimes="0;.55;1" dur="3.4s" repeatCount="indefinite"/>
+    </linearGradient>
+  </defs>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.8V20h13V9.8"/><path d="M10 20v-5h4v5"/></symbol>
+  <symbol id="i-vault" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="12" cy="12" r="3.2"/><path d="M12 8.8V7M12 17v-1.8M15.2 12H17M7 12h1.8"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><rect x="9" y="11" width="6" height="4.5" rx="1"/><path d="M10.2 11V9.6a1.8 1.8 0 0 1 3.6 0V11"/></symbol>
+  <symbol id="i-tools" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><circle cx="17" cy="17" r="3.6"/></symbol>
+  <symbol id="i-me" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M3.5 13H7M17 13h3.5M4.5 8.5 7.5 10M19.5 8.5 16.5 10M4.5 18.5l3-1.5M19.5 18.5l-3-1.5M12 11v9"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14.5 4.6M4 12a8 8 0 0 1 14.5-4.6"/><path d="M18.5 3.5v4h-4M5.5 20.5v-4h4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6Z"/><path d="m8.8 12.2 2.3 2.3 4.3-4.6"/></symbol>
+  <symbol id="i-cmd" viewBox="0 0 24 24"><path d="M9 6.5A2.5 2.5 0 1 0 6.5 9H9V6.5ZM15 6.5A2.5 2.5 0 1 1 17.5 9H15V6.5ZM9 17.5A2.5 2.5 0 1 1 6.5 15H9v2.5ZM15 17.5a2.5 2.5 0 1 0 2.5-2.5H15v2.5Z"/><rect x="9" y="9" width="6" height="6"/></symbol>
+  <symbol id="i-pac" viewBox="0 0 46 46"><path d="M23 23 L44 10 A22 22 0 1 0 44 36 Z" fill="#ffd400" stroke="none"/><circle cx="25" cy="12" r="3" fill="#05060f" stroke="none"/></symbol>
+</svg>
+
+<div class="bgfx" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+<!-- ================= LOCK SCREEN ================= -->
+<div class="lock" id="lock">
+  <div class="lockcard glass">
+    <div class="locklogo" id="lockLogo" data-rui="ShinyText"></div>
+    <!-- Reverse UI: GlowingOrb (re-implemented) -->
+    <div class="orbwrap" data-rui="GlowingOrb">
+      <div class="orbpulse" aria-hidden="true"><div class="orb"></div><div class="orb2"></div></div>
+      <div class="avatar xl me" data-av>PF</div>
+    </div>
+    <h1>WELCOME BACK, <span class="nick" style="color:var(--yellow)">Pixel Fox</span></h1>
+    <div class="who member-only">@pixelfox · Patchwork member since 2025-06-02</div>
+    <div class="who guest-only">Guest profile · stored on this device only</div>
+
+    <div class="view on" id="vPass">
+      <div class="pwrow">
+        <input class="field" id="pass" type="password" placeholder="Passphrase" autocomplete="current-password" aria-label="Passphrase" />
+        <button class="eye" id="eye" aria-label="Show passphrase"><svg class="i"><use href="#i-eye"/></svg></button>
+      </div>
+      <!-- Reverse UI: ShinyButton (re-implemented) -->
+      <button class="btn pri block shiny" id="unlockBtn" style="margin-top:12px" data-rui="ShinyButton"><svg class="i s"><use href="#i-lock"/></svg> Unlock</button>
+      <!-- Reverse UI: BarsLoader (re-implemented) -->
+      <div class="derive" id="derive" hidden data-rui="BarsLoader"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Deriving key · Argon2id · 64 MiB</span></div>
+      <!-- Reverse UI: FingerprintScan (re-implemented) -->
+      <div class="bio member-only">
+        <button class="fp" id="fp" aria-label="Press and hold to unlock with this trusted device" data-rui="FingerprintScan">
+          <svg class="ring" viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="33" fill="none" stroke="#1d2a6b" stroke-width="4"/><circle id="fpRing" cx="36" cy="36" r="33" fill="none" stroke="#ffd400" stroke-width="4" stroke-linecap="round" stroke-dasharray="207.35" stroke-dashoffset="207.35"/></svg>
+          <svg class="glyph" viewBox="0 0 36 36" aria-hidden="true"><path d="M8 29V15a10 10 0 0 1 20 0v14l-3.3-2.5-3.4 2.5-3.3-2.5-3.3 2.5-3.4-2.5Z"/><path d="M13 19.5v-4a5 5 0 0 1 10 0v6"/><path d="M15.6 22v-6.3a2.4 2.4 0 0 1 4.8 0v3.3"/><path d="M18 15.8v7.6"/></svg>
+          <span class="scan" aria-hidden="true"></span>
+        </button>
+        <div class="grow"><b style="font-size:13px">Hold to unlock</b><div class="tiny dim" id="fpTxt">Trusted device · passkey + device key · 24 days left</div></div>
+      </div>
+      <div class="row between wrap" style="margin-top:14px">
+        <button class="linkish" data-view="vPin">Use PIN on this device</button>
+        <button class="linkish" data-view="vRec">Forgot passphrase? Recovery code</button>
+      </div>
+    </div>
+
+    <div class="view" id="vPin">
+      <div class="dim small" style="margin-bottom:10px">Quick unlock · trusted for 24 more days · 5 tries</div>
+      <!-- Reverse UI: MultifactorAuthentication (re-implemented) -->
+      <div class="mfa" id="mfa" data-rui="MultifactorAuthentication">
+        <div class="bx"><span></span></div><div class="bx"><span></span></div><div class="bx"><span></span></div><div class="bx"><span></span></div><div class="bx"><span></span></div><div class="bx"><span></span></div>
+        <div class="mfa-hl" id="mfaHl" aria-hidden="true"><i></i><b></b></div>
+      </div>
+      <div class="pad" id="pad">
+        <button>1</button><button>2</button><button>3</button>
+        <button>4</button><button>5</button><button>6</button>
+        <button>7</button><button>8</button><button>9</button>
+        <button class="nb" data-view="vPass">Passphrase</button><button>0</button><button class="nb" data-k="del">Delete</button>
+      </div>
+    </div>
+
+    <div class="view" id="vRec">
+      <div class="muted small" style="margin-bottom:8px;text-align:left">Enter the 8-group recovery code you saved when you created your profile. Together with your Patchwork account, it lets you set a new passphrase.</div>
+      <div class="rc">
+        <input class="field" maxlength="4" placeholder="K7QX" aria-label="Group 1"/><input class="field" maxlength="4" placeholder="····" aria-label="Group 2"/><input class="field" maxlength="4" placeholder="····" aria-label="Group 3"/><input class="field" maxlength="4" placeholder="····" aria-label="Group 4"/>
+        <input class="field" maxlength="4" placeholder="····" aria-label="Group 5"/><input class="field" maxlength="4" placeholder="····" aria-label="Group 6"/><input class="field" maxlength="4" placeholder="····" aria-label="Group 7"/><input class="field" maxlength="4" placeholder="····" aria-label="Group 8"/>
+      </div>
+      <button class="btn pri block shiny" id="recBtn">Recover &amp; set new passphrase</button>
+      <div style="margin-top:14px"><button class="linkish" data-view="vPass">Back to passphrase</button></div>
+    </div>
+
+    <div class="explain"><svg class="i" style="color:var(--green)"><use href="#i-shield"/></svg>
+      <div class="member-only">Your profile is encrypted with your <b>account key</b> (kept in your private Patchwork save) + your <b>passphrase</b>. Neither works alone.</div>
+      <div class="guest-only">Guest mode: your account key sits in this browser's local storage. Upgrade to a Patchwork account to keep it in a private save and sync it.</div>
+    </div>
+    <div class="lockfoot">
+      <span class="chip np"><span class="pwlogo">PW</span><span class="member-only">Signed in to Patchwork</span><span class="guest-only">Not in Patchwork</span></span>
+      <span class="chip np"><label>Unframed <span class="sw"><input type="checkbox" class="unf" aria-label="Unframed (guest mode)"/><span></span></span></label></span>
+    </div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div class="shell" id="app">
+  <header class="top">
+    <div class="brand">
+      <svg width="34" height="34" aria-hidden="true" style="flex:none"><use href="#i-pac"/></svg>
+      <div style="min-width:0">
+        <div id="logo" data-rui="ShinyText"></div>
+        <div class="row" style="gap:6px;margin-top:5px"><span class="gbadge ver" data-rui="GradientBadge">V2</span><span class="tiny dim">Rust + WASM</span></div>
+      </div>
+    </div>
+    <button class="kbd" id="cmdBtn" title="Command palette" aria-label="Open command palette"><svg class="i s"><use href="#i-cmd"/></svg><span id="cmdKey">K</span></button>
+    <button class="ibtn" id="bugBtn" title="Report a bug" aria-label="Report a bug"><svg class="i"><use href="#i-bug"/></svg></button>
+    <button class="ibtn" id="lockBtn" title="Lock now" aria-label="Lock now"><svg class="i"><use href="#i-lock"/></svg></button>
+  </header>
+  <div class="pwstrip">
+    <span class="chip"><span class="avatar sm me" data-av>PF</span><span class="member-only">@pixelfox</span><span class="guest-only">Guest</span><span class="pwlogo member-only">PW</span></span>
+    <!-- Reverse UI: CloudSyncing (re-implemented) -->
+    <span class="chip np" data-rui="CloudSyncing"><span class="csync" aria-hidden="true"><span class="cs-cloud"><i></i><i></i><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.6 1.6A3.2 3.2 0 0 0 7 18Z"/></svg></span><span class="cs-line"><b></b></span><span class="cs-dev"></span></span><span id="syncTxt">Synced · 3 devices</span></span>
+    <span class="chip np"><label>Unframed <span class="sw"><input type="checkbox" class="unf" aria-label="Unframed (guest mode)"/><span></span></span></label></span>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT PANEL -->
+    <aside class="side">
+      <div class="glass card y">
+        <div class="hdr"><h3 style="color:var(--yellow)">Quick codes</h3><button class="pill" data-go="vault">Vault →</button></div>
+        <div id="quick"></div>
+      </div>
+      <div class="glass card">
+        <div class="hdr"><h3>Contacts</h3><span class="pill vio">🔒 contacts</span></div>
+        <div class="disabled-wrap">
+          <button class="mini" data-go="share"><span class="avatar sm c" style="--av:#ff9a3c">WW</span><span class="grow"><span class="n">@wakawaka</span><br><span class="u">Verified ✓ · online</span></span><span class="dot"></span></button>
+          <button class="mini" data-go="share"><span class="avatar sm c" style="--av:#ff3ea5">CM</span><span class="grow"><span class="n">@ciphermonk</span><br><span class="u">Key pinned · away</span></span><span class="dot off"></span></button>
+          <button class="mini" data-go="share"><span class="avatar sm c" style="--av:#22f3ff">IB</span><span class="grow"><span class="n">@inky_blinky</span><br><span class="u">No key yet</span></span><span class="dot off"></span></button>
+          <div class="gate" style="border-radius:12px"><div class="small"><b>Chat needs an account</b><br><span class="dim">Identity keys live in your Patchwork vault.</span></div></div>
+        </div>
+      </div>
+      <div class="glass card m">
+        <div class="hdr"><h3 style="color:var(--magenta)">Notes</h3><button class="pill" data-go="vault" data-seg-go="notes">All →</button></div>
+        <button class="mini" data-go="vault" data-seg-go="notes"><span class="ic" style="background:var(--yellow)">✎</span><span class="grow"><span class="n">Game jam server</span><br><span class="u">edited 12 min ago · Pixel 9</span></span></button>
+        <button class="mini" data-go="vault" data-seg-go="notes"><span class="ic" style="background:var(--magenta)">✎</span><span class="grow"><span class="n">Wi-Fi at the studio</span><br><span class="u">edited yesterday</span></span></button>
+      </div>
+    </aside>
+
+    <!-- MAIN COLUMN -->
+    <main class="main">
+
+      <!-- HOME -->
+      <section class="sec on" id="s-home">
+        <div class="upgrade">
+          <h3>You're in guest mode</h3>
+          <div class="small" style="margin-bottom:12px">Your profile works, but it only lives in this browser. Upgrade to keep it encrypted in your private Patchwork saves, get it on every device, and unlock Chat Share, release codes and the leaderboard.</div>
+          <button class="btn sm y" data-sdk='pw.player.signIn() → move guest profile into pw.saves'>Upgrade to Patchwork account</button>
+        </div>
+        <div class="glass hello">
+          <div class="avatar lg me" data-av>PF</div>
+          <div class="grow">
+            <div class="dim small" id="greetTime">Good evening,</div>
+            <h2><span class="nick">Pixel Fox</span> <span style="text-shadow:none">👾</span></h2>
+            <div class="dim small" style="margin-top:4px">Everything here was decrypted on this device just now.</div>
+          </div>
+          <span class="pill" style="align-self:flex-start;color:var(--yellow);border-color:var(--yellow)">P1</span>
+        </div>
+
+        <div class="glass card" style="margin-top:16px">
+          <div class="hdr"><h3>Pinned</h3><button class="pill" data-sdk='pw.saves.save("profile") · pinned tools reordered'>Edit</button></div>
+          <div class="pinned">
+            <button class="tile" style="--c:var(--yellow)" data-go="vault"><span class="ti">⏱</span>Codes</button>
+            <button class="tile" style="--c:var(--cyan)" data-go="tools" data-tool="t-text"><span class="ti">🔐</span>Encrypt</button>
+            <button class="tile" style="--c:var(--magenta)" data-go="share"><span class="ti">💬</span>Chat</button>
+            <button class="tile" style="--c:var(--green)" data-go="tools" data-tool="t-pass"><span class="ti">✨</span>Passwords</button>
+          </div>
+        </div>
+
+        <div class="glass card">
+          <div class="hdr"><h3>Continue where you left off</h3><span class="pill vio">🔒 drafts</span></div>
+          <div class="sub draft">
+            <div class="ic">✉️</div>
+            <div class="grow"><b>Message to @wakawaka</b><div class="dim small">"Here are the server creds for the jam…" · from Pixel 9, 12 min ago</div></div>
+            <button class="btn sm" data-go="share">Resume</button>
+          </div>
+          <div class="sub draft">
+            <div class="ic">🔑</div>
+            <div class="grow"><b>Share PS-4F2A is waiting</b><div class="dim small">Signed contract · they may ask you for the release code</div></div>
+            <button class="btn sm y" data-go="share" data-tool="pacshare">Open</button>
+          </div>
+          <div class="sub draft">
+            <div class="ic">🗂️</div>
+            <div class="grow"><b>Bulk encrypt · 3 of 7 files</b><div class="dim small">XChaCha20 · paused on MacBook</div><div class="prog" style="margin-top:8px"><i style="width:43%"></i></div></div>
+            <button class="btn sm" data-go="tools" data-tool="t-files">Resume</button>
+          </div>
+        </div>
+
+        <div class="glass card">
+          <div class="hdr"><h3>Recent activity</h3><span class="pill ok" title="Stored encrypted in the history slot" id="histPill">● Private history · opt-in ON</span></div>
+          <ul class="acts">
+            <li><span class="e">⏱</span><span>Copied <b>GitHub</b> code</span><span class="t">2 min ago</span></li>
+            <li><span class="e">💬</span><span>Decrypted 1 message from <b>@wakawaka</b></span><span class="t">18 min ago</span></li>
+            <li><span class="e">📦</span><span>Created share <b>PS-4F2A</b></span><span class="t">2 days ago</span></li>
+            <li><span class="e">✨</span><span>Saved a password for <b>itch.io</b></span><span class="t">3 days ago</span></li>
+          </ul>
+          <div class="row between wrap" style="margin-top:8px"><span class="tiny dim">Only you can read this list. File names are stored as hashes, never plaintext.</span><button class="linkish" data-go="me" data-tool="logcard">Full log →</button></div>
+        </div>
+
+        <div class="glass card">
+          <div class="hdr"><h3>Your devices</h3><span class="pill ok member-only"><svg class="i s"><use href="#i-sync"/></svg> in sync</span><span class="pill warn guest-only">this browser only</span></div>
+          <div class="devs">
+            <div class="dev"><div class="g">💻</div><b>MacBook</b><span>this device · now</span></div>
+            <div class="dev member-only"><div class="g">📱</div><b>Pixel 9</b><span>synced 2h ago</span></div>
+            <div class="dev member-only"><div class="g">📟</div><b>iPad</b><span>synced 6 days ago</span></div>
+            <div class="dev guest-only" style="grid-column:span 2"><div class="g">☁️</div><b>Sync is off</b><span>Upgrade to sync across devices</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VAULT -->
+      <section class="sec" id="s-vault">
+        <div class="sechead"><h2 data-px="VAULT"></h2><p>Codes, logins, notes and keys. Patchwork only ever stores ciphertext.</p></div>
+        <div class="search"><svg class="i s"><use href="#i-search"/></svg><input placeholder="Search your vault" aria-label="Search vault"/></div>
+        <div class="seg" id="vseg" style="margin-bottom:14px">
+          <button class="on" data-pane="v-codes">Authenticator</button><button data-pane="v-logins">Logins</button><button data-pane="v-notes">Notes</button><button data-pane="v-keys">Keys</button>
+        </div>
+
+        <div class="vpane" id="v-codes">
+          <div class="glass card y">
+            <div class="hdr"><h3 style="color:var(--yellow)">Authenticator</h3><span class="dim">swipe the top card · tap to copy</span></div>
+            <!-- Reverse UI: StackedCards (re-implemented) -->
+            <div class="deck" id="deck" data-rui="StackedCards"></div>
+            <div class="deckbar"><button class="btn sm ghost" id="deckPrev">◀ Back</button><button class="btn sm ghost" id="deckNext">Next ▶</button></div>
+            <div class="label">All codes</div>
+            <div class="totps" id="totp"></div>
+            <div class="addacct">
+              <button data-sdk='parse otpauth URI → pw.saves.save("vault")'>Paste URI</button>
+              <button data-sdk='add base32 secret → pw.achievements.unlock("first-totp")'>Enter secret</button>
+              <button data-sdk='generate secret + draw QR → pw.saves.save("vault")'>New + QR</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="vpane" id="v-logins" hidden>
+          <div class="glass card">
+            <div class="hdr"><h3>Saved logins</h3><button class="pill" data-sdk='pw.saves.save("vault") · login added'>+ Add</button></div>
+            <ul class="list">
+              <li><span class="ic" style="color:var(--orange)">i</span><div class="grow"><div class="n">itch.io</div><div class="u">pixelfox · from the password generator</div></div><span class="masked">••••••</span><button class="btn sm" data-sdk='copy password · clipboard clears in 30 s'>Copy</button></li>
+              <li><span class="ic" style="color:var(--cyan)">G</span><div class="grow"><div class="n">Gitea</div><div class="u">tyss-dev · has TOTP</div></div><span class="masked">••••••</span><button class="btn sm" data-sdk='copy password · clipboard clears in 30 s'>Copy</button></li>
+              <li><span class="ic" style="color:var(--green)">J</span><div class="grow"><div class="n">Jam server (SSH)</div><div class="u">deploy · note attached</div></div><span class="masked">••••••</span><button class="btn sm" data-sdk='copy password · clipboard clears in 30 s'>Copy</button></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="vpane" id="v-notes" hidden>
+          <div class="glass card m">
+            <div class="hdr"><h3 style="color:var(--magenta)">Secure notes</h3><button class="pill" data-sdk='pw.saves.save("notes") · note created'>+ New</button></div>
+            <div class="notes">
+              <button class="note"><b>Game jam server</b>IP, ports and the deploy checklist for Saturday.<div class="tags"><span class="tag">jam</span><span class="tag">ops</span></div></button>
+              <button class="note"><b>Wi-Fi at the studio</b>Guest network and the printer PIN.<div class="tags"><span class="tag">home</span></div></button>
+              <button class="note"><b>Recovery hints</b>Where the paper copy of the recovery code lives.<div class="tags"><span class="tag">me</span></div></button>
+              <button class="note"><b>Snippet · curl auth</b>Header template for the staging box.<div class="tags"><span class="tag">snippet</span></div></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="vpane" id="v-keys" hidden>
+          <div class="glass card">
+            <div class="hdr"><h3>Keys</h3><button class="pill" data-sdk='RSA-4096 keygen (worker) → pw.achievements.unlock("key-master")'>+ Generate</button></div>
+            <ul class="list">
+              <li><span class="ic">🔑</span><div class="grow"><div class="n">Chat identity</div><div class="u">X25519 + Ed25519 · tied to @pixelfox</div></div><span class="pill ok">active</span></li>
+              <li><span class="ic">🗝️</span><div class="grow"><div class="n">Work RSA-4096</div><div class="u">SHA256:9f3c…a17e · created 2025-11-04</div></div><button class="btn sm" data-sdk='export public key as PEM'>Export</button></li>
+              <li><span class="ic">🗝️</span><div class="grow"><div class="n">Backup RSA-4096</div><div class="u">SHA256:41be…0c92 · public only</div></div><button class="btn sm" data-sdk='import PEM → pw.saves.save("vault")'>Import</button></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- SHARE -->
+      <section class="sec" id="s-share">
+        <div class="sechead"><h2 data-px="SHARE"></h2><p>Send encrypted text and files to friends in Patchwork chat, or to anyone with a link.</p></div>
+        <div class="disabled-wrap">
+          <div class="glass card m">
+            <div class="hdr"><h3 style="color:var(--magenta)">Secure Chat Share</h3><button class="pill" data-sdk='pw.chat.send(dm, "🔑pck1.…") · key card sent'>Share my key</button></div>
+            <div class="chattop">
+              <!-- Reverse UI: Radar (re-implemented) — friends who are in PacCrypt right now -->
+              <div class="radar" data-rui="Radar" role="img" aria-label="Radar: @wakawaka and @inky_blinky online, @ciphermonk away">
+                <div class="sweep"></div>
+                <span class="me">YOU</span>
+                <span class="blip l" style="left:73.8%;top:36.2%;animation-delay:.667s"><b>@wakawaka</b></span>
+                <span class="blip" style="left:32.5%;top:80.3%;animation-delay:2.333s"><b>@inky_blinky</b></span>
+                <span class="blip away" style="left:28.9%;top:57.7%"><b>@ciphermonk</b></span>
+              </div>
+              <div class="friends" id="friends">
+                <div class="tiny dim" style="letter-spacing:.14em;text-transform:uppercase">In PacCrypt now · 2</div>
+                <button class="friend on"><span class="avatar sm c" style="--av:#ff9a3c">WW<em class="on"></em></span><span class="grow">@wakawaka<small class="v">✓ verified · online</small></span></button>
+                <button class="friend"><span class="avatar sm c" style="--av:#ff3ea5">CM<em></em></span><span class="grow">@ciphermonk<small>📌 pinned · away</small></span></button>
+                <button class="friend"><span class="avatar sm c" style="--av:#22f3ff">IB<em class="on"></em></span><span class="grow">@inky_blinky<small class="x">no key yet</small></span></button>
+              </div>
+            </div>
+
+            <div class="sub" style="padding:14px;margin-top:14px">
+              <div class="row between wrap" style="margin-bottom:8px"><b>@wakawaka</b><span class="tiny" style="color:var(--green)">safety number matched ✓</span></div>
+              <div class="bubbles">
+                <div class="bub in">Can you send me the jam server login? 🙏<div class="meta">🔒 decrypted on this device · 9:12</div></div>
+                <div class="bub out">Sure, sending it now. Delete after you copy it 😉<div class="meta">🔒 sent as 1 chat message · 9:13</div></div>
+                <div class="bub in">Got it, thanks! Sending you the sprite pack now.<div class="meta">🔒 signature ok · 9:15</div></div>
+                <div class="bub raw">What Patchwork chat sees: 🔒pc1.7f2a91c0.1/1.Qm9vb3oxS2…</div>
+              </div>
+            </div>
+
+            <textarea class="field" id="compose" style="margin-top:14px" aria-label="Message">Here are the server creds for the jam: user deploy, the password is in the vault note "Game jam server". Ping me if the TOTP fails.</textarea>
+            <div class="meter" id="chunkMeter"><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><span id="chunkTxt">Sends as 2 chat messages · max 8</span></div>
+            <div class="row wrap">
+              <button class="btn m shiny" data-sdk='2 × pw.chat.send(dm, "🔒pc1.…") · rate 6/12 s'>🔒 Send encrypted</button>
+              <button class="btn ghost" data-sdk='pw.saves.save("profile") · encrypted draft'>Save draft</button>
+            </div>
+          </div>
+
+          <div class="glass card">
+            <div class="hdr"><h3>Live file transfer</h3><span class="pill ok">private relay room</span></div>
+            <!-- Reverse UI: DataFeedingIn (re-implemented) -->
+            <div class="feed" id="feed" data-rui="DataFeedingIn">
+              <span class="avatar sm c" style="--av:#ff9a3c">WW</span>
+              <div class="lane" id="lane" aria-hidden="true"></div>
+              <span class="fdst">🎨</span>
+            </div>
+            <div class="sub xfer">
+              <div class="grow">
+                <div class="row between"><b>sprite-pack.zip</b><span class="small" style="color:var(--yellow)" id="xferPct">0%</span></div>
+                <div class="tiny dim" id="xferTxt">from @wakawaka · 4.2 MB · XChaCha20 STREAM</div>
+                <div class="prog" style="margin-top:8px"><i id="xferBar" style="width:0%"></i></div>
+              </div>
+            </div>
+            <div class="row wrap" style="margin-top:12px">
+              <button class="btn sm" data-sdk='pw.mp.create({private:true,max:2}) + pw.invites.send("wakawaka", offer)'>📎 Send a file</button>
+              <button class="btn sm ghost" data-sdk='pw.saves.save("inbox") · re-encrypted under your key'>Keep in inbox</button>
+            </div>
+          </div>
+
+          <div class="gate"><div><div class="e">💬</div><h3 style="margin:6px 0">Chat Share needs a Patchwork account</h3><div class="small muted" style="margin-bottom:14px">Your identity keys are tied to your account and live in its encrypted vault, and messages travel through Patchwork chat. Neither exists in guest mode. "Share with anyone" below still works.</div><button class="btn sm y" data-sdk='pw.player.signIn()'>Upgrade to Patchwork account</button></div></div>
+        </div>
+
+        <div class="glass card y" style="margin-top:16px" id="pacshare">
+          <div class="hdr"><div><h3 style="color:var(--yellow)">Share with anyone · PacShare</h3><div class="tiny dim" style="margin-top:4px">No Patchwork account needed (direct play)</div></div><div class="seg" id="psSeg"><button class="on" data-ps="ps-send">Send</button><button data-ps="ps-recv">Recipient view</button></div></div>
+
+          <div id="ps-send">
+            <div class="seg" id="psKind" style="margin-bottom:10px"><button class="on">File</button><button>Text</button></div>
+            <div class="drop" style="padding:18px"><div class="e">📦</div><b>Drop a file or write a message</b><div class="tiny">contract-final.pdf · 812 KB selected</div></div>
+            <div class="twocol" style="margin-top:12px">
+              <div><span class="label">Pickup password</span><input class="field" type="password" value="pickup-demo-1" aria-label="Pickup password"/></div>
+              <div><span class="label">Encryption password</span><input class="field" type="password" value="encrypt-demo-2" aria-label="Encryption password"/></div>
+            </div>
+            <div class="tiny dim" style="margin:6px 2px 0">The pickup password shows the details; the encryption password opens the contents. Send them through different channels.</div>
+            <div class="set" style="border-top:0;margin-top:4px"><span class="e">🔑</span><div class="grow"><b>Require release code</b><span>Kept only in your cloud saves and needed to decrypt. You read it to them when they ask, or revoke the share first</span></div><label class="sw"><input type="checkbox" checked id="relSw"/><span></span></label></div>
+            <div class="tiny guest-only" style="color:var(--orange);margin:0 2px 4px">Guest mode: release codes are kept in this browser only. Upgrade to keep them in your cloud saves.</div>
+            <div class="set"><span class="e">⏱</span><div class="grow"><b>Also require an authenticator code</b><span>Browser-checked only, rotates every 30 s</span></div><span class="pill warn">browser-checked</span><label class="sw"><input type="checkbox" id="otpSw"/><span></span></label></div>
+            <div class="sub qrbox hide" id="qrBox">
+              <div class="qr" id="qr"></div>
+              <div class="grow small">
+                <b>Optional: scan with your authenticator</b>
+                <div class="dim tiny" style="margin:4px 0 8px">The live code also shows under My shares, so you don't need another app. The secret is saved to your vault.</div>
+                <div class="tiny" style="word-break:break-all;color:var(--green)">secret NB2W45DFOIZA====</div>
+              </div>
+            </div>
+            <div class="set"><span class="e">📅</span><div class="grow"><b>Expires after 7 days</b><span>Stored in the encrypted metadata and honoured by PacCrypt</span></div><label class="sw"><input type="checkbox" checked/><span></span></label></div>
+            <span class="label" style="margin-top:6px">Output</span>
+            <div class="seg" id="psOut" style="margin-bottom:4px"><button class="on" data-o="link">PacShare link</button><button data-o="file">.pacshare file</button></div>
+            <!-- Reverse UI: LinkPreview (re-implemented) — hover / focus / tap the link -->
+            <div class="lpwrap" id="lpwrap" data-rui="LinkPreview">
+              <div class="out" id="psOutBox" tabindex="0">paccrypt.&lt;games-domain&gt;/#ps1.eyJ2IjoxLCJrIjoi…Q2xBZ</div>
+              <div class="lpcard" aria-hidden="true">
+                <div class="lpthumb"><svg width="40" height="40" aria-hidden="true"><use href="#i-pac"/></svg><span id="lpLogo"></span></div>
+                <div class="lpbody"><b>Someone sent you something private</b>Open in your browser. No account needed. Decrypted on your device; nothing is uploaded.<div class="dm">paccrypt.&lt;games-domain&gt; · direct play</div></div>
+              </div>
+            </div>
+            <div class="tiny dim" id="psOutNote" style="margin:6px 2px 0">Small items ride in the link's #fragment, so the data never reaches a server. The release code is never in the link.</div>
+            <div class="row wrap" style="margin-top:12px">
+              <!-- Reverse UI: RainbowShineButton (re-implemented) -->
+              <button class="btn rainbow shiny" id="psBuild" data-rui="RainbowShineButton">🔗 Create link</button>
+              <button class="btn ghost" data-sdk='copy link · passwords and release code not included'>Copy</button>
+            </div>
+            <div class="explain" style="margin-top:14px"><span>🌐</span><div>Recipients open PacCrypt directly in their browser. <b>No account needed.</b></div></div>
+
+            <div class="hdr" style="margin:20px 0 10px"><h3 style="color:var(--yellow)">My shares</h3><span class="pill vio">🔒 vault · synced</span></div>
+            <div id="shares"></div>
+            <div class="tiny dim" style="margin-top:8px">Release or revoke from any of your devices. Revoke only works before you hand the code out.</div>
+          </div>
+
+          <div id="ps-recv" hidden>
+            <div class="pickup">
+              <div class="urlbar"><span class="dots"><i></i><i></i><i></i></span><svg class="i s"><use href="#i-lock"/></svg><span>paccrypt.&lt;games-domain&gt;/#ps1.eyJ2Ijox…</span></div>
+              <div class="pkbody">
+                <div class="row" style="gap:12px;margin-bottom:6px"><svg width="34" height="34" aria-hidden="true" style="flex:none"><use href="#i-pac"/></svg><div><b style="font-size:15px;color:var(--yellow)">Someone sent you something private</b><div class="tiny dim">Decrypted here, in your browser. Nothing is uploaded or saved.</div></div></div>
+                <!-- Reverse UI: TimelineProgress (re-implemented) -->
+                <div class="steps" id="steps" data-rui="TimelineProgress">
+                  <span class="tl-line" aria-hidden="true"></span><span class="tl-fill" id="tlFill" aria-hidden="true"></span>
+                  <div class="step on"><span class="num">1</span><div class="grow"><b>Link or file</b>
+                    <div class="act"><input class="field" value="paccrypt.&lt;games-domain&gt;/#ps1.eyJ2Ijox…" aria-label="PacShare link"/><div class="row between" style="margin-top:8px"><span class="tiny dim">or drop a .pacshare file</span><button class="btn sm y" data-next>Continue</button></div></div></div></div>
+                  <div class="step"><span class="num">2</span><div class="grow"><b>Pickup password</b>
+                    <div class="act"><input class="field" type="password" placeholder="From the sender" aria-label="Pickup password"/><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn sm y" data-next>Show details</button></div></div>
+                    <div class="meta-box">
+                      <!-- Reverse UI: InteractiveEnvelope (re-implemented) — opens when the pickup password is accepted -->
+                      <div class="env" id="env" data-rui="InteractiveEnvelope">
+                        <div class="env-back"></div>
+                        <div class="env-letter"><span class="tiny dim">share PS-4F2A</span><b>📄 contract-final.pdf</b>812 KB · from Pixel Fox<br><span style="color:var(--yellow)">“Signed copy for your records.”</span></div>
+                        <svg class="env-front" viewBox="0 0 230 132" preserveAspectRatio="none" aria-hidden="true"><path d="M1 46 L115 96 L229 46 V131 H1 Z" fill="#111845" stroke="#22f3ff" stroke-width="2" stroke-linejoin="round"/><path d="M1 131 L92 84 M229 131 L138 84" stroke="#1d2a6b" stroke-width="2"/></svg>
+                        <svg class="env-flap" viewBox="0 0 230 78" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1 H229 L115 76 Z" fill="#18225e" stroke="#22f3ff" stroke-width="2" stroke-linejoin="round"/><circle cx="115" cy="62" r="10" fill="#ff3ea5"/><path d="M115 62 L124 56 A10 10 0 0 1 124 68 Z" fill="#18225e"/></svg>
+                      </div>
+                      <div class="row wrap" style="gap:12px"><span style="font-size:24px">📄</span><div class="grow" style="min-width:150px"><b>contract-final.pdf</b><div class="tiny dim">812 KB · from Pixel Fox · share PS-4F2A</div></div><span class="pill warn">expires 2026-12-28</span></div><div class="small" style="margin-top:8px">“Signed copy for your records.”</div><div class="ask">🔑 Ask <b>Pixel Fox</b> for the release code for share <b>PS-4F2A</b>.</div></div>
+                  </div></div>
+                  <div class="step"><span class="num">3</span><div class="grow"><b>Release code</b> <span class="tiny dim">from the sender</span>
+                    <div class="act"><input class="field" maxlength="11" placeholder="XXXXX-XXXXX" aria-label="Release code" style="letter-spacing:.18em;text-align:center;text-transform:uppercase"/>
+                      <div id="recvOtp" style="display:none;margin-top:8px"><span class="tiny dim">Authenticator code (the sender also turned this on)</span><input class="field" inputmode="numeric" maxlength="6" placeholder="••• •••" aria-label="Authenticator code" style="letter-spacing:.3em;text-align:center;margin-top:4px"/></div>
+                      <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn sm y" data-next>Continue</button></div></div></div></div>
+                  <div class="step"><span class="num">4</span><div class="grow"><b>Encryption password</b>
+                    <div class="act"><input class="field" type="password" placeholder="Sent separately" aria-label="Encryption password"/><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn sm y" data-next>Decrypt &amp; download</button></div></div>
+                    <div class="meta-box">✅ <b>contract-final.pdf</b> decrypted and downloaded. Close this tab to clear everything.</div>
+                  </div></div>
+                </div>
+                <div class="row between wrap" style="margin-top:10px"><button class="linkish" id="psReset">Start over</button><button class="cta" data-sdk='open PacCrypt on Patchwork · pw.player.signIn()'>Get PacCrypt on Patchwork →</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TOOLS -->
+      <section class="sec" id="s-tools">
+        <div class="sechead"><h2 data-px="TOOLS"></h2><p>Everything runs in WebAssembly on this device.</p></div>
+        <div class="toolpick">
+          <button class="tile" style="--c:var(--cyan)" data-jump="t-text"><span class="ti">🔐</span>Text</button>
+          <button class="tile" style="--c:var(--green)" data-jump="t-files"><span class="ti">🗂️</span>Files</button>
+          <button class="tile" style="--c:var(--magenta)" data-jump="t-pass"><span class="ti">✨</span>Passwords</button>
+          <button class="tile" style="--c:var(--yellow)" data-jump="t-arcade"><span class="ti">👾</span>Arcade</button>
+        </div>
+
+        <div class="glass card encwrap" id="t-text">
+          <!-- Reverse UI: RandomSequence (re-implemented) — shimmering character stream behind the card -->
+          <div class="rseq" id="rseq" aria-hidden="true" data-rui="RandomSequence"></div>
+          <div class="hdr"><h3>Encrypt text</h3><div class="seg" id="encSeg"><button class="on" data-m="enc">Encrypt</button><button data-m="dec">Decrypt</button></div></div>
+          <div class="algos" id="algos"><button class="on">AES-GCM</button><button>AES-CBC + HMAC</button><button>XChaCha20</button><button>RSA Hybrid</button></div>
+          <textarea class="field" id="ptxt" aria-label="Input text">Meet at the arcade at 7. Bring the blue controller.</textarea>
+          <div class="row wrap" style="margin-top:12px">
+            <input class="field" type="password" value="correct horse battery" aria-label="Password" style="flex:1 1 200px;width:auto"/>
+            <button class="btn pri shiny" id="encBtn" data-rui="ShinyButton">Encrypt</button>
+          </div>
+          <!-- Reverse UI: TextScrambleEffect (re-implemented) -->
+          <div class="out scr" id="encOut" data-rui="TextScrambleEffect">kQ3s9vF1o2Xb8yZt+JmQ0c7AhRk1Wl3pNnq4YtB6Hz0r…aG9==</div>
+          <div class="row between tiny dim wrap" style="margin-top:8px"><span>Preset: Work (XChaCha20 + strong KDF)</span><span>v1 compatible</span></div>
+        </div>
+
+        <div class="glass card" id="t-files">
+          <div class="hdr"><h3 style="color:var(--green)">Files</h3><div class="seg"><button>Single</button><button class="on">Bulk</button></div></div>
+          <div class="drop"><div class="e">🗂️</div><b>Drop files here</b><div class="tiny">Processed in a web worker. Nothing leaves this device.</div></div>
+          <ul class="list files" style="margin-top:10px">
+            <li><span class="ic">🖼️</span><div class="grow"><div class="n">level-03.png</div><div class="prog"><i style="width:100%"></i></div></div><span class="pill ok">done</span></li>
+            <li><span class="ic">🎵</span><div class="grow"><div class="n">theme-loop.ogg</div><div class="prog"><i id="fileBar" style="width:40%"></i></div></div><span class="pill" id="fileTag">40%</span></li>
+            <li><span class="ic">📄</span><div class="grow"><div class="n">design-doc.pdf</div><div class="prog"><i style="width:0%"></i></div></div><span class="pill">queued</span></li>
+          </ul>
+          <button class="btn block" style="margin-top:12px" data-sdk='download paccrypt-bulk.zip · pw.stats.add("items_encrypted", 3)'>Download all as .zip</button>
+        </div>
+
+        <div class="glass card m" id="t-pass">
+          <div class="hdr"><h3 style="color:var(--magenta)">Password generator</h3><span class="pill vio" id="pwBits">~ 129 bits</span></div>
+          <div class="pw scr" id="pwOut" data-rui="TextScrambleEffect">········</div>
+          <div class="strength" id="pwStr"><i></i><i></i><i></i><i></i></div>
+          <div class="row between small" style="margin-top:12px"><span class="dim">Length</span><b id="lenV">20</b></div>
+          <input type="range" min="8" max="64" value="20" id="len" aria-label="Length"/>
+          <div class="chk" id="sets" style="margin-top:10px"><button class="on" data-set="a">a-z</button><button class="on" data-set="A">A-Z</button><button class="on" data-set="9">0-9</button><button class="on" data-set="#">!@#</button><button data-set="x">No look-alikes</button></div>
+          <div class="row wrap" style="margin-top:14px">
+            <button class="btn ghost" id="regen">↻ New</button>
+            <button class="btn ghost" data-sdk='copy · clipboard clears in 30 s'>Copy</button>
+            <button class="btn pri" data-sdk='pw.saves.save("vault") · added to Logins'>Save to vault</button>
+          </div>
+        </div>
+
+        <div class="glass card y" id="t-arcade">
+          <div class="hdr"><h3 style="color:var(--yellow)">Arcade · Pac-Man</h3><span class="pill">board pacman-high-score</span></div>
+          <div class="coin">
+            <svg width="40" height="40" aria-hidden="true"><use href="#i-pac"/></svg>
+            <div class="txt"><div class="big">INSERT COIN</div><div class="dim tiny" style="margin-top:4px">Pac-Man · arrow keys / swipe · scores post to Patchwork</div></div>
+            <div class="ghosts" aria-hidden="true"><span class="gh" style="background:#ff4d5e"></span><span class="gh" style="background:#ff9ad5"></span><span class="gh" style="background:#22f3ff"></span><span class="gh" style="background:#ff9a3c"></span></div>
+            <button class="btn y shiny" data-sdk='start game → pw.leaderboards.submitScore("pacman-high-score", score)'>▶ Play</button>
+          </div>
+          <div class="arcade">
+            <div>
+              <div class="maze">
+                <svg viewBox="0 0 220 130" width="100%" style="max-width:300px" role="img" aria-label="Pac-Man maze preview">
+                  <rect x="4" y="4" width="212" height="122" rx="10" fill="none" stroke="#22f3ff" stroke-width="3" opacity=".8"/>
+                  <rect x="30" y="30" width="50" height="22" rx="6" fill="none" stroke="#3b5bff" stroke-width="3"/>
+                  <rect x="140" y="30" width="50" height="22" rx="6" fill="none" stroke="#3b5bff" stroke-width="3"/>
+                  <rect x="30" y="80" width="160" height="20" rx="6" fill="none" stroke="#3b5bff" stroke-width="3"/>
+                  <g fill="#ffd400"><circle cx="100" cy="42" r="2.5"/><circle cx="112" cy="42" r="2.5"/><circle cx="124" cy="42" r="2.5"/><circle cx="20" cy="66" r="2.5"/><circle cx="34" cy="66" r="2.5"/><circle cx="48" cy="66" r="2.5"/><circle cx="62" cy="66" r="2.5"/><circle cx="160" cy="66" r="2.5"/><circle cx="174" cy="66" r="2.5"/><circle cx="188" cy="66" r="2.5"/><circle cx="200" cy="66" r="5"/><circle cx="20" cy="112" r="5"/><circle cx="60" cy="114" r="2.5"/><circle cx="100" cy="114" r="2.5"/><circle cx="140" cy="114" r="2.5"/></g>
+                  <path d="M96 66 L82 57 A15 15 0 1 1 82 75 Z" fill="#ffd400"/>
+                  <path d="M130 74v-10a8 8 0 0 1 16 0v10l-4-3-4 3-4-3z" fill="#ff3ea5"/><circle cx="135" cy="64" r="2" fill="#fff"/><circle cx="141" cy="64" r="2" fill="#fff"/>
+                </svg>
+              </div>
+              <div class="tiny dim" style="margin-top:8px">Your best: <b style="color:var(--yellow)">12,480</b> · board <span>pacman-high-score</span></div>
+            </div>
+            <div class="disabled-wrap">
+              <div class="label">Hi-score · Patchwork leaderboard</div>
+              <table class="hs">
+                <tr><td>1ST</td><td>@powerpellet</td><td>31,920</td></tr>
+                <tr><td>2ND</td><td>@wakawaka</td><td>27,400</td></tr>
+                <tr><td>3RD</td><td>@clydecore</td><td>22,150</td></tr>
+                <tr class="gap"><td colspan="3">· · ·</td></tr>
+                <tr><td>6TH</td><td>@ciphermonk</td><td>13,050</td></tr>
+                <tr class="me"><td>7TH</td><td>@pixelfox</td><td>12,480</td></tr>
+                <tr><td>8TH</td><td>@inky_blinky</td><td>11,900</td></tr>
+              </table>
+              <div class="gate" style="border-radius:12px"><div class="small"><b>Leaderboard needs an account</b><br><span class="dim">Guest scores stay on this device. Local best: 12,480.</span></div></div>
+            </div>
+          </div>
+          <div class="hdr" style="margin:18px 0 12px"><h3 style="color:var(--yellow)">Achievements</h3><span class="gbadge" data-rui="GradientBadge">4 OF 11</span></div>
+          <!-- Reverse UI: AwardBadge (re-implemented) — hover a badge to tilt it -->
+          <div class="achs" id="achs" data-rui="AwardBadge"></div>
+        </div>
+      </section>
+
+      <!-- ME -->
+      <section class="sec" id="s-me">
+        <div class="sechead"><h2 data-px="ME"></h2><p>Your profile is a private, encrypted save. Patchwork can't read any of it.</p></div>
+
+        <div class="glass profilehead">
+          <div class="avatar xl me" data-av>PF</div>
+          <div class="grow" style="min-width:200px">
+            <span class="label">Nickname</span>
+            <input class="field" id="nickIn" value="Pixel Fox" aria-label="Nickname"/>
+            <div class="emojis" id="emojis"><button class="on" data-e="PF" title="Patchwork avatar">PF</button><button data-e="🦊">🦊</button><button data-e="👾">👾</button><button data-e="🍒">🍒</button><button data-e="👻">👻</button></div>
+          </div>
+        </div>
+
+        <div class="glass card" style="margin-top:16px">
+          <div class="hdr"><h3>Choose your design</h3><span class="dim">syncs to all devices</span></div>
+          <div class="themes" id="themes">
+            <button class="theme"><div class="sw6" style="background:linear-gradient(135deg,#05060f 45%,#ffd400 45% 60%,#22f3ff 60% 75%,#ff3ea5 75%)"></div>Neo-Arcade</button>
+            <button class="theme"><div class="sw6" style="background:linear-gradient(135deg,#f5f6f8 55%,#4f46e5 55% 75%,#161920 75%)"></div>Vault Dashboard</button>
+            <button class="theme"><div class="sw6" style="background:repeating-linear-gradient(#0b0700 0 3px,#1a1102 3px 5px);box-shadow:inset 0 0 0 2px #ffb000"></div>Phosphor Terminal</button>
+            <button class="theme"><div class="sw6" style="background:radial-gradient(circle at 25% 30%,#ff9ec4,transparent 55%),radial-gradient(circle at 80% 40%,#7ef0c7,transparent 55%),radial-gradient(circle at 50% 100%,#8ac7ff,transparent 60%),#2a2660"></div>Pocket</button>
+            <button class="theme"><div class="sw6" style="background:repeating-linear-gradient(#f3ecdc 0 11px,#d9cdb3 11px 12px);box-shadow:inset 6px 0 0 #b4472c"></div>Ledger</button>
+            <button class="theme"><div class="sw6" style="background-color:#008080;background-image:linear-gradient(#000080,#000080),linear-gradient(#c0c0c0,#c0c0c0);background-size:70% 12%,70% 48%;background-position:30% 22%,30% 82%;background-repeat:no-repeat"></div>PacOS</button>
+            <button class="theme on"><div class="sw6" style="background:radial-gradient(circle at 25% 35%,rgba(34,243,255,.7),transparent 45%),radial-gradient(circle at 80% 70%,rgba(255,62,165,.7),transparent 45%),linear-gradient(#1d2a6b 2px,transparent 2px) 0 0/14px 14px,linear-gradient(90deg,#1d2a6b 2px,transparent 2px) 0 0/14px 14px,#05060f;box-shadow:inset 0 0 0 2px #ffd400"></div>Arcade Pocket</button>
+          </div>
+        </div>
+
+        <div class="glass card y">
+          <div class="hdr"><h3 style="color:var(--yellow)">Security</h3><span class="pill ok"><svg class="i s"><use href="#i-shield"/></svg> strong</span></div>
+          <div class="sub" style="padding:14px;margin-bottom:6px">
+            <div class="tiny dim" style="margin-bottom:4px;text-align:center">How your profile is locked</div>
+            <!-- Reverse UI: OrbitRings (re-implemented) — key hierarchy orbiting the master key -->
+            <div class="orbit" data-rui="OrbitRings" role="img" aria-label="Key hierarchy: account key and passphrase derive the master key, which wraps the data key and eight slot keys">
+              <div class="oring r1">
+                <span class="onode" style="--a:0deg"><span style="--nc:#ffd400">Account key</span></span>
+                <span class="onode" style="--a:120deg"><span style="--nc:#ff3ea5">Passphrase</span></span>
+                <span class="onode" style="--a:240deg"><span style="--nc:#22f3ff">Data key</span></span>
+              </div>
+              <div class="oring r2">
+                <span class="onode" style="--a:0deg"><span>keyring</span></span><span class="onode" style="--a:45deg"><span>profile</span></span>
+                <span class="onode" style="--a:90deg"><span>vault</span></span><span class="onode" style="--a:135deg"><span>notes</span></span>
+                <span class="onode" style="--a:180deg"><span>contacts</span></span><span class="onode" style="--a:225deg"><span>history</span></span>
+                <span class="onode" style="--a:270deg"><span>inbox</span></span><span class="onode" style="--a:315deg"><span>staging</span></span>
+              </div>
+              <div class="core">MASTER<br>KEY<br>🔒</div>
+            </div>
+            <div class="keymap"><span class="k">Account key<br><em>private save</em></span><em>+</em><span class="k">Passphrase<br><em>Argon2id</em></span><em>→</em><span>Master key</span><em>→</em><span>Data key</span><em>→</em><span>Slot keys</span></div>
+          </div>
+          <div class="set"><span class="e">⏲️</span><div class="grow"><b>Auto-lock (minutes)</b><span>Also locks when the tab is hidden</span></div><div class="seg" id="autolock"><button>1</button><button>5</button><button class="on">15</button><button>30</button></div></div>
+          <div class="set"><span class="e">🔢</span><div class="grow"><b>Quick unlock with PIN</b><span>This device only · 6 digits · expires after 30 days</span></div><label class="sw"><input type="checkbox" checked data-sdk-change='wrap data key with device key → IndexedDB'/><span></span></label></div>
+          <div class="set"><span class="e">🧾</span><div class="grow"><b>Recovery code</b><span>Shown once on 2025-06-02</span></div><span class="pill ok">Saved ✓</span><button class="btn sm ghost" data-sdk='new recovery key → re-wrap DK → pw.saves.save("keyring")'>Regenerate</button></div>
+          <div class="set"><span class="e">🔑</span><div class="grow"><b>Change passphrase</b><span>Re-wraps your data key only; nothing else is re-encrypted</span></div><button class="btn sm" data-sdk='re-wrap DK → pw.saves.save("keyring")'>Change</button></div>
+        </div>
+
+        <div class="glass card">
+          <div class="hdr"><h3>Devices</h3><button class="btn sm danger member-only" data-sdk='rotate DK → re-encrypt slots via staging → pw.saves.save("keyring")'>Revoke all others</button></div>
+          <div class="set" style="border-top:0"><span class="e">💻</span><div class="grow"><b>MacBook</b><span>This device · unlocked now</span></div><span class="pill ok">this device</span></div>
+          <div class="set member-only"><span class="e">📱</span><div class="grow"><b>Pixel 9</b><span>Last unlock 2h ago · PIN on</span></div><button class="btn sm ghost" data-sdk='pw.saves.save("keyring") · device renamed'>Rename</button></div>
+          <div class="set member-only"><span class="e">📟</span><div class="grow"><b>iPad</b><span>Last unlock 6 days ago</span></div><button class="btn sm ghost" data-sdk='pw.saves.save("keyring") · device renamed'>Rename</button></div>
+        </div>
+
+        <div class="glass card">
+          <div class="hdr"><h3>Storage</h3><span class="dim" id="storeTotal">8 slots × 2 MB</span></div>
+          <div class="slots" id="slots"></div>
+          <div class="tiny dim" style="margin-top:12px">Writes are batched over 5 s · envelope <span>{ v, kind, rev, nonce, ct }</span></div>
+        </div>
+
+        <div class="glass card">
+          <div class="hdr"><h3>Backup</h3><span class="pill">.pacbackup</span></div>
+          <div class="muted small" style="margin-bottom:12px">An encrypted copy of every slot that works outside Patchwork. Opening it needs your passphrase or recovery code.</div>
+          <div class="row wrap"><button class="btn pri" data-sdk='export pixelfox.pacbackup → pw.achievements.unlock("backup-made")'>⬇ Export backup</button><button class="btn ghost" data-sdk='import .pacbackup → merge per item → pw.saves.save(…)'>⬆ Import</button></div>
+          <div class="tiny dim" style="margin-top:10px">Last export: 2025-12-01 · 1.3 MB</div>
+        </div>
+
+        <div class="glass card" id="logcard">
+          <div class="hdr"><h3>Private activity log</h3><span class="pill vio">🔒 history slot</span></div>
+          <!-- Reverse UI: LogsExplorer (re-implemented) -->
+          <div data-rui="LogsExplorer">
+            <div class="logtools">
+              <div class="seg" id="logFilter"><button class="on" data-f="all">All</button><button data-f="unlock">Unlock</button><button data-f="vault">Vault</button><button data-f="share">Share</button><button data-f="sync">Sync</button></div>
+              <div class="search"><svg class="i s"><use href="#i-search"/></svg><input id="logSearch" placeholder="Filter log" aria-label="Filter log"/></div>
+            </div>
+            <ul class="logs" id="logList"></ul>
+            <div class="tiny dim" style="margin-top:8px" id="logNote">Encrypted with your data key · up to 500 entries · tap a row for details</div>
+          </div>
+        </div>
+
+        <div class="glass card danger-zone">
+          <div class="hdr"><h3 style="color:var(--red)">Privacy</h3></div>
+          <div class="set" style="border-top:0"><span class="e">📜</span><div class="grow"><b>Private activity history</b><span>Up to 500 entries, encrypted. Never plaintext or passwords</span></div><label class="sw"><input type="checkbox" checked id="histSw"/><span></span></label></div>
+          <div class="set"><span class="e">🧹</span><div class="grow"><b>Wipe this device</b><span>Removes the PIN wrap and local cache. Your saves stay</span></div><button class="btn sm danger" data-sdk='clear IndexedDB cache + device wrap · lock'>Wipe</button></div>
+          <div class="set"><span class="e">🗑️</span><div class="grow"><b>Delete all my PacCrypt data</b><span>Deletes every slot. Press and hold to confirm</span></div><button class="btn sm danger" id="nuke">Hold to delete</button></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- RIGHT PANEL -->
+    <aside class="side">
+      <div class="glass card y" style="text-align:center">
+        <div class="avatar lg me" data-av style="margin:0 auto 10px">PF</div>
+        <h3 class="nick" style="color:var(--yellow);letter-spacing:.08em">Pixel Fox</h3>
+        <div class="small dim member-only" style="margin-top:4px">@pixelfox · member since 2025-06-02</div>
+        <div class="small dim guest-only" style="margin-top:4px">Guest · local profile</div>
+        <div class="row wrap" style="justify-content:center;margin-top:12px;gap:8px"><span class="pill ok">🔓 Unlocked</span><span class="pill vio" id="themePill">Arcade Pocket theme</span></div>
+      </div>
+      <div class="glass card">
+        <div class="hdr"><h3>Auto-lock</h3><button class="pill" id="lockNow2">Lock now</button></div>
+        <div class="ring-lg">
+          <svg width="120" height="120"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd400"/><stop offset="1" stop-color="#ff3ea5"/></linearGradient></defs><circle cx="60" cy="60" r="50" fill="none" stroke="#141a45" stroke-width="10"/><circle id="alRing" cx="60" cy="60" r="50" fill="none" stroke="url(#g1)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="0"/></svg>
+          <div><div><b id="alTxt">15:00</b><span>until lock</span></div></div>
+        </div>
+        <div class="tiny dim" style="text-align:center">Keys are wiped from memory on lock</div>
+      </div>
+      <div class="glass card">
+        <div class="hdr"><h3>Sync</h3><span class="pill ok member-only">● live</span><span class="pill warn guest-only">local</span></div>
+        <div class="mini"><span class="ic" style="background:var(--cyan)">💻</span><span class="grow"><span class="n">MacBook</span><br><span class="u">this device · rev 412</span></span><span class="dot"></span></div>
+        <div class="mini member-only"><span class="ic" style="background:var(--green)">📱</span><span class="grow"><span class="n">Pixel 9</span><br><span class="u">2h ago · rev 409</span></span><span class="dot"></span></div>
+        <div class="mini member-only"><span class="ic" style="background:var(--orange)">📟</span><span class="grow"><span class="n">iPad</span><br><span class="u">6 days ago · rev 371</span></span><span class="dot warn"></span></div>
+        <div style="margin-top:12px"><div class="row between tiny dim" style="margin-bottom:6px"><span>Storage</span><span id="sideStore">1.25 MB of 16 MB</span></div><div class="prog"><i style="width:8%"></i></div></div>
+        <button class="btn sm block member-only" style="margin-top:12px" data-sdk='pw.saves.list() · 8 slots, 0 changed'><svg class="i s"><use href="#i-sync"/></svg> Check now</button>
+      </div>
+      <div class="glass card m">
+        <div class="hdr"><h3 style="color:var(--magenta)">Shares waiting</h3><button class="pill" data-go="share" data-tool="pacshare">Open →</button></div>
+        <div class="mini"><span class="ic" style="background:var(--yellow)">📦</span><span class="grow"><span class="n">PS-4F2A · Signed contract</span><br><span class="u">release code ready · expires 12-28</span></span></div>
+      </div>
+      <div class="glass card y">
+        <div class="hdr"><h3 style="color:var(--yellow)">Achievements</h3><span class="gbadge">4 / 11</span></div>
+        <div class="prog"><i style="width:36%"></i></div>
+        <div class="row wrap" style="margin-top:10px;gap:8px"><span class="cbadge" data-rui="CoolBadge">NEXT</span><span class="tiny dim"><b>Profile secured</b> · confirm your recovery code</span></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- Reverse UI: NavigationIndicator (re-implemented) -->
+<nav class="dock glass" id="dock" data-rui="NavigationIndicator">
+  <button class="on" data-tab="home"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-home"/></svg>Home</span><span class="nitip">1 · HOME</span></button>
+  <button data-tab="vault"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-vault"/></svg>Vault</span><span class="nitip">2 · VAULT</span></button>
+  <button data-tab="share"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-share"/></svg>Share</span><span class="nitip">3 · SHARE</span></button>
+  <button data-tab="tools"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-tools"/></svg>Tools</span><span class="nitip">4 · TOOLS</span></button>
+  <button data-tab="me"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-me"/></svg>Me</span><span class="nitip">5 · ME</span></button>
+</nav>
+
+<!-- Reverse UI: CommandK (re-implemented) -->
+<div class="cmdk" id="cmdk" aria-hidden="true">
+  <div class="cmdbox" role="dialog" aria-label="Command palette" data-rui="CommandK">
+    <div class="cmdin"><svg class="i"><use href="#i-search"/></svg><input id="cmdIn" placeholder="Type a command or search…" aria-label="Command" autocomplete="off"/><kbd>ESC</kbd></div>
+    <ul class="cmdlist" id="cmdList" role="listbox"></ul>
+    <div class="cmdfoot"><span>↑↓ move</span><span>↵ run</span><span>esc close</span><span style="margin-left:auto;color:var(--yellow)">PACCRYPT</span></div>
+  </div>
+</div>
+
+<!-- Reverse UI: SMSAlert (re-implemented) — SDK-call notifications -->
+<div class="toasts" id="toasts" role="status" aria-live="polite" data-rui="SMSAlert"></div>
+
+<!-- Component map overlay (design aid: shows where each licensed Reverse UI component would go) -->
+<button class="ruibtn" id="ruiBtn" title="Show the Reverse UI component map" aria-pressed="false">RUI</button>
+<div class="ruilayer" id="ruiLayer" aria-hidden="true"></div>
+<div class="ruipanel" id="ruiPanel"><details open><summary>Reverse UI component map</summary><div class="note2">Re-implemented here in vanilla CSS/JS. ● = on screen now. Click to jump.</div><ul id="ruiList"></ul></details></div>
+
+<script>
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+
+/* ===== 5x7 pixel font (drawn as SVG, nothing loaded) ===== */
+const FONT={
+ '0':['01110','10001','10011','10101','11001','10001','01110'],'1':['00100','01100','00100','00100','00100','00100','01110'],
+ '2':['01110','10001','00001','00010','00100','01000','11111'],'3':['11110','00001','00001','01110','00001','00001','11110'],
+ '4':['00010','00110','01010','10010','11111','00010','00010'],'5':['11111','10000','11110','00001','00001','10001','01110'],
+ '6':['00110','01000','10000','11110','10001','10001','01110'],'7':['11111','00001','00010','00100','01000','01000','01000'],
+ '8':['01110','10001','10001','01110','10001','10001','01110'],'9':['01110','10001','10001','01111','00001','00010','01100'],
+ 'A':['01110','10001','10001','11111','10001','10001','10001'],'B':['11110','10001','10001','11110','10001','10001','11110'],
+ 'C':['01110','10001','10000','10000','10000','10001','01110'],'D':['11100','10010','10001','10001','10001','10010','11100'],
+ 'E':['11111','10000','10000','11110','10000','10000','11111'],'F':['11111','10000','10000','11110','10000','10000','10000'],
+ 'G':['01110','10001','10000','10111','10001','10001','01111'],'H':['10001','10001','10001','11111','10001','10001','10001'],
+ 'I':['01110','00100','00100','00100','00100','00100','01110'],'J':['00111','00010','00010','00010','00010','10010','01100'],
+ 'K':['10001','10010','10100','11000','10100','10010','10001'],'L':['10000','10000','10000','10000','10000','10000','11111'],
+ 'M':['10001','11011','10101','10101','10001','10001','10001'],'N':['10001','10001','11001','10101','10011','10001','10001'],
+ 'O':['01110','10001','10001','10001','10001','10001','01110'],'P':['11110','10001','10001','11110','10000','10000','10000'],
+ 'Q':['01110','10001','10001','10001','10101','10010','01101'],'R':['11110','10001','10001','11110','10100','10010','10001'],
+ 'S':['01111','10000','10000','01110','00001','00001','11110'],'T':['11111','00100','00100','00100','00100','00100','00100'],
+ 'U':['10001','10001','10001','10001','10001','10001','01110'],'V':['10001','10001','10001','10001','10001','01010','00100'],
+ 'W':['10001','10001','10001','10101','10101','10101','01010'],'X':['10001','10001','01010','00100','01010','10001','10001'],
+ 'Y':['10001','10001','01010','00100','00100','00100','00100'],'Z':['11111','00001','00010','00100','01000','10000','11111'],
+ '-':['00000','00000','00000','11111','00000','00000','00000'],' ':['00000','00000','00000','00000','00000','00000','00000']
+};
+function pixelText(str,{px=4,gap=1,color='#ffd400',spaceEvery=0}={}){
+  const chars=[...String(str).toUpperCase()];let x=0;const rects=[];
+  chars.forEach((ch,i)=>{
+    const g=FONT[ch]||FONT[' '];
+    g.forEach((row,y)=>[...row].forEach((b,c)=>{if(b==='1')rects.push(`<rect x="${(x+c)*px}" y="${y*px}" width="${px-0.5}" height="${px-0.5}"/>`)}));
+    x+=5+gap;if(spaceEvery&&(i+1)%spaceEvery===0&&i<chars.length-1)x+=3;
+  });
+  const w=(x-gap)*px;
+  return `<svg class="px" width="${w}" height="${7*px}" viewBox="0 0 ${w} ${7*px}" fill="${color}" aria-hidden="true">${rects.join('')}</svg>`;
+}
+/* ShinyText: pixel logo filled with the animated #shine gradient (sized for px:4 → 188 wide) */
+$('#logo').innerHTML=pixelText('PACCRYPT',{px:4,color:'url(#shine)'})+'<span class="sr">PacCrypt</span>';
+$('#lockLogo').innerHTML=pixelText('PACCRYPT',{px:4,color:'url(#shine)'})+'<span class="sr">PacCrypt</span>';
+$('#lpLogo').innerHTML=pixelText('PACCRYPT',{px:2.5,color:'#ffd400'});
+if(RM)$$('.smil').forEach(a=>a.remove());
+$$('[data-px]').forEach(el=>{const t=el.dataset.px;el.innerHTML=pixelText(t,{px:5,color:'#ffd400'})+`<span class="sr">${t}</span>`});
+$('#cmdKey').textContent=/Mac|iPhone|iPad/.test(navigator.platform)?'K':'Ctrl K';
+
+/* ===== Real TOTP (RFC 6238, Web Crypto) ===== */
+function b32(s){const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits='';for(const c of s.replace(/=+$/,'').toUpperCase()){const v=A.indexOf(c);if(v<0)continue;bits+=v.toString(2).padStart(5,'0')}
+  const out=new Uint8Array(Math.floor(bits.length/8));for(let i=0;i<out.length;i++)out[i]=parseInt(bits.substr(i*8,8),2);return out}
+async function totp(secret,period=30,digits=6,now=Date.now()){
+  if(!(window.crypto&&crypto.subtle))return '-'.repeat(digits);
+  const ctr=Math.floor(now/1000/period),buf=new ArrayBuffer(8),dv=new DataView(buf);
+  dv.setUint32(0,Math.floor(ctr/2**32));dv.setUint32(4,ctr>>>0);
+  const key=await crypto.subtle.importKey('raw',b32(secret),{name:'HMAC',hash:'SHA-1'},false,['sign']);
+  const h=new Uint8Array(await crypto.subtle.sign('HMAC',key,buf)),o=h[h.length-1]&15;
+  const n=(((h[o]&127)<<24)|(h[o+1]<<16)|(h[o+2]<<8)|h[o+3])%10**digits;return String(n).padStart(digits,'0');
+}
+
+/* ===== SMSAlert-style toasts ===== */
+const PACSVG='<svg width="22" height="22" aria-hidden="true"><use href="#i-pac"/></svg>';
+function toast(t){
+  const box=$('#toasts'),el=document.createElement('div');
+  el.className='sms';el.dataset.rui='SMSAlert';
+  const sdk=/pw\.|pw\b/.test(t);
+  el.innerHTML=`<span class="sic">${PACSVG}</span><div class="grow"><div class="sh"><b>${sdk?'Patchwork SDK':'PacCrypt'}</b><span>now</span></div><div class="sb"></div></div>`;
+  el.querySelector('.sb').textContent=t;
+  box.prepend(el);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('in')));
+  while(box.children.length>3)box.lastElementChild.remove();
+  setTimeout(()=>{el.classList.remove('in');el.classList.add('out');setTimeout(()=>el.remove(),400)},3400);
+}
+
+/* ===== TextScrambleEffect ===== */
+const GLYPH='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz0123456789+/=#$%&*<>';
+const rg=()=>GLYPH[Math.random()*GLYPH.length|0];
+function scramble(el,text,dur=850){
+  cancelAnimationFrame(el._raf);
+  if(RM){el.textContent=text;return}
+  const t0=performance.now(),n=text.length,ord=Array.from({length:n},()=>Math.random()*.7);
+  const step=now=>{
+    const p=Math.min(1,(now-t0)/dur);let s='';
+    for(let i=0;i<n;i++){const rv=ord[i]+.3*(i/n);s+=(p>=rv||text[i]===' ')?text[i]:rg()}
+    el.textContent=s;if(p<1)el._raf=requestAnimationFrame(step);
+  };
+  el._raf=requestAnimationFrame(step);
+}
+
+/* ===== Authenticator (StackedCards + list + quick codes) ===== */
+const ACCTS=[
+  {name:'GitHub',user:'pixelfox',secret:'JBSWY3DPEHPK3PXP',col:'#ffd400',period:30},
+  {name:'Patchwork',user:'pixelfox@studio',secret:'KRSXG5CTMVRXEZLUKN2XAZLSKNSWG4TFOQ',col:'#ff3ea5',period:30},
+  {name:'Gitea',user:'tyss-dev',secret:'MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U',col:'#39ff88',period:30},
+  {name:'Cloud Console',user:'ops@example.com',secret:'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',col:'#22f3ff',period:60},
+];
+const C=2*Math.PI*12;
+const deck=$('#deck');
+deck.innerHTML=ACCTS.map((a,i)=>`
+  <div class="dcard" data-d="${i}" style="--c:${a.col}" tabindex="0" role="button" aria-label="${a.name} code. Enter copies, arrow keys shuffle">
+    <div class="row between"><div class="row"><span class="ic">${a.name[0]}</span><div><div class="n">${a.name}</div><div class="u">${a.user} · ${a.period}s</div></div></div><span class="tiny" data-t2="${i}"></span></div>
+    <div class="pcode" data-pc="${i}"></div>
+    <div class="pellets" data-pel="${i}"></div>
+    <div class="dhint">tap to copy · swipe to shuffle</div>
+  </div>`).join('');
+let order=ACCTS.map((_,i)=>i);
+function layoutDeck(){
+  order.forEach((id,p)=>{const el=deck.querySelector(`[data-d="${id}"]`);
+    el.style.zIndex=10-p;el.style.opacity=p>3?0:1;
+    el.style.transform=`translateY(${p*13}px) scale(${1-p*.05}) rotate(${p===0?0:(p%2?2.5:-2.5)}deg)`;
+    el.classList.toggle('front',p===0);el.tabIndex=p===0?0:-1;el.setAttribute('aria-hidden',p===0?'false':'true')});
+}
+layoutDeck();
+function shuffle(dir=1){if(dir>0)order.push(order.shift());else order.unshift(order.pop());layoutDeck()}
+function copyAcct(i){toast('Copied '+ACCTS[i].name+' · pw.stats.add("totp_codes_copied")')}
+let drag=null;
+deck.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.dcard.front');if(!el)return;
+  drag={el,x:e.clientX,y:e.clientY,dx:0,dy:0};el.setPointerCapture(e.pointerId);el.classList.add('drag');
+});
+deck.addEventListener('pointermove',e=>{
+  if(!drag)return;drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y;
+  drag.el.style.transform=`translate(${drag.dx}px,${drag.dy}px) rotate(${drag.dx/14}deg)`;
+});
+function endDrag(){
+  if(!drag)return;const {el,dx,dy}=drag;drag=null;el.classList.remove('drag');
+  const d=Math.hypot(dx,dy);
+  if(d<6){layoutDeck();copyAcct(+el.dataset.d);return}
+  if(d>80){
+    el.style.transition='transform .3s ease-in,opacity .3s';
+    el.style.transform=`translate(${dx*2.6}px,${dy*2.6}px) rotate(${dx/6}deg)`;el.style.opacity=0;
+    setTimeout(()=>{el.style.transition='';shuffle(1)},280);
+  }else layoutDeck();
+}
+deck.addEventListener('pointerup',endDrag);deck.addEventListener('pointercancel',endDrag);
+deck.addEventListener('keydown',e=>{
+  const el=e.target.closest('.dcard.front');if(!el)return;
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();copyAcct(+el.dataset.d)}
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();shuffle(e.key==='ArrowRight'?1:-1);deck.querySelector('.dcard.front').focus()}
+});
+$('#deckNext').onclick=()=>shuffle(1);$('#deckPrev').onclick=()=>shuffle(-1);
+
+$('#totp').innerHTML=ACCTS.map((a,i)=>`
+  <button class="acct" data-i="${i}">
+    <span class="ic" style="background:${a.col}">${a.name[0]}</span>
+    <span class="grow"><span class="n">${a.name}</span><br><span class="u">${a.user} · ${a.period}s</span></span>
+    <span class="code" data-c="${i}">--- ---</span>
+    <span class="ring"><svg width="30" height="30"><circle cx="15" cy="15" r="12" fill="none" stroke="#141a45" stroke-width="4"/><circle data-r="${i}" cx="15" cy="15" r="12" fill="none" stroke="${a.col}" stroke-width="4" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg><span data-t="${i}"></span></span>
+    <span class="copied">COPIED</span>
+  </button>`).join('');
+$('#quick').innerHTML=ACCTS.map((a,i)=>`
+  <button class="mini acctq" data-i="${i}"><span class="ic" style="background:${a.col}">${a.name[0]}</span><span class="grow"><span class="n">${a.name}</span><br><span class="u">${a.user}</span></span><span class="c"><span data-c="${i}">--- ---</span><small><span data-t="${i}"></span>s left</small></span></button>`).join('');
+document.addEventListener('click',e=>{
+  const el=e.target.closest('.acct,.acctq');if(!el)return;
+  el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),900);copyAcct(+el.dataset.i);
+});
+
+/* ===== PacShare "My shares" data (kept in the vault slot) ===== */
+const SHARES=[
+  {id:'PS-4F2A',label:'Signed contract',meta:'812 KB · .pacshare',created:'2026-12-21',exp:'2026-12-28',status:'waiting',code:'K7P2Q-X9MDA',otp:null},
+  {id:'PS-91C7',label:'Jam build keys',meta:'2 KB · link',created:'2026-12-19',exp:'2026-12-26',status:'released',code:'M4TZ8-QW2KC',otp:'NB2W45DFOIZA===='},
+  {id:'PS-0B3E',label:'Old sprite pack',meta:'4.1 MB · .pacshare',created:'2026-12-02',exp:'2026-12-09',status:'revoked',code:null,otp:null},
+];
+
+async function tick(){
+  const now=Date.now();
+  for(const [i,a] of ACCTS.entries()){
+    const left=a.period-Math.floor(now/1000)%a.period,warn=left<=5;
+    const c=await totp(a.secret,a.period,6,now);
+    $$(`[data-c="${i}"]`).forEach(el=>{el.textContent=c.slice(0,3)+' '+c.slice(3);el.classList.toggle('warn',warn)});
+    $$(`[data-t="${i}"]`).forEach(el=>el.textContent=left);
+    $$(`[data-r="${i}"]`).forEach(r=>{r.setAttribute('stroke-dashoffset',(C*(1-left/a.period)).toFixed(2));r.setAttribute('stroke',warn?'#ff3ea5':a.col)});
+    const pc=document.querySelector(`[data-pc="${i}"]`);
+    if(pc&&pc.dataset.v!==c+warn){pc.dataset.v=c+warn;pc.innerHTML=pixelText(c,{px:6,gap:1,color:warn?'#ff3ea5':a.col,spaceEvery:3})+`<span class="sr">${c}</span>`;pc.style.color=warn?'#ff3ea5':a.col}
+    const t2=document.querySelector(`[data-t2="${i}"]`);if(t2){t2.textContent=left+'s';t2.style.color=warn?'#ff3ea5':''}
+    const pel=document.querySelector(`[data-pel="${i}"]`);
+    if(pel){const total=15,rem=Math.ceil(left/a.period*total);
+      pel.classList.toggle('warn',warn);
+      pel.innerHTML='<span class="pac"></span>'+Array.from({length:total},(_,k)=>`<i class="${k>=rem?'eaten':''} ${k===total-1?'big':''}"></i>`).reverse().join('')}
+  }
+  for(const [i,s] of SHARES.entries()){
+    if(!s.otp||s.status==='revoked')continue;
+    const el=document.querySelector(`[data-sotp="${i}"]`);if(!el)continue;
+    const c=await totp(s.otp,30,6,now),left=30-Math.floor(now/1000)%30;
+    el.textContent=c.slice(0,3)+' '+c.slice(3);el.classList.toggle('warn',left<=5);
+    document.querySelector(`[data-sotpt="${i}"]`).textContent=left+'s';
+  }
+}
+tick();setInterval(tick,1000);
+
+/* ===== Lock screen ===== */
+let pin='';
+const boxes=$$('#mfa .bx');
+function drawPins(){
+  boxes.forEach((b,i)=>{b.classList.toggle('f',i<pin.length);b.querySelector('span').textContent=i<pin.length?'●':''});
+  const idx=Math.min(pin.length,5);
+  $('#mfaHl').style.transform=`translateX(${idx*(boxes[0].offsetWidth+parseFloat(getComputedStyle($('#mfa')).columnGap||12))}px)`;
+  const i=$('#mfaHl i');i.classList.remove('bump');void i.offsetWidth;i.classList.add('bump');
+  $('#mfa').classList.toggle('ok',pin.length===6);
+}
+function showView(id){$$('.lockcard .view').forEach(v=>v.classList.toggle('on',v.id===id));pin='';drawPins();if(id==='vPass')$('#pass').focus()}
+function unlock(how){
+  document.body.classList.remove('locked');resetAutolock();
+  $('#pass').value='';pin='';drawPins();
+  const guest=document.body.classList.contains('guest');
+  toast(guest?'localStorage AK + '+how+' → unwrap DK':'pw.saves.load("keyring") · '+how+' → unwrap DK · pw.saves.load("profile")');
+  addLog('unlock','Profile unlocked · '+how+' · MacBook',{method:how,device:'MacBook',slots:8});
+  setTimeout(()=>{paintTimeline();ruiPaint()},60);
+}
+function lockApp(why){document.body.classList.add('locked');closeCmd();showView('vPass');window.scrollTo(0,0);toast(why||'Locked · keys zeroized from memory');setTimeout(ruiPaint,60)}
+$$('[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
+let deriving=false;
+function passUnlock(){
+  if(deriving)return;deriving=true;$('#derive').hidden=false;$('#unlockBtn').disabled=true;ruiPaint();
+  setTimeout(()=>{deriving=false;$('#derive').hidden=true;$('#unlockBtn').disabled=false;unlock('Argon2id(passphrase)')},RM?250:1300);
+}
+$('#unlockBtn').onclick=passUnlock;
+$('#pass').addEventListener('keydown',e=>{if(e.key==='Enter')passUnlock()});
+$('#eye').onclick=()=>{const p=$('#pass');p.type=p.type==='password'?'text':'password'};
+function pinKey(k){
+  if(k==='del')pin=pin.slice(0,-1);else if(pin.length<6)pin+=k;
+  drawPins();
+  if(pin.length===6)setTimeout(()=>unlock('device key + PIN'),420);
+}
+$('#pad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.view)return;pinKey(b.dataset.k||b.textContent)});
+document.addEventListener('keydown',e=>{
+  if(!document.body.classList.contains('locked')||!$('#vPin').classList.contains('on'))return;
+  if(/^\d$/.test(e.key))pinKey(e.key);else if(e.key==='Backspace')pinKey('del');
+});
+$('#recBtn').onclick=()=>unlock('recovery key');
+$('#lockBtn').onclick=()=>lockApp();
+$('#lockNow2').onclick=()=>lockApp();
+
+/* FingerprintScan: press and hold to fill the ring */
+(function(){
+  const fp=$('#fp'),ring=$('#fpRing'),L=207.35,HOLD=1400;let p=0,raf=0,holding=false,last=0;
+  const paint=()=>ring.setAttribute('stroke-dashoffset',(L*(1-p)).toFixed(1));
+  function loop(t){
+    const dt=last?t-last:16;last=t;
+    p=holding?Math.min(1,p+dt/HOLD):Math.max(0,p-dt/350);paint();
+    if(holding&&p>=1){holding=false;fp.classList.remove('holding');fp.classList.add('done');$('#fpTxt').textContent='Recognised · unlocking…';
+      setTimeout(()=>{unlock('passkey + device key');fp.classList.remove('done');p=0;paint();$('#fpTxt').textContent='Trusted device · passkey + device key · 24 days left'},350);return}
+    if(holding||p>0)raf=requestAnimationFrame(loop);else last=0;
+  }
+  const start=e=>{e.preventDefault();holding=true;fp.classList.add('holding');last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)};
+  const stop=()=>{if(!holding)return;holding=false;fp.classList.remove('holding');last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)};
+  fp.addEventListener('pointerdown',start);['pointerup','pointerleave','pointercancel'].forEach(ev=>fp.addEventListener(ev,stop));
+  fp.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat)start(e)});
+  fp.addEventListener('keyup',e=>{if(e.key==='Enter'||e.key===' ')stop()});
+})();
+
+/* ===== Tabs (NavigationIndicator dock) ===== */
+const TABS=['home','vault','share','tools','me'];
+function go(tab){
+  $$('.sec').forEach(s=>s.classList.toggle('on',s.id==='s-'+tab));
+  $$('#dock button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  paintNI(null);window.scrollTo({top:0,behavior:RM?'auto':'smooth'});
+  if(tab==='share')setTimeout(paintTimeline,40);
+  setTimeout(ruiPaint,80);
+}
+const niBtns=$$('#dock button');
+function paintNI(h){
+  niBtns.forEach((b,i)=>{const on=b.classList.contains('on');
+    const s=h===null?(on?1:.4):Math.max(1-.2*Math.abs(i-h),.4);
+    b.querySelector('.ni').style.transform=`scaleX(${s})`});
+}
+niBtns.forEach((b,i)=>{b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')paintNI(i)});b.addEventListener('pointerleave',()=>paintNI(null))});
+paintNI(null);
+$('#dock').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.tab)});
+function jump(id){setTimeout(()=>document.getElementById(id).scrollIntoView({behavior:RM?'auto':'smooth',block:'start'}),90)}
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(!g)return;
+  go(g.dataset.go);
+  if(g.dataset.segGo)showPane('v-'+g.dataset.segGo);
+  if(g.dataset.tool)jump(g.dataset.tool);
+});
+$$('[data-jump]').forEach(b=>b.addEventListener('click',()=>jump(b.dataset.jump)));
+document.addEventListener('keydown',e=>{
+  if(document.body.classList.contains('locked')||$('#cmdk').classList.contains('on'))return;
+  if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  const n=+e.key;if(n>=1&&n<=5)go(TABS[n-1]);
+});
+
+/* vault panes */
+function showPane(id){$$('.vpane').forEach(p=>p.hidden=p.id!==id);$$('#vseg button').forEach(b=>b.classList.toggle('on',b.dataset.pane===id));setTimeout(ruiPaint,40)}
+$('#vseg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showPane(b.dataset.pane)});
+
+/* generic segmented controls */
+let autoMins=15,lockAt=0;
+$$('.seg').forEach(s=>{if(['vseg','psSeg','psOut','encSeg','logFilter'].includes(s.id))return;s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...s.children].forEach(x=>x.classList.toggle('on',x===b));if(s.id==='autolock'){autoMins=+b.textContent;resetAutolock();toast('pw.saves.save("profile") · auto-lock '+b.textContent+' min')}})});
+$('#algos').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b))});
+$('#friends').addEventListener('click',e=>{const b=e.target.closest('.friend');if(!b)return;$$('.friend').forEach(x=>x.classList.toggle('on',x===b));if(b.querySelector('.x'))toast('No key yet → pw.chat.send(dm, "🔑pck1.…") first')});
+
+/* SDK toasts */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sdk]');if(b)toast(b.dataset.sdk)});
+$$('[data-sdk-change]').forEach(i=>i.addEventListener('change',()=>toast(i.dataset.sdkChange)));
+function support(){toast('pw.support.open({category:"bug", context:{tab:"'+$('#dock .on').dataset.tab+'", v:"2.0.0"}})')}
+$('#bugBtn').onclick=support;
+let holdT;
+$('#nuke').addEventListener('pointerdown',e=>{const b=e.currentTarget;b.textContent='Keep holding…';holdT=setTimeout(()=>{b.textContent='Hold to delete';toast('pw.saves.delete() × 8 slots · demo, nothing deleted')},1500)});
+['pointerup','pointerleave'].forEach(ev=>$('#nuke').addEventListener(ev,e=>{clearTimeout(holdT);e.currentTarget.textContent='Hold to delete'}));
+
+/* profile: nickname, avatar, themes */
+let avatarTxt='PF';
+function paintAvatars(){const g=document.body.classList.contains('guest');$$('[data-av]').forEach(a=>a.textContent=g&&avatarTxt==='PF'?'G':avatarTxt)}
+function paintNick(){const g=document.body.classList.contains('guest'),v=$('#nickIn').value.trim()||'Pixel Fox';$$('.nick').forEach(n=>n.textContent=g&&v==='Pixel Fox'?'Guest':v)}
+$('#nickIn').addEventListener('input',paintNick);
+$('#nickIn').addEventListener('change',()=>toast('pw.saves.save("profile") · nickname'));
+$('#emojis').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$$('#emojis button').forEach(x=>x.classList.toggle('on',x===b));avatarTxt=b.dataset.e;paintAvatars();toast('pw.saves.save("profile") · avatar')});
+$('#themes').addEventListener('click',e=>{const b=e.target.closest('.theme');if(!b)return;$$('.theme').forEach(x=>x.classList.toggle('on',x===b));const n=b.textContent.trim();$('#themePill').textContent=n+' theme';toast('pw.saves.save("profile") · design = "'+n+'"')});
+
+/* storage slots (PLAN §5.4) */
+const CAP=2048;
+const SLOTS=[
+  ['keyring',6,'#ff9a3c'],['profile',22,'#ff3ea5'],['vault',184,'#ffd400'],['notes',312,'#22f3ff'],
+  ['contacts',18,'#ff9ad5'],['history',96,'#39ff88'],['inbox',640,'#22f3ff'],['staging',0,'#7f8bc4']];
+$('#slots').innerHTML=SLOTS.map(([n,kb,col])=>{const h=n==='keyring';return `<div class="slot"><div><code>${n}</code><br><span class="lk ${h?'h':''}">${h?'◐ header only':'🔒 encrypted'}</span></div><div class="bar"><i style="width:${(kb?Math.max(kb/CAP*100,1.5):0).toFixed(1)}%;background:${col};box-shadow:0 0 8px ${col}"></i></div><div class="sz">${kb} KB / 2 MB</div></div>`}).join('');
+
+/* password generator (output scrambles in) */
+const SETS={a:'abcdefghijklmnopqrstuvwxyz',A:'ABCDEFGHIJKLMNOPQRSTUVWXYZ',9:'0123456789','#':'!@#$%^&*-_=+?'};
+function genPw(){
+  const on=$$('#sets button.on').map(b=>b.dataset.set);let pool=on.filter(k=>SETS[k]).map(k=>SETS[k]).join('')||SETS.a;
+  if(on.includes('x'))pool=pool.replace(/[Il1O0o]/g,'');
+  const len=+$('#len').value,r=new Uint32Array(len);crypto.getRandomValues(r);
+  scramble($('#pwOut'),[...r].map(x=>pool[x%pool.length]).join(''),550);
+  const bits=Math.round(len*Math.log2(pool.length));$('#pwBits').textContent='~ '+bits+' bits';
+  const lvl=bits>=100?4:bits>=70?3:bits>=45?2:1;$$('#pwStr i').forEach((i,k)=>i.classList.toggle('f',k<lvl));
+}
+$('#len').addEventListener('input',e=>{$('#lenV').textContent=e.target.value;genPw()});
+$('#sets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.classList.toggle('on');genPw()});
+$('#regen').onclick=genPw;genPw();
+
+/* Encrypt / decrypt text (TextScrambleEffect + RandomSequence) */
+const PLAIN='Meet at the arcade at 7. Bring the blue controller.';
+const B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const randB64=n=>{const r=new Uint32Array(n);crypto.getRandomValues(r);return [...r].map(x=>B64[x%64]).join('')};
+let CT='kQ3s9vF1o2Xb8yZt+JmQ0c7AhRk1Wl3pNnq4YtB6Hz0r…aG9==',encMode='enc';
+$('#encSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  $$('#encSeg button').forEach(x=>x.classList.toggle('on',x===b));encMode=b.dataset.m;
+  $('#encBtn').textContent=encMode==='enc'?'Encrypt':'Decrypt';
+  $('#ptxt').value=encMode==='enc'?PLAIN:CT;
+});
+$('#encBtn').addEventListener('click',()=>{
+  if(encMode==='enc'){CT=randB64(64)+'…'+randB64(3)+'==';scramble($('#encOut'),CT);toast('encrypt (wasm) · pw.stats.add("items_encrypted")')}
+  else{scramble($('#encOut'),PLAIN,1000);toast('decrypt (wasm) · authenticated ✓ · nothing leaves this device')}
+});
+(function(){
+  const rs=$('#rseq'),N=1600,arr=Array.from({length:N},rg);rs.textContent=arr.join('');
+  if(RM)return;
+  setInterval(()=>{if(!rs.offsetParent||document.body.classList.contains('locked'))return;for(let k=0;k<46;k++)arr[Math.random()*N|0]=rg();rs.textContent=arr.join('')},110);
+})();
+
+/* achievements (AwardBadge tilt) */
+const ACH=[['🔐','First encrypt',1],['⏱','First TOTP',1],['🏦','Vault created',1],['🧾','Profile secured',0],['💾','Backup made',0],['🗝️','Key master',0],['📦','PacShare sent',0],['💬','Secure message',0],['✅','Verified contact',0],['👾','Pac-Man 1000',1],['🏆','Completionist',0]];
+$('#achs').innerHTML=ACH.map(([e,n,g])=>`<div class="ach ${g?'got':''}" title="${g?'Unlocked':'Locked'}"><span class="medal"><span class="em">${e}</span><i class="shine"></i></span>${n}</div>`).join('');
+$$('.medal').forEach(m=>{
+  m.addEventListener('pointermove',e=>{if(RM)return;const r=m.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+    m.style.transform=`rotateX(${(.5-y)*28}deg) rotateY(${(x-.5)*28}deg) scale(1.08)`;m.style.setProperty('--mx',x*100+'%');m.style.setProperty('--my',y*100+'%')});
+  m.addEventListener('pointerleave',()=>{m.style.transform=''});
+});
+
+/* chunk meter */
+$('#compose').addEventListener('input',e=>{const n=Math.min(8,Math.max(1,Math.ceil(new TextEncoder().encode(e.target.value).length*0.62/90)));$$('#chunkMeter i').forEach((i,k)=>i.classList.toggle('f',k<n));$('#chunkTxt').textContent='Sends as '+n+' chat message'+(n>1?'s':'')+' · max 8'});
+
+/* DataFeedingIn lane + live file transfer + bulk progress */
+$('#lane').innerHTML=Array.from({length:8},(_,i)=>`<i style="animation-delay:${(-i*0.35).toFixed(2)}s">${(Math.random()*256|0).toString(16).padStart(2,'0')}</i>`).join('');
+let xp=0,fp=40;
+setInterval(()=>{
+  xp=xp>=100?0:Math.min(100,xp+Math.random()*7+2);
+  $('#xferBar').style.width=xp+'%';$('#xferPct').textContent=Math.floor(xp)+'%';
+  $('#xferTxt').textContent=xp>=100?'from @wakawaka · 4.2 MB · SHA-256 verified ✓':'from @wakawaka · '+(4.2*xp/100).toFixed(1)+' of 4.2 MB · segment '+Math.floor(xp*3.8)+'/380';
+  $('#feed').classList.toggle('paused',xp>=100);
+  fp=fp>=100?40:fp+3;$('#fileBar').style.width=fp+'%';$('#fileTag').textContent=fp>=100?'done':fp+'%';
+},700);
+
+/* ===== PacShare: share with anyone (direct play) ===== */
+const STATUS={waiting:['warn','waiting'],released:['ok','released'],revoked:['bad','revoked']};
+function renderShares(){
+  const rpx=innerWidth<480?3:4;
+  $('#shares').innerHTML=SHARES.map((s,i)=>{
+    const [cls,txt]=STATUS[s.status],rev=s.status==='revoked';
+    return `<div class="sub share ${rev?'revoked':''}" data-s="${i}">
+      <div class="row wrap"><span class="sid">${s.id}</span><b class="grow">${s.label}</b><span class="pill ${cls}">${txt}</span></div>
+      <div class="tiny dim" style="margin-top:6px">${s.meta} · created ${s.created} · ${rev?'release code deleted':'expires '+s.exp}${s.otp?' · + authenticator':''}</div>
+      ${s.otp&&!rev?`<div class="sotp">⏱ Authenticator code <span class="code" data-sotp="${i}">--- ---</span><span data-sotpt="${i}"></span></div>`:''}
+      ${rev?'':`<div class="relcode"><span class="tiny dim">Release code for ${s.id} · Crockford base32</span><div class="relpx">${s.code?pixelText(s.code,{px:rpx,color:'#ffd400'})+`<span class="sr">${s.code}</span>`:'<span class="small dim">none (two-password share)</span>'}</div><span class="tiny dim">Read it aloud or paste it to them</span></div>
+      <div class="acts2">
+        ${s.code?`<button class="btn sm y" data-act="show">Show release code</button>`:''}
+        ${s.status==='waiting'?`<button class="btn sm" data-act="release">Mark released</button>`:''}
+        <button class="btn sm ghost" data-act="extend">Extend</button>
+        ${s.status==='waiting'?`<button class="btn sm danger" data-act="revoke">Revoke</button>`:''}
+      </div>`}
+    </div>`}).join('');
+  tick();
+}
+renderShares();
+function showRelease(id){
+  const i=SHARES.findIndex(s=>s.id===id);if(i<0)return;
+  const card=document.querySelector(`.share[data-s="${i}"]`),b=card&&card.querySelector('[data-act="show"]');
+  if(!card||!b)return;card.classList.add('show');b.textContent='Hide release code';
+  card.scrollIntoView({behavior:RM?'auto':'smooth',block:'center'});toast('pw.saves.load("vault") · release code for '+id);
+}
+$('#shares').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const card=b.closest('.share'),s=SHARES[card.dataset.s];
+  switch(b.dataset.act){
+    case 'show':card.classList.toggle('show');b.textContent=card.classList.contains('show')?'Hide release code':'Show release code';toast('pw.saves.load("vault") · release code for '+s.id);return;
+    case 'release':s.status='released';toast('Marked released · pw.saves.save("vault") · '+s.id);addLog('share','Marked '+s.id+' released',{share:s.id});break;
+    case 'revoke':s.status='revoked';s.code=null;toast('Revoke → release code deleted from saves · '+s.id+' can never open');addLog('share','Revoked '+s.id+' · release code deleted',{share:s.id});break;
+    case 'extend':toast('Extend expiry +7 days · pw.saves.save("vault") · applies to new opens');return;
+  }
+  renderShares();
+});
+$('#psSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  $$('#psSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  const recv=b.dataset.ps==='ps-recv';
+  $('#ps-send').hidden=recv;$('#ps-recv').hidden=!recv;
+  $('#recvOtp').style.display=$('#otpSw').checked?'block':'none';
+  if(recv){toast('pw.ready() → direct:true signedIn:false · pickup mode');setTimeout(paintTimeline,30)}
+  setTimeout(ruiPaint,40);
+});
+function outMode(){return $('#psOut .on').dataset.o}
+function paintBuild(){$('#psBuild').textContent=outMode()==='link'?'🔗 Create link':'📦 Build .pacshare'}
+$('#psOut').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  $$('#psOut button').forEach(x=>x.classList.toggle('on',x===b));
+  const link=b.dataset.o==='link';
+  $('#psOutBox').textContent=link?'paccrypt.<games-domain>/#ps1.eyJ2IjoxLCJrIjoi…Q2xBZ':'contract-final.pacshare · 814 KB · SHA-256 3b9e…c41a';
+  $('#psOutNote').textContent=link?"Small items ride in the link's #fragment, so the data never reaches a server. The release code is never in the link.":'For large files. Send the package any way you like; they drop it into PacCrypt in their browser.';
+  $('#lpwrap').classList.toggle('nolink',!link);
+  paintBuild();
+});
+$('#psOutBox').addEventListener('click',()=>$('#lpwrap').classList.toggle('pin'));
+$('#relSw').addEventListener('change',e=>toast(e.target.checked?'Release code on · stored only in pw.saves "vault"':'Release code off · two-password share (v1 behaviour)'));
+$('#otpSw').addEventListener('change',e=>{$('#qrBox').classList.toggle('hide',!e.target.checked);toast(e.target.checked?'Authenticator code on · browser-checked · secret → pw.saves.save("vault")':'Authenticator code off')});
+const CROCK='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const rand=(n,abc)=>{const r=new Uint32Array(n);crypto.getRandomValues(r);return [...r].map(x=>abc[x%abc.length]).join('')};
+$('#psBuild').addEventListener('click',()=>{
+  const id='PS-'+rand(4,'0123456789ABCDEF'),rel=$('#relSw').checked,code=rel?rand(5,CROCK)+'-'+rand(5,CROCK):null;
+  SHARES.unshift({id,label:'contract-final.pdf',meta:outMode()==='link'?'link':'812 KB · .pacshare',created:'2026-12-23',exp:'2026-12-30',status:'waiting',code,otp:$('#otpSw').checked?'NB2W45DFOIZA====':null});
+  renderShares();addLog('share','Created share '+id+(rel?' · release code stored':''),{share:id,release:rel});
+  toast(rel?'pw.saves.save("vault") · release code stored for '+id:'pw.saves.save("history") · '+id+' (two-password share)');
+});
+(function drawQR(){
+  const N=25,cells=[];let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const finder=(x,y)=>{for(let i=0;i<7;i++)for(let j=0;j<7;j++){const edge=i===0||i===6||j===0||j===6,core=i>=2&&i<=4&&j>=2&&j<=4;if(edge||core)cells.push([x+i,y+j])}};
+  const inF=(x,y)=>(x<8&&y<8)||(x>=N-8&&y<8)||(x<8&&y>=N-8);
+  finder(0,0);finder(N-7,0);finder(0,N-7);
+  for(let x=0;x<N;x++)for(let y=0;y<N;y++){if(inF(x,y))continue;if(rnd()<.48)cells.push([x,y])}
+  $('#qr').innerHTML=`<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="QR code for your authenticator">${cells.map(([x,y])=>`<rect x="${x}" y="${y}" width="1" height="1" fill="#05060f"/>`).join('')}</svg>`;
+})();
+/* TimelineProgress: fill the rail up to the current step */
+function paintTimeline(){
+  const steps=$$('#steps .step');if(!$('#steps').offsetParent)return;
+  let idx=steps.findIndex(s=>s.classList.contains('on'));if(idx<0)idx=steps.length-1;
+  const first=steps[0].querySelector('.num'),cur=steps[idx].querySelector('.num');
+  $('#tlFill').style.top=(first.offsetTop+14)+'px';
+  $('#tlFill').style.height=Math.max(0,cur.offsetTop-first.offsetTop)+'px';
+  $('.tl-line').style.top=(first.offsetTop+14)+'px';
+  $('.tl-line').style.bottom='auto';
+  $('.tl-line').style.height=Math.max(0,steps[steps.length-1].querySelector('.num').offsetTop-first.offsetTop)+'px';
+}
+const STEP_SDK=['parse #ps1 fragment locally · nothing sent anywhere','Argon2id(pickup password) → metadata · share PS-4F2A','Argon2id(release code) → second key half','HKDF(enc ‖ release) → XChaCha20 decrypt → download'];
+$('#steps').addEventListener('click',e=>{
+  const b=e.target.closest('[data-next]');if(!b)return;
+  const steps=$$('#steps .step'),i=steps.indexOf(b.closest('.step'));
+  steps[i].classList.remove('on');steps[i].classList.add('done');
+  if(steps[i+1])steps[i+1].classList.add('on');
+  if(i===1)setTimeout(()=>$('#env').classList.add('open'),60);  /* InteractiveEnvelope opens on pickup password */
+  toast(STEP_SDK[i]);
+  requestAnimationFrame(paintTimeline);setTimeout(paintTimeline,520);
+});
+$('#psReset').onclick=()=>{$$('#steps .step').forEach((s,i)=>{s.classList.remove('done');s.classList.toggle('on',i===0)});$('#env').classList.remove('open');paintTimeline()};
+let lastRpx=innerWidth<480?3:4;addEventListener('resize',()=>{paintTimeline();const r=innerWidth<480?3:4;if(r!==lastRpx){lastRpx=r;renderShares()}});
+
+/* ===== LogsExplorer ===== */
+const LOGS=[
+  ['21:04:12','unlock','Profile unlocked · passphrase · MacBook',{method:'Argon2id(passphrase)',device:'MacBook',slots:8}],
+  ['21:02:40','vault','Copied GitHub code',{account:'GitHub',kind:'totp',clipboard:'cleared after 30 s'}],
+  ['20:46:03','share','Decrypted 1 message from @wakawaka',{from:'@wakawaka',chunks:1,signature:'ok'}],
+  ['20:31:55','sync','pw.saves.list() · 8 slots · 1 changed',{slot:'notes',rev:'411 → 412',from:'Pixel 9'}],
+  ['19:12:09','vault','Saved a password for itch.io',{slot:'vault',bits:129}],
+  ['2 days','share','Created share PS-4F2A · release code stored',{share:'PS-4F2A',expires:'2026-12-28',file:'sha256:3b9e…c41a'}],
+  ['3 days','unlock','Quick unlock · PIN · Pixel 9',{method:'device key + PIN',device:'Pixel 9'}],
+  ['6 days','sync','iPad caught up · rev 371',{device:'iPad',slots:8}],
+];
+let logF='all';
+function renderLogs(){
+  const q=$('#logSearch').value.trim().toLowerCase();
+  const rows=LOGS.filter(l=>(logF==='all'||l[1]===logF)&&(!q||l[2].toLowerCase().includes(q)));
+  $('#logList').innerHTML=rows.length?rows.map((l,i)=>`<li class="${l.fresh?'new':''}" tabindex="0"><span class="lt">${l[0]}</span><span class="lv ${l[1]}">${l[1].toUpperCase()}</span><span class="lm"></span><pre></pre></li>`).join(''):'<li class="empty">No entries match</li>';
+  $$('#logList li:not(.empty)').forEach((li,i)=>{li.querySelector('.lm').textContent=rows[i][2];li.querySelector('pre').textContent=JSON.stringify(Object.assign({kind:rows[i][1]},rows[i][3]),null,2)});
+  LOGS.forEach(l=>delete l.fresh);
+}
+function addLog(kind,msg,det){
+  if(!$('#histSw').checked)return;
+  const d=new Date(),t=[d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
+  const row=[t,kind,msg,det||{}];row.fresh=true;LOGS.unshift(row);if(LOGS.length>40)LOGS.pop();renderLogs();
+}
+$('#logFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$$('#logFilter button').forEach(x=>x.classList.toggle('on',x===b));logF=b.dataset.f;renderLogs()});
+$('#logSearch').addEventListener('input',renderLogs);
+$('#logList').addEventListener('click',e=>{const li=e.target.closest('li:not(.empty)');if(li)li.classList.toggle('open')});
+$('#logList').addEventListener('keydown',e=>{if(e.key==='Enter'){const li=e.target.closest('li:not(.empty)');if(li)li.classList.toggle('open')}});
+renderLogs();
+setInterval(()=>{if(!document.body.classList.contains('locked')&&!document.body.classList.contains('guest'))addLog('sync','pw.saves.list() · 8 slots · 0 changed',{heartbeat:true})},15000);
+$('#histSw').addEventListener('change',e=>{const on=e.target.checked;$('#histPill').textContent=on?'● Private history · opt-in ON':'○ Private history · off';$('#histPill').className='pill'+(on?' ok':'');$('#logNote').textContent=on?'Encrypted with your data key · up to 500 entries · tap a row for details':'History is off · nothing new is recorded';toast(on?'history on · pw.saves.save("history")':'history off · pw.saves.delete("history")')});
+
+/* auto-lock countdown */
+function resetAutolock(){lockAt=Date.now()+autoMins*60000}
+['click','keydown','pointermove'].forEach(ev=>document.addEventListener(ev,()=>{if(!document.body.classList.contains('locked'))resetAutolock()},{passive:true}));
+setInterval(()=>{
+  if(document.body.classList.contains('locked'))return;
+  const left=Math.max(0,lockAt-Date.now()),s=Math.ceil(left/1000);
+  $('#alTxt').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  $('#alRing').setAttribute('stroke-dashoffset',(314.16*(1-left/(autoMins*60000))).toFixed(1));
+  if(left<=0)lockApp('Auto-locked after '+autoMins+' min idle');
+},1000);
+
+/* greeting */
+const hr=new Date().getHours();$('#greetTime').textContent=hr<5?'Up late,':hr<12?'Good morning,':hr<18?'Good afternoon,':'Good evening,';
+
+/* ===== Unframed → guest mode ===== */
+function setGuest(g){
+  document.body.classList.toggle('guest',g);
+  $$('.unf').forEach(c=>c.checked=g);
+  $('#syncTxt').textContent=g?'Saved on this device':'Synced · 3 devices';
+  $('#sideStore').textContent=g?'1.25 MB · localStorage':'1.25 MB of 16 MB';
+  $('#storeTotal').textContent=g?'local only · not synced':'8 slots × 2 MB';
+  paintNick();paintAvatars();setTimeout(ruiPaint,40);
+  toast(g?'pw.ready() → framed:false · guest mode, AK in localStorage':'pw.ready() → framed:true signedIn:true player:"pixelfox"');
+}
+$$('.unf').forEach(c=>c.addEventListener('change',e=>setGuest(e.target.checked)));
+
+/* ===== CommandK palette ===== */
+const CMDS=[
+  {g:'Go to',e:'🏠',n:'Home',k:'1',run:()=>go('home')},
+  {g:'Go to',e:'🏦',n:'Vault',k:'2',run:()=>go('vault')},
+  {g:'Go to',e:'💬',n:'Share',k:'3',run:()=>go('share')},
+  {g:'Go to',e:'🧰',n:'Tools',k:'4',run:()=>go('tools')},
+  {g:'Go to',e:'👤',n:'Me',k:'5',run:()=>go('me')},
+  {g:'Actions',e:'⏱',n:'Copy GitHub code',run:()=>copyAcct(0)},
+  {g:'Actions',e:'🔐',n:'Encrypt text',run:()=>{go('tools');jump('t-text')}},
+  {g:'Actions',e:'✨',n:'Generate a password',run:()=>{go('tools');jump('t-pass');genPw()}},
+  {g:'Actions',e:'🔗',n:'Create a PacShare link',run:()=>{go('share');jump('pacshare')}},
+  {g:'Actions',e:'🔑',n:'Show release code · PS-4F2A',run:()=>{go('share');setTimeout(()=>showRelease('PS-4F2A'),120)}},
+  {g:'Actions',e:'🔒',n:'Send encrypted message to @wakawaka',run:()=>{go('share');setTimeout(()=>$('#compose').focus(),200)}},
+  {g:'Actions',e:'👾',n:'Play Pac-Man',run:()=>{go('tools');jump('t-arcade');toast('start game → pw.leaderboards.submitScore("pacman-high-score", score)')}},
+  {g:'Account',e:'💾',n:'Export backup',run:()=>toast('export pixelfox.pacbackup → pw.achievements.unlock("backup-made")')},
+  {g:'Account',e:'🧭',n:'Toggle guest mode (Unframed)',run:()=>setGuest(!document.body.classList.contains('guest'))},
+  {g:'Account',e:'🐞',n:'Report a bug',run:support},
+  {g:'Account',e:'🔐',n:'Lock now',run:()=>lockApp()},
+  {g:'Design',e:'🗺️',n:'Toggle Reverse UI component map',run:()=>toggleRui()},
+];
+let cmdSel=0,cmdRows=[];
+function renderCmd(){
+  const q=$('#cmdIn').value.trim().toLowerCase();
+  cmdRows=CMDS.filter(c=>!q||c.n.toLowerCase().includes(q)||c.g.toLowerCase().includes(q));
+  cmdSel=Math.min(cmdSel,Math.max(0,cmdRows.length-1));
+  let g='';
+  $('#cmdList').innerHTML=cmdRows.length?cmdRows.map((c,i)=>{const h=c.g!==g?`<li class="cg">${c.g}</li>`:'';g=c.g;return h+`<li class="ci ${i===cmdSel?'sel':''}" data-ci="${i}" role="option" aria-selected="${i===cmdSel}"><span class="ce">${c.e}</span><span>${c.n}</span>${c.k?`<kbd>${c.k}</kbd>`:''}</li>`}).join(''):'<li class="cg">No matches</li>';
+  const s=$('#cmdList .sel');if(s)s.scrollIntoView({block:'nearest'});
+}
+function openCmd(){if(document.body.classList.contains('locked')){toast('Unlock first · palette is disabled on the lock screen');return}
+  $('#cmdk').classList.add('on');$('#cmdk').setAttribute('aria-hidden','false');$('#cmdIn').value='';cmdSel=0;renderCmd();$('#cmdIn').focus();setTimeout(ruiPaint,40)}
+function closeCmd(){$('#cmdk').classList.remove('on');$('#cmdk').setAttribute('aria-hidden','true');setTimeout(ruiPaint,40)}
+function runCmd(i){const c=cmdRows[i];if(!c)return;closeCmd();toast('⌘K → '+c.n);c.run()}
+$('#cmdBtn').onclick=openCmd;
+$('#cmdIn').addEventListener('input',()=>{cmdSel=0;renderCmd()});
+$('#cmdList').addEventListener('click',e=>{const li=e.target.closest('[data-ci]');if(li)runCmd(+li.dataset.ci)});
+$('#cmdList').addEventListener('pointermove',e=>{const li=e.target.closest('[data-ci]');if(li&&+li.dataset.ci!==cmdSel){cmdSel=+li.dataset.ci;renderCmd()}});
+$('#cmdk').addEventListener('click',e=>{if(e.target.id==='cmdk')closeCmd()});
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#cmdk').classList.contains('on')?closeCmd():openCmd();return}
+  if(!$('#cmdk').classList.contains('on'))return;
+  if(e.key==='Escape'){e.preventDefault();closeCmd()}
+  else if(e.key==='ArrowDown'){e.preventDefault();cmdSel=(cmdSel+1)%Math.max(1,cmdRows.length);renderCmd()}
+  else if(e.key==='ArrowUp'){e.preventDefault();cmdSel=(cmdSel-1+cmdRows.length)%Math.max(1,cmdRows.length);renderCmd()}
+  else if(e.key==='Enter'){e.preventDefault();runCmd(cmdSel)}
+});
+
+/* ===== Reverse UI component map (design aid) ===== */
+const RUI_WHERE={
+  GlowingOrb:'Lock screen · orb behind the avatar',ShinyText:'Pixel PACCRYPT logo (top bar + lock)',
+  MultifactorAuthentication:'Lock screen · PIN boxes',FingerprintScan:'Lock screen · hold to unlock',
+  BarsLoader:'Lock screen · deriving key',ShinyButton:'Unlock / Encrypt buttons',
+  CloudSyncing:'Top strip · Synced · 3 devices',NavigationIndicator:'Bottom tab bar / dock',
+  CommandK:'⌘K / Ctrl K palette',StackedCards:'Vault · authenticator deck',
+  Radar:'Share · friends in PacCrypt',DataFeedingIn:'Share · live file transfer',
+  LinkPreview:'PacShare · #ps1 link preview',RainbowShineButton:'PacShare · Create link',
+  TimelineProgress:'PacShare · recipient steps',InteractiveEnvelope:'PacShare · recipient step 2',
+  RandomSequence:'Tools · behind Encrypt card',TextScrambleEffect:'Tools · cipher output + passwords',
+  AwardBadge:'Tools · achievements',GradientBadge:'V2 badge · 4 OF 11',CoolBadge:'Right panel · NEXT achievement',
+  OrbitRings:'Me · key hierarchy',LogsExplorer:'Me · private activity log',SMSAlert:'SDK-call notifications'
+};
+function visible(el){if(!el.getClientRects().length)return null;const r=el.getBoundingClientRect();if(r.width<2||r.height<2)return null;const cs=getComputedStyle(el);if(cs.visibility==='hidden')return null;return r}
+function ruiPaint(){
+  if(!document.body.classList.contains('rui'))return;
+  const layer=$('#ruiLayer'),seen=new Set(),firstEl={};let html='';
+  $$('[data-rui]').forEach(el=>{
+    const n=el.dataset.rui;if(!firstEl[n])firstEl[n]=el;
+    if(el.closest('#ruiPanel'))return;
+    const r=visible(el);if(!r)return;
+    if(r.bottom<0||r.top>innerHeight)return;
+    seen.add(n);if(!firstEl[n].isConnected||!visible(firstEl[n]))firstEl[n]=el;
+    html+=`<div class="rb ${r.top<22?'in':''}" style="left:${r.left-3}px;top:${r.top-3}px;width:${r.width+6}px;height:${r.height+6}px"><b>${n}</b></div>`;
+  });
+  layer.innerHTML=html;
+  const onPage=new Set($$('[data-rui]').filter(el=>visible(el)).map(el=>el.dataset.rui));
+  $('#ruiList').innerHTML=Object.keys(RUI_WHERE).map(n=>`<li class="${onPage.has(n)?'vis':''}"><button data-rj="${n}"><b>${n}</b><span>${RUI_WHERE[n]}</span></button></li>`).join('');
+}
+function toggleRui(force){
+  const on=typeof force==='boolean'?force:!document.body.classList.contains('rui');
+  document.body.classList.toggle('rui',on);$('#ruiBtn').setAttribute('aria-pressed',on);
+  if(on)ruiPaint();else $('#ruiLayer').innerHTML='';
+  toast(on?'Component map on · '+Object.keys(RUI_WHERE).length+' Reverse UI components mapped':'Component map off');
+}
+$('#ruiBtn').onclick=()=>toggleRui();
+$('#ruiList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-rj]');if(!b)return;const n=b.dataset.rj;
+  const els=$$(`[data-rui="${n}"]`);let el=els.find(x=>visible(x));
+  if(!el&&!document.body.classList.contains('locked')){const src=els.find(x=>x.closest('.sec'));if(src){go(src.closest('.sec').id.slice(2));if(n==='TimelineProgress'||n==='InteractiveEnvelope')$('#psSeg [data-ps="ps-recv"]').click();el=src}}
+  if(n==='SMSAlert'){toast('pw.saves.save("profile") · SMSAlert demo');return}
+  if(n==='CommandK'){openCmd();return}
+  if(el)setTimeout(()=>{el.scrollIntoView({behavior:RM?'auto':'smooth',block:'center'});setTimeout(ruiPaint,450)},120);
+  else toast(n+' lives on the '+(document.body.classList.contains('locked')?'app (unlock first)':'lock screen'));
+});
+let ruiRaf=0;const ruiQ=()=>{if(!document.body.classList.contains('rui'))return;cancelAnimationFrame(ruiRaf);ruiRaf=requestAnimationFrame(ruiPaint)};
+addEventListener('scroll',ruiQ,{passive:true});addEventListener('resize',ruiQ);
+document.addEventListener('click',()=>setTimeout(ruiQ,30));
+setInterval(ruiQ,700);
+
+$('#pass').focus();
+</script>
+</body>
+</html>

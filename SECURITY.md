@@ -194,8 +194,8 @@ pip install --upgrade -r application_data/requirements.txt
 ### 2. Firewall Configuration
 ```bash
 # UFW example - restrict admin access
-sudo ufw allow from 192.168.1.0/24 to any port 5000
-sudo ufw deny 5000
+sudo ufw allow from 192.168.1.0/24 to any port 5055
+sudo ufw deny 5055
 ```
 
 ### 3. HTTPS Configuration
@@ -211,14 +211,14 @@ server {
 
     location /api/ {
         limit_req zone=api burst=5 nodelay;
-        proxy_pass http://127.0.0.1:5000;
+        proxy_pass http://127.0.0.1:5055;
     }
 
     location /admin {
         # Additional admin restrictions
         allow 192.168.1.0/24;
         deny all;
-        proxy_pass http://127.0.0.1:5000;
+        proxy_pass http://127.0.0.1:5055;
     }
 }
 ```
@@ -278,8 +278,8 @@ sudo chown clamav:clamav /var/run/clamav
 ## 🔗 Related Documentation
 
 - [Main README](README.md) - General installation and usage
-- [API Documentation](API.md) - API endpoint details
-- [Roadmap](ROADMAP.md) - Future security enhancements
+- [API Documentation](v1/API.md) - API endpoint details (v1)
+- [v2 Plan](PLAN.md) - Rewrite plan and future security enhancements
 
 ---
 

@@ -1,0 +1,190 @@
+# PacCrypt v2 Checklist
+
+The phased build checklist for the v2 rewrite: a React front end over a Rust/WASM core, hosted on Patchwork Studios. The design behind each item is in [PLAN.md](PLAN.md); `§` numbers point there. Phase N maps to milestone M(N−1) in PLAN §12.
+
+**How to use it:**
+- Tick items as they land.
+- A phase is finished when its **Done when** line is true, not just when every box is ticked.
+- Phases can overlap. Items marked ⛔ are blocked on an outside decision (see [Blockers](#blockers-outside-confirmations)).
+
+**Status:** the design direction is chosen: **mock 7, Arcade Pocket**. Phase 0 closes once each blocker has an owner. Phase 1 is next.
+
+---
+
+## Phase 0: Planning and design
+
+- [x] Write the v2 plan, [PLAN.md](PLAN.md), replacing ROADMAP.md
+- [x] Update the README and SECURITY.md for v2
+- [x] Design the accounts, encrypted profile and saves (§5)
+- [x] Design Secure Chat Share (§6)
+- [x] Design PacShare v2 with direct play, release code by default and an optional authenticator code (§7)
+- [x] Choose the stack: React front end over a Rust/WASM core (§9)
+- [x] Explore design mocks 1–6. They were removed after mock 7 was chosen
+- [x] Build mock 7, Arcade Pocket (Neo-Arcade × Pocket with Reverse UI-style effects)
+- [x] **Pick the design direction:** [mock 7, Arcade Pocket](mockups/mock-7-arcade-pocket.html) (PLAN §9)
+- [ ] Review mock 7 in a real browser at phone and desktop widths. Headless Chromium screenshots are already done
+- [x] Move v1 into `v1/`, fix its imports and start scripts, and move it to port 5055
+
+**Done when:** ~~a design direction is chosen~~ ✅, and each blocker below has an owner.
+
+---
+
+## Phase 1: Scaffold and CI (M0)
+
+- [ ] Cargo workspace with `crates/paccrypt-core` and `crates/paccrypt-wasm`
+- [ ] `paccrypt-wasm` builds with `wasm-pack --target web` and exposes a hello-world call
+- [ ] `web/` app with React 18 + TypeScript + Vite (`base: './'`, `sourcemap: false`)
+- [ ] Crypto web worker that loads the WASM, plus a typed RPC client
+- [ ] ⛔ Private `reverse-ui` wiring: workspace package, read-only CI token `REVERSE_UI_TOKEN`, no source committed
+- [ ] `web/patchwork.json` with the draft features and settings (§8)
+- [ ] Local SDK copy at `web/dev/__pw/sdk/v1/patchwork.js`, used by `vite dev` only
+- [ ] Lint, format and test tooling: `cargo fmt`, `clippy`, ESLint, Prettier, Vitest
+- [ ] Gitea Action `.gitea/workflows/build-web-zip.yml` (§10): Rust checks → wasm-pack → web build → guards → `web.zip`
+- [ ] CI guards: no `__pw/`, no `*.map`, no Reverse UI source, no absolute or external URLs, valid `patchwork.json`, bundle budget
+- [ ] Upload a hello-world `web.zip` to Patchwork Dev Login and confirm it loads, framed and through direct play
+
+**Done when:** tagging `v0.0.1` produces a `web.zip` that runs on Patchwork.
+
+---
+
+## Phase 2: Core crypto (M1)
+
+- [ ] Generate **v1 test vectors** with the Python engines in `v1/paccrypt_algos` (text and files, every algorithm)
+- [ ] AES-GCM: same layout as v1 (`salt‖iv‖ct‖tag`, PBKDF2-SHA256 at 200k)
+- [ ] AES-CBC + HMAC-SHA256: same layout as v1 (`salt‖iv‖ct‖hmac`)
+- [ ] XChaCha20-Poly1305: same layout as v1 (`salt‖nonce‖ct‖tag`)
+- [ ] RSA-4096 hybrid (OAEP + inner engine), with PEM import and export
+- [ ] Argon2id and HKDF helpers, and `zeroize` on every key type
+- [ ] Password generator in Rust: sets, exclusions, entropy estimate
+- [ ] `paccrypt-wasm` API with opaque key handles, so no raw key bytes reach JavaScript
+- [ ] File encryption streamed in chunks inside the worker
+
+**Done when:** `cargo test` passes every v1 vector, and the web app can encrypt and decrypt text with all four algorithms.
+
+---
+
+## Phase 3: UI shell and Patchwork wrapper (M2)
+
+- [ ] Arcade Pocket shell from mock 7: lock screen, Home / Vault / Share / Tools / Me, bottom tab bar on phones, floating dock + 3 columns at 1120px and up
+- [ ] Design tokens in `web/src/theme/`: palette, radii, easing, glass, maze grid and scanlines (PLAN §9)
+- [ ] `<PixelText>` component: the 5×7 pixel font (A–Z, 0–9) drawn as SVG
+- [ ] Keyboard: ⌘K / Ctrl+K palette, keys 1–5 for tabs
+- [ ] Typed `web/src/patchwork/` wrapper: `ready`, `player`, `saves`, `settings`, `support`, error-code mapping
+- [ ] Framed, unframed (`unavailable` → local fallback) and direct-play detection
+- [ ] Player chip, sync indicator, and Report a bug (`pw.support.open`)
+- [ ] Wire the 24 Reverse UI components from the mock 7 component map (PLAN §9), starting with the shell: ShinyText, CloudSyncing, NavigationIndicator, CommandK, SMSAlert
+- [ ] No `<form>` submits (click and Enter handlers only), no `alert`/`confirm`/`prompt`, decrypted text never rendered as HTML
+- [ ] Encrypt and Decrypt tool wired to the worker
+- [ ] Respect `prefers-reduced-motion`, and load each tab only when it opens
+
+**Done when:** the shell runs framed and unframed on Patchwork, and text encryption works end to end.
+
+---
+
+## Phase 4: Accounts, profile and saves (M3)
+
+- [ ] ⛔ Dev sets the game's saves to **8 slots × 2 MB**
+- [ ] Key hierarchy: account key (AK) in `keyring`, Argon2id(passphrase), bound to `username` and `memberSince`, PMK, data key (DK), per-slot sub-keys (§5.2)
+- [ ] Slot envelope `{ v, kind, rev, nonce, ct }`, plus the save schema in `patchwork.json`
+- [ ] The 8 slots: `keyring`, `profile`, `vault`, `notes`, `contacts`, `history`, `inbox`, `staging` (§5.4)
+- [ ] Lock screen: passphrase, auto-lock, panic lock, and lock on account switch (`player.onChange`)
+- [ ] Quick unlock: non-extractable device key + PIN, 5-try limit, expiry
+- [ ] Decide whether mock 7's **hold-to-unlock** (FingerprintScan) on a trusted device also needs the PIN, or only the device key. That is a convenience versus security trade-off
+- [ ] Recovery code, shown once, that resets a forgotten passphrase
+- [ ] Devices list, and "revoke all others" (rotates DK)
+- [ ] Sync: `saves.list()` polling, per-item merge with tombstones, combined writes (30 per minute), offline queue
+- [ ] Guest mode (local only) and "Upgrade to Patchwork account"
+- [ ] Encrypted `.pacbackup` export and import
+- [ ] Personal home: greeting, pinned tools, drafts, opt-in history
+- [ ] Privacy controls: history toggle, wipe this device, delete all my data
+
+**Done when:** one account can create a profile on device A, unlock it on device B, edit on both, and end up with merged results. Guest mode upgrades into the account without losing data.
+
+---
+
+## Phase 5: TOTP and vault (M3b)
+
+- [ ] TOTP in Rust (SHA1/256/512, 6 or 8 digits, 30 or 60 s), passing the RFC 6238 test vectors
+- [ ] Import from a base32 secret or an `otpauth://` URI, generate a new secret, and draw its QR in-app
+- [ ] Account list with live codes, countdown, copy, search and labels
+- [ ] Saved logins (the password generator can "Save to vault")
+- [ ] Secure notes and snippets
+- [ ] RSA key management in the vault
+
+**Done when:** codes match a reference authenticator, and the vault syncs across two devices.
+
+---
+
+## Phase 6: Files and PacShare v2 (M4)
+
+- [ ] ⛔ Find out whether file downloads work inside the sandboxed player frame, and choose a fallback if they don't
+- [ ] Single and bulk file encryption in the worker, with progress
+- [ ] `.pacshare` envelope: metadata under the pickup password, payload under the encryption password + release code (§7.2)
+- [ ] Release code: 50-bit Crockford base32, stored only in the sender's `vault`, revocable
+- [ ] Optional authenticator code (browser-checked, labelled as such)
+- [ ] Expiry and note fields
+- [ ] Output as a `#ps1` link (≤ ~6 KB, payload in the URL fragment), a QR, or a `.pacshare` file
+- [ ] **My shares**: show release code, live authenticator code, mark released, extend, revoke
+- [ ] ⛔ `direct` feature turned on, with a stable public address
+- [ ] **Direct-play pickup mode** for signed-out visitors: link or file → pickup password → release code → encryption password → download
+- [ ] Remove the `#ps1` fragment from history after reading it
+- [ ] Warn senders that unreleased shares are lost if their vault is lost
+
+**Done when:** someone without a Patchwork account can open a share in a normal browser, and a revoked share can't be opened.
+
+---
+
+## Phase 7: Secure Chat Share (M5)
+
+- [ ] ⛔ `friends`, `dm`, `invites` and `multiplayer` turned on, and Patchwork confirms E2EE messages are within policy
+- [ ] Identity keys (X25519 + Ed25519) generated per account and stored in the vault
+- [ ] Key cards (`🔑pck1`), contacts with trust on first use, safety numbers, key-change warnings, rotation
+- [ ] Text envelope with per-recipient wrapped keys (including self), signatures and usernames bound into the AAD (§6.3)
+- [ ] Chunking (`🔒pc1`, up to `chatMaxChunks`) and a send queue that respects 6 messages per 12 s
+- [ ] Inbox: `onMessage` and `history`, reassembly, de-duplication, signature checks
+- [ ] Inline small files
+- [ ] Live transfer: private `pw.mp` relay room, encrypted offer sent with `invites`, chunked stream with acknowledgements, resume
+- [ ] Recipient-targeted `.pacshare` for recipients who are offline
+- [ ] Consent prompt handling (`refused` → explain and ask again later)
+- [ ] Test with two accounts on two devices
+
+**Done when:** two players can exchange encrypted text and a 50 MB file, and a key change triggers the warning.
+
+---
+
+## Phase 8: Arcade (M6)
+
+- [ ] Port Pac-Man to canvas with bundled assets (sprites, audio)
+- [ ] `pacman-high-score` leaderboard (`open` board)
+- [ ] Achievements (11, see PLAN §4) and stats (`items_encrypted`, `totp_codes_copied`)
+- [ ] `enablePacman` setting respected
+
+**Done when:** scores post to the leaderboard and achievements unlock on the live build.
+
+---
+
+## Phase 9: Ship (M7)
+
+- [ ] Accessibility pass: keyboard, screen reader, contrast, reduced motion
+- [ ] Mobile and low-end device pass, especially Argon2id at 64 MiB
+- [ ] Security review of the key handling, envelopes and the PacShare and chat formats
+- [ ] Reviewer notes for Patchwork: password fields, clipboard use, E2EE chat
+- [ ] Final `patchwork.json` with settings, boards, achievements and save schema
+- [ ] Submit to Patchwork, then publish
+- [ ] Decide what happens to `v1/`: archive, sunset notice for old PacShare links, or removal
+- [ ] Rewrite the README for v2 and archive the v1 docs
+
+**Done when:** v2 is live on Patchwork and the v1 decision is carried out.
+
+---
+
+## Blockers (outside confirmations)
+
+| # | Needs | From | Blocks |
+|---|---|---|---|
+| B1 | Saves set to **8 slots × 2 MB** | Patchwork dev settings | Phase 4 |
+| B2 | `direct` feature on, with a stable public address | Patchwork | Phase 6 |
+| B3 | Whether downloads work in the sandboxed player frame | Patchwork / testing | Phase 6 |
+| B4 | `friends`, `dm`, `invites`, `multiplayer` turned on, and E2EE chat allowed by policy | Patchwork | Phase 7 |
+| B5 | Shipping compiled Reverse UI in a public build is allowed, and keeping the source in a private repo is enough | Reverse UI (Maji Labs) | Phase 1 |
+| B6 | Reviewer acceptance of password fields and clipboard use | Patchwork review | Phase 9 |

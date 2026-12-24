@@ -9,7 +9,7 @@ def log(msg):
     if DEBUG:
         print(msg)
 
-def stop_by_port(port=5000):
+def stop_by_port(port=5055):
     for proc in psutil.process_iter(["pid", "name"]):
         try:
             for conn in proc.net_connections(kind="inet"):

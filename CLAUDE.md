@@ -1,0 +1,116 @@
+# CLAUDE.md
+
+Guidance for Claude Code in this repo. Keep it short and current: when a phase lands, update the **Current state** and **Commands** sections.
+
+## What this is
+
+PacCrypt encrypts text and files, generates passwords and TOTP codes, and shares files securely. It has a hidden Pac-Man game.
+
+- **v1** (legacy, maintenance only) is a Flask app in `v1/`.
+- **v2** (in planning) is a rewrite: a **React front end over a Rust core compiled to WebAssembly**, running entirely inside **Patchwork Studios** as a hosted app. There is no server, API or admin panel. Patchwork's SDK provides accounts, cloud saves, chat, leaderboards and achievements.
+
+## Current state (update as phases land)
+
+- **Phase 0** (planning and design) is nearly done. **No v2 code exists yet.** `crates/`, `web/` and `.gitea/` are planned (PLAN §9), not created.
+- Next is Phase 1 (scaffold and CI). See [CHECKLIST.md](CHECKLIST.md).
+- **Design direction: mock 7, Arcade Pocket** (`mockups/mock-7-arcade-pocket.html`). It is the visual spec for the v2 UI. Tokens and the 24-component Reverse UI map are in PLAN §9.
+
+## Source-of-truth docs (read before changing behaviour)
+
+| File | Use |
+|---|---|
+| [PLAN.md](PLAN.md) | The v2 design. `§` numbers are referenced everywhere: §5 accounts and profile, §6 Secure Chat Share, §7 PacShare + direct play, §8 `patchwork.json`, §9 architecture, §10 CI, §11 risks |
+| [CHECKLIST.md](CHECKLIST.md) | Phased build checklist (Phase N = milestone M(N−1)) and the outside blockers B1–B6. Tick items when they're done |
+| [PatchworkDOCS/patchwork-sdk-docs.md](PatchworkDOCS/patchwork-sdk-docs.md), [openapi.yaml](PatchworkDOCS/openapi.yaml) | Patchwork SDK 2.6 reference. **Check limits and semantics here before using any `pw.*` call.** Don't guess |
+| [mockups/mock-7-arcade-pocket.html](mockups/mock-7-arcade-pocket.html) | **The chosen design**, Arcade Pocket. Match it when building the UI. Its RUI button shows which Reverse UI component goes where |
+| [v1/API.md](v1/API.md) | v1 REST API, which is dropped in v2 |
+
+When editing PLAN.md:
+- If you add or renumber sections, update every `§` cross-reference in PLAN.md, CHECKLIST.md and here.
+- Keep PLAN §12 and CHECKLIST.md consistent.
+
+## Repo map
+
+```
+PLAN.md, CHECKLIST.md, README.md, SECURITY.md
+PatchworkDOCS/        Patchwork SDK docs + OpenAPI (reference only)
+mockups/              mock 7, Arcade Pocket: the chosen v2 design (mocks 1–6 were explored and removed)
+v1/                   legacy Flask app (app.py, paccrypt_algos/, templates/, static/, application_data/)
+reverse-ui/           PRIVATE licensed component library: a separate git repo. Never commit it (see below)
+```
+
+## v1 (legacy Flask), how to run
+
+```bash
+python3 -m venv venv && source venv/bin/activate
+pip install -r v1/application_data/requirements.txt   # pqcrypto is listed but unused; may fail on Python 3.14, safe to skip
+python v1/application_data/control_scripts/start_dev.py    # or start_prod.py (Waitress)
+python v1/application_data/control_scripts/stop.py         # stops whatever listens on 5055
+```
+
+- It runs on **port 5055**, not 5000, because AirPlay Receiver holds 5000 on macOS.
+- `app.py` runs `os.chdir` to its own folder, and the scripts launch it with `cwd=v1/`. So `application_data/` and `pacshare/` always resolve inside `v1/`, wherever it was started from.
+- Imports are `from paccrypt_algos import ...`, **not** `v1.paccrypt_algos`. `rsa_hybrid.load_engine` imports `paccrypt_algos.<name>` dynamically.
+- **`v1/app.py` uses CRLF line endings. Preserve them.** Text-mode Python rewrites turn them into LF, so edit with byte-level replacements or check with `file v1/app.py`.
+- Running the app creates `v1/application_data/{settings.json,admin_*}` and `v1/pacshare/`. Don't commit those. To test without touching the repo, copy `v1/` to the scratchpad.
+- Only fix major v1 bugs. New features go into v2.
+
+## v2 stack and planned commands (PLAN §9–§10; not runnable until Phase 1)
+
+- `crates/paccrypt-core`: pure Rust crypto with no web dependencies (RustCrypto, `argon2`, `x25519-dalek`/`ed25519-dalek`, `zeroize`). Tested with `cargo test -p paccrypt-core`.
+- `crates/paccrypt-wasm`: wasm-bindgen bindings, built with `wasm-pack build crates/paccrypt-wasm --release --target web --out-dir ../../web/src/crypto/pkg`.
+- `web/`: React 18.3 + TypeScript + Vite (`base: './'`, `sourcemap: false`), Zustand, Vitest, Playwright. Run `pnpm install`, `pnpm dev`, `pnpm build`, `pnpm test`.
+- Crypto runs in a **web worker**. React receives only display data.
+- CI is `.gitea/workflows/build-web-zip.yml`. It produces `web.zip` for Patchwork Dev Login, with guards (PLAN §10).
+
+## Hard rules for v2 code
+
+**Patchwork platform (sandboxed frame, strict network policy):**
+- Use relative paths only. Load the SDK from `/__pw/sdk/v1/patchwork.js` and never bundle it: `web/dev/__pw/` is for dev only and must not be in `dist/`.
+- No external URLs, CDNs, web fonts or analytics. Bundle everything.
+- No `<form>` submit, because it never fires: use click and Enter handlers. No `alert`, `confirm`, `prompt` or popups.
+- Handle every SDK error code (`unavailable`, `not_signed_in`, `not_verified`, `refused`, `rate_limited`, `busy`, `too_large`). Unframed means fall back to local mode.
+- Respect the limits: saves (30 writes per minute, slot size), chat (500 characters, 6 messages per 12 s), `pw.mp` (16 KB messages).
+
+**Security invariants (don't weaken without updating PLAN):**
+- Keys, passphrases and plaintext stay in Rust/WASM behind opaque handles. Hand passphrases to WASM straight away and clear the input fields.
+- Render decrypted content **as text, never as HTML** (no `dangerouslySetInnerHTML`).
+- **v1 compatibility:** v2 must decrypt v1 ciphertext (PBKDF2-SHA256 at 200k, 16-byte salt, the layouts in PLAN §3). Test against vectors generated from `v1/paccrypt_algos`.
+- The account fields Patchwork exposes (`username`, `memberSince`) are **public**. They bind keys to the account but are never secret. The secret is the passphrase plus the account key in the private `keyring` slot (§5).
+- PacShare **release codes** live only in the sender's `vault` slot, **never** in a link or `.pacshare` file. Use 50-bit **Crockford base32**. The authenticator code is browser-checked only, so label it that way (§7).
+- Read the `#ps1.` PacShare fragment once, then remove it with `history.replaceState`.
+- `patchwork.json` settings reach every player, so never put secrets in them.
+
+## Reverse UI (licensed, private) — strict
+
+- `reverse-ui/` is the user's **licensed** copy of Reverse UI (React + Framer Motion + Emotion/MUI). It is a separate git repo with its own `.env` files.
+- **Never commit `reverse-ui/`** or copy its source or assets (SVG paths, masks) into this repo. The repo is mirrored **publicly** on GitHub, and redistributing the source isn't clearly allowed (blocker B5).
+- In v2, consume it as a private workspace package that CI checks out with `REVERSE_UI_TOKEN`. Ship only compiled, minified output, never sourcemaps.
+- In mocks, **re-implement** effects in vanilla CSS/JS and tag each spot with `data-rui="<ComponentName>"`.
+- The local copy (about 46 components) is older than the site (72). Newer components such as Dock, Liquid Glass and Radial Menu need `git -C reverse-ui pull`.
+
+## Mocks conventions (`mockups/`)
+
+- Each mock is one self-contained HTML file: inline CSS, JS and SVG, with **no external resources, no `<form>`, no alert/confirm/prompt**.
+- Sample persona: Pixel Fox (`@pixelfox`), member since 2025-06-02. Never use real people's names.
+- TOTP demo secrets are `JBSWY3DPEHPK3PXP` and similar, computed live with Web Crypto.
+- Write PacShare links without a scheme (`paccrypt.<games-domain>/#ps1.…`).
+- Checks before finishing a mock:
+  - `grep -nE "<form|https?://" file | grep -v otpauth` must print nothing.
+  - Extract the inline script to the scratchpad and run `node --check` on it.
+  - Make sure every `#id` the script looks up exists.
+- Mocks 1–6 and `mockups/index.html` were removed once mock 7 was chosen. Update mock 7 when the design changes, rather than starting new mocks, unless asked.
+
+## Git
+
+- One branch, `main`. `origin` is Gitea (`git.tysstech.com/TySS-Dev/PacCrypt-Webapp`), mirrored **publicly** to GitHub.
+- [.gitignore](.gitignore) excludes:
+  - `reverse-ui/`
+  - secrets: `.env*`, `*.key`, `*.pem`
+  - macOS, VS Code and Claude local files: `.claude/settings.local.json`, `CLAUDE.local.md`
+  - v1 runtime data: `settings.json`, `admin_*`, `pacshare/`
+  - Python, Node and Rust caches, plus build output: `dist/`, `target/`, `web/src/crypto/pkg/`, `*.zip`
+- Shared `.vscode/{settings,extensions,launch,tasks}.json` and `.claude/settings.json` **are** committed.
+- If you add a new kind of generated or secret file, add it to `.gitignore` in the same change.
+- Before committing, check that `git status` doesn't show `reverse-ui/`.
+- Commit only when asked.

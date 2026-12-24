@@ -5,6 +5,7 @@ import sys
 import platform
 
 APP_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../app.py"))
+APP_DIR = os.path.dirname(APP_PATH)  # v1/: app.py imports paccrypt_algos and reads application_data/ from here
 
 DEBUG = True
 
@@ -20,6 +21,7 @@ def start_dev():
         return subprocess.Popen(
             ["python", APP_PATH],
             env=env,
+            cwd=APP_DIR,
             stdout=sys.stdout,
             stderr=sys.stderr
         )
@@ -27,6 +29,7 @@ def start_dev():
         return subprocess.Popen(
             ["python3", APP_PATH],
             env=env,
+            cwd=APP_DIR,
             preexec_fn=os.setsid,
             stdout=sys.stdout,
             stderr=sys.stderr

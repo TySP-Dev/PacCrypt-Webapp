@@ -7,39 +7,36 @@ import psutil
 import platform
 
 APP_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../app.py"))
+APP_DIR = os.path.dirname(APP_PATH)  # v1/: app.py imports paccrypt_algos and reads application_data/ from here
 
-DEBUG = True
-
-def log(msg):
-    if DEBUG:
-        print(msg)
-
-def start_dev():
+def start_prod():
     env = os.environ.copy()
-    env["PRODUCTION"] = "false"
+    env["PRODUCTION"] = "true"
     
     if platform.system() == "Windows":
         return subprocess.Popen(
             ["python", APP_PATH],
             env=env,
-            stdout=sys.stdout,
-            stderr=sys.stderr
+            cwd=APP_DIR,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
         )
     else:
         return subprocess.Popen(
             ["python3", APP_PATH],
             env=env,
+            cwd=APP_DIR,
             preexec_fn=os.setsid,
-            stdout=sys.stdout,
-            stderr=sys.stderr
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
         )
 
-def stop_by_port(port=5000):
+def stop_by_port(port=5055):
     for proc in psutil.process_iter(["pid", "name"]):
         try:
             for conn in proc.net_connections(kind="inet"):
                 if conn.laddr.port == port:
-                    log(f"[*] Killing process {proc.pid} using port {port}")
+                    print(f"[*] Killing process {proc.pid} using port {port}")
                     if platform.system() == "Windows":
                         proc.terminate()
                         try:
@@ -51,22 +48,22 @@ def stop_by_port(port=5000):
                     return
         except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
             continue
-    log(f"[!] No process found using port {port}")
+    print(f"[!] No process found using port {port}")
 
 def main():
-    log("[*] Restarting PacCrypt in DEVELOPMENT mode...")
+    print("[*] Restarting PacCrypt in PRODUCTION mode with Waitress...")
     stop_by_port()
     time.sleep(2)
-    proc = start_dev()
+    proc = start_prod()
     if proc:
-        log(f"[*] Started development server with PID {proc.pid}")
+        print(f"[*] Started production server with PID {proc.pid}")
         try:
             proc.wait()
         except KeyboardInterrupt:
-            log("[*] Interrupted, stopping server...")
+            print("[*] Interrupted, stopping server...")
             stop_by_port()
     else:
-        log("[!] Failed to start development server")
+        print("[!] Failed to start production server")
 
 if __name__ == "__main__":
     main()
