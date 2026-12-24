@@ -211,6 +211,14 @@
   .top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
   .brand{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
   .brand .ver{font-size:10px}
+  .mascot { flex: none; width: 34px; height: 34px; grid-row: 1 / 3; }
+  .mascot svg { display: block; width: 34px; height: 34px; overflow: visible; fill: var(--yellow); stroke: none; shape-rendering: crispEdges; }
+  .mascot .eyes { fill: var(--magenta); } /* Distances are in cells of the skull's own pixel grid. */ .mascot .shake { animation: shake 0.45s linear; }
+  .mascot .shake .eyes { animation: look 0.9s steps(1); }
+  .mascot .shackle { transition: transform 0.18s var(--spring); }
+  .mascot.open .shackle { transform: translate(3px, -2.5px) rotate(18deg); }
+  @keyframes shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(calc(var(--hard) * -1px)) rotate(calc(var(--hard) * -2.5deg)); } 40%, 80% { transform: translateX(calc(var(--hard) * 1px)) rotate(calc(var(--hard) * 2.5deg)); } }
+  @keyframes look { 0% { transform: translateX(-1px); } 35% { transform: translateX(1px); } 70% { transform: translateY(1px); } 90% { transform: none; } }
   .pwstrip{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px;margin-bottom:12px}
   .pwstrip::-webkit-scrollbar{display:none}
   .chip{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;background:rgba(7,10,34,.75);border:2px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-size:12px;font-weight:700;white-space:nowrap;flex:none}
@@ -244,7 +252,8 @@
     .side{display:block;position:sticky;top:22px}
     .main{margin:0}
     .top{max-width:1312px;margin:0 auto 14px}
-    .pwstrip{justify-content:flex-end;margin:-56px auto 26px;max-width:1312px;padding-right:240px}
+    /* The profile card has these on wide screens. */
+    .pwstrip,#lockBtn{display:none}
   }
 
   .sec{display:none;animation:fade .35s ease}
@@ -276,6 +285,7 @@
   .pinned{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
   .tile{--c:var(--cyan);position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px;border-radius:var(--r2);background:rgba(7,10,34,.65);border:2px solid var(--line);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-align:center;color:var(--c);transition:.15s}
   .tile:hover{border-color:var(--c);box-shadow:0 0 0 2px #05060f,0 0 20px color-mix(in srgb,var(--c) 45%,transparent);transform:translateY(-2px)}
+  .tile .ti .i{width:22px;height:22px}
   .tile .ti{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:20px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 12%,#05060f)}
   .draft{display:flex;gap:14px;align-items:center;padding:14px;margin-top:10px}
   .draft .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#070a22;border:2px solid var(--line);flex:none;font-size:20px}
@@ -341,7 +351,7 @@
   .list li:first-child{border-top:0}
   .list .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:#070a22;border:2px solid var(--line);flex:none;font-size:17px;font-weight:900}
   .list .n{font-weight:800;font-size:13.5px}
-  #logins li{display:block}.login .top{display:flex;align-items:center;gap:12px}.login .pair{display:grid;gap:8px;margin-top:10px}
+  #logins li,#vresList .login{display:block}.login .top{display:flex;align-items:center;gap:12px}.login .pair{display:grid;gap:8px;margin-top:10px}
   @media (min-width:560px){.login .pair{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .cred{display:grid;grid-template-columns:minmax(0,1fr) auto auto;place-content:center stretch;align-items:center;column-gap:10px;min-height:56px;padding:8px 10px 8px 12px;background:#070a22;border:2px solid var(--line2);border-radius:10px}
   .cred .k{grid-area:1/1;font-size:10.5px;color:var(--dim)}.cred .v{grid-area:2/1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -389,6 +399,9 @@
   .bub.in{align-self:flex-start;border-bottom-left-radius:3px}
   .bub.out{align-self:flex-end;border-color:var(--magenta);background:#170a24;border-bottom-right-radius:3px}
   .bub .meta{display:flex;gap:6px;align-items:center;font-size:10px;color:var(--green);margin-top:6px}
+  .bub.plain{border:2px dashed #46518f;background:rgba(7,10,34,.4);color:var(--mut)}
+  .bub.plain .meta{color:var(--orange)}
+  .older{align-self:center}
   .bub.raw{font-size:10.5px;color:#5d6aa8;border-style:dashed;word-break:break-all;max-width:100%}
   .meter{display:flex;gap:5px;align-items:center;font-size:11.5px;color:var(--dim);margin:10px 2px;flex-wrap:wrap}
   .meter i{width:20px;height:6px;border-radius:3px;background:#2a2050}
@@ -471,7 +484,8 @@
   .env.open .env-flap{transform:rotateX(180deg);z-index:1}
 
   /* tools */
-  .toolpick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+  .genrow{display:flex;gap:6px;margin-top:6px}.genrow [data-gen]{flex:1}
+  .toolpick{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
   .encwrap{position:relative;overflow:hidden}
   .encwrap > *:not(.rseq){position:relative;z-index:1}
   /* Reverse UI: RandomSequence (re-implemented) */
@@ -610,21 +624,6 @@
   .sms .sb{font-size:12px;color:var(--text);margin-top:3px;overflow-wrap:anywhere}
   @media (max-width:560px){.toasts{left:10px;right:10px;top:10px;width:auto}}
 
-  /* Reverse UI: CommandK (re-implemented) */
-  .cmdk{position:fixed;inset:0;z-index:80;display:none;place-items:start center;padding:12vh 14px 0;background:rgba(3,4,12,.66);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-  .cmdk.on{display:grid}
-  .cmdbox{width:100%;max-width:560px;border-radius:18px;background:rgba(10,13,38,.96);border:2px solid var(--magenta);box-shadow:0 0 0 2px #05060f,0 0 0 5px rgba(34,243,255,.5),0 30px 60px rgba(0,0,0,.6),0 0 40px rgba(255,62,165,.3);overflow:hidden;animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
-  .cmdin{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:2px solid var(--line);color:var(--magenta)}
-  .cmdin input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:16px;color:var(--text)}
-  .cmdin kbd,.ci kbd{font-family:var(--mono);font-size:10px;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
-  .cmdlist{list-style:none;margin:0;padding:8px;max-height:52vh;overflow:auto}
-  .cg{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);padding:10px 10px 4px}
-  .ci{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;cursor:pointer}
-  .ci .ce{width:22px;text-align:center}
-  .ci kbd{margin-left:auto}
-  .ci.sel{background:rgba(255,212,0,.12);color:var(--yellow);box-shadow:inset 3px 0 0 var(--yellow)}
-  .cmdfoot{display:flex;gap:14px;flex-wrap:wrap;padding:9px 16px;border-top:2px solid var(--line);font-size:10.5px;color:var(--dim)}
-
   /* Reverse UI component map overlay (design aid) */
   .ruibtn{position:fixed;left:14px;bottom:96px;z-index:96;height:36px;padding:0 12px;border-radius:10px;font-size:11px;font-weight:900;letter-spacing:.14em;color:var(--magenta);background:rgba(10,13,38,.92);border:2px solid var(--magenta);box-shadow:0 0 14px rgba(255,62,165,.35)}
   body.locked .ruibtn{bottom:14px}
@@ -658,7 +657,7 @@
     .slot{grid-template-columns:76px 1fr}
     .slot .sz{grid-column:1/-1;text-align:left;min-width:0;margin-top:-6px}
     .twocol{grid-template-columns:1fr}
-    .toolpick{grid-template-columns:repeat(2,1fr)}
+    .toolpick{grid-template-columns:repeat(6,1fr)}.toolpick .tile{grid-column:span 2}.toolpick .tile:nth-child(-n+2){grid-column:span 3}
     .themes{grid-template-columns:repeat(2,1fr)}
     .pad{grid-template-columns:repeat(3,64px)}.pad button{width:64px;height:64px}
     .qrbox{flex-direction:column;text-align:center}
@@ -700,12 +699,13 @@
   <symbol id="i-tools" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><circle cx="17" cy="17" r="3.6"/></symbol>
   <symbol id="i-me" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></symbol>
   <symbol id="i-bug" viewBox="0 0 24 24"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M3.5 13H7M17 13h3.5M4.5 8.5 7.5 10M19.5 8.5 16.5 10M4.5 18.5l3-1.5M19.5 18.5l-3-1.5M12 11v9"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14.5 4.6M4 12a8 8 0 0 1 14.5-4.6"/><path d="M18.5 3.5v4h-4M5.5 20.5v-4h4"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6Z"/><path d="m8.8 12.2 2.3 2.3 4.3-4.6"/></symbol>
-  <symbol id="i-cmd" viewBox="0 0 24 24"><path d="M9 6.5A2.5 2.5 0 1 0 6.5 9H9V6.5ZM15 6.5A2.5 2.5 0 1 1 17.5 9H15V6.5ZM9 17.5A2.5 2.5 0 1 1 6.5 15H9v2.5ZM15 17.5a2.5 2.5 0 1 0 2.5-2.5H15v2.5Z"/><rect x="9" y="9" width="6" height="6"/></symbol>
   <symbol id="i-logo" viewBox="-1 0 17 17"><path d="M4 0h7v1h-7zM3 1h9v1h-9zM2 2h3v1h-3zM10 2h3v1h-3zM2 3h2v1h-2zM11 3h2v1h-2zM2 4h2v1h-2zM11 4h2v1h-2zM1 5h13v1h-13zM0 6h15v1h-15zM0 7h15v1h-15zM0 8h3v1h-3zM6 8h3v1h-3zM12 8h3v1h-3zM0 9h3v1h-3zM6 9h3v1h-3zM12 9h3v1h-3zM0 10h4v1h-4zM5 10h5v1h-5zM11 10h4v1h-4zM0 11h3v1h-3zM6 11h3v1h-3zM12 11h3v1h-3zM0 12h7v1h-7zM8 12h7v1h-7zM1 13h13v1h-13zM2 14h11v1h-11zM2 15h2v1h-2zM5 15h2v1h-2zM8 15h2v1h-2zM11 15h2v1h-2zM2 16h2v1h-2zM5 16h2v1h-2zM8 16h2v1h-2zM11 16h2v1h-2z" fill="#ffd400" stroke="none" shape-rendering="crispEdges"/><path d="M4 8h1v1h-1zM10 8h1v1h-1z" fill="#ff3ea5" stroke="none" shape-rendering="crispEdges"/></symbol>
   <symbol id="i-glitch" viewBox="0 0 8 8"><path d="M0 0h2v1h-2zM3 0h4v1h-4zM0 1h2v1h-2zM3 1h5v1h-5zM3 2h5v1h-5zM0 3h3v1h-3zM5 3h3v1h-3zM0 4h3v1h-3zM5 4h3v1h-3zM0 5h5v1h-5zM0 6h5v1h-5zM6 6h2v1h-2zM1 7h4v1h-4zM6 7h2v1h-2z" fill="currentColor" stroke="none" shape-rendering="crispEdges"/><path d="M3 3h2v1h-2zM3 4h1v1h-1z" fill="#fff" stroke="none"/><path d="M4 4h1v1h-1z" fill="#05060f" stroke="none"/></symbol>
   <symbol id="i-pixkey" viewBox="0 0 11 5"><path d="M1 0h3v1h-3zM0 1h2v1h-2zM3 1h2v1h-2zM0 2h1v1h-1zM4 2h7v1h-7zM0 3h2v1h-2zM3 3h2v1h-2zM7 3h1v1h-1zM9 3h1v1h-1zM1 4h3v1h-3zM7 4h1v1h-1zM9 4h1v1h-1z" fill="currentColor" stroke="none" shape-rendering="crispEdges"/></symbol>
@@ -790,21 +790,20 @@
 <div class="shell" id="app">
   <header class="top">
     <div class="brand">
-      <!-- A click makes the skull chomp; five quick ones break the vault open (web/src/app/Mascot.tsx) -->
-      <button id="mascot" aria-label="PacCrypt skull" style="flex:none"><svg width="34" height="34" aria-hidden="true" style="display:block"><use href="#i-logo"/></svg></button>
+      <!-- A click makes the skull look around and shake; the fifth quick one pops the lock open and decrypts the name (web/src/app/Mascot.tsx) -->
+      <button id="mascot" class="mascot" aria-label="PacCrypt skull"></button>
       <div style="min-width:0">
         <div id="logo" data-rui="ShinyText"></div>
         <div class="row" style="gap:6px;margin-top:5px"><span class="gbadge ver" data-rui="GradientBadge">v1.0.0 beta</span><span class="tiny dim">Rust + WASM</span></div>
       </div>
     </div>
-    <button class="ibtn" id="cmdBtn" title="Command palette (Ctrl K)" aria-label="Open command palette"><svg class="i"><use href="#i-cmd"/></svg></button>
     <button class="ibtn" id="bugBtn" title="Report a bug" aria-label="Report a bug"><svg class="i"><use href="#i-bug"/></svg></button>
-    <button class="ibtn" id="lockBtn" title="Lock now" aria-label="Lock now"><svg class="i"><use href="#i-lock"/></svg></button>
+    <button class="ibtn" id="lockBtn" title="Lock now (or press Esc three times)" aria-label="Lock now"><svg class="i"><use href="#i-lock"/></svg></button>
   </header>
   <div class="pwstrip">
     <span class="chip"><span class="avatar sm me" data-av>PF</span><span class="member-only">@pixelfox</span><span class="guest-only">Guest</span><span class="pwlogo member-only">PW</span></span>
     <!-- Reverse UI: CloudSyncing (re-implemented) -->
-    <span class="chip np" data-rui="CloudSyncing"><span class="csync" aria-hidden="true"><span class="cs-cloud"><i></i><i></i><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.6 1.6A3.2 3.2 0 0 0 7 18Z"/></svg></span><span class="cs-line"><b></b></span><span class="cs-dev"></span></span><span id="syncTxt">Synced · 3 devices</span></span>
+    <span class="chip np" data-rui="CloudSyncing"><span class="csync" aria-hidden="true"><span class="cs-cloud"><i></i><i></i><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.6 1.6A3.2 3.2 0 0 0 7 18Z"/></svg></span><span class="cs-line"><b></b></span><span class="cs-dev"></span></span><span class="syncTxt">Synced · 3 devices</span></span>
     <span class="chip np"><label>Unframed <span class="sw"><input type="checkbox" class="unf" aria-label="Unframed (guest mode)"/><span></span></span></label></span>
   </div>
 
@@ -856,7 +855,7 @@
           <div class="pinned">
             <button class="tile" style="--c:var(--yellow)" data-go="vault"><span class="ti">⏱</span>Codes</button>
             <button class="tile" style="--c:var(--cyan)" data-go="tools" data-tool="t-text"><span class="ti">🔐</span>Encrypt</button>
-            <button class="tile" style="--c:var(--magenta)" data-go="share"><span class="ti">💬</span>Chat</button>
+            <button class="tile" style="--c:var(--magenta)" data-go="share"><span class="ti"><svg class="i"><use href="#i-share"/></svg></span>Share</button>
             <button class="tile" style="--c:var(--green)" data-go="tools" data-tool="t-pass"><span class="ti">✨</span>Passwords</button>
           </div>
         </div>
@@ -905,10 +904,13 @@
       <!-- VAULT -->
       <section class="sec" id="s-vault">
         <div class="sechead"><h2 data-px="VAULT"></h2><p>Codes, logins, notes and keys. Patchwork only ever stores ciphertext.</p></div>
-        <div class="search"><svg class="i s"><use href="#i-search"/></svg><input placeholder="Search your vault" aria-label="Search vault"/></div>
+        <div class="search"><svg class="i s"><use href="#i-search"/></svg><input id="vaultSearch" placeholder="Search codes, logins, notes and keys" aria-label="Search vault"/></div>
         <div class="seg" id="vseg" style="margin-bottom:14px">
           <button class="on" data-pane="v-codes">Authenticator</button><button data-pane="v-logins">Logins</button><button data-pane="v-notes">Notes</button><button data-pane="v-keys">Keys</button>
         </div>
+
+        <!-- Results from the whole vault, whichever tab is open. Passwords and secrets are never searched. -->
+        <div class="glass card" id="vres" hidden><div class="hdr"><h3>Search results</h3><span class="dim" id="vresN"></span></div><div id="vresList"></div></div>
 
         <div class="vpane" id="v-codes">
           <div class="glass card y">
@@ -993,6 +995,9 @@
             <div class="sub" style="padding:14px;margin-top:14px">
               <div class="row between wrap" style="margin-bottom:8px"><b>@nullbyte</b><span class="tiny" style="color:var(--green)">safety number matched ✓</span></div>
               <div class="bubbles">
+                <button class="btn sm ghost older">Show older messages</button>
+                <div class="bub in plain">hey, is the jam build up yet?<div class="meta">🔓 Not encrypted · 9:10</div></div>
+                <div class="bub out plain">almost! where do I log in?<div class="meta">🔓 Not encrypted · 9:11</div></div>
                 <div class="bub in">Can you send me the jam server login?<div class="meta">🔒 decrypted on this device · 9:12</div></div>
                 <div class="bub out">Sure, sending it now. Delete after you copy it<div class="meta">🔒 sent as 1 chat message · 9:13</div></div>
                 <div class="bub in">Got it, thanks! Sending you the sprite pack now.<div class="meta">🔒 signature ok · 9:15</div></div>
@@ -1021,9 +1026,10 @@
             <div class="seg" id="psKind" style="margin-bottom:10px"><button class="on">File</button><button>Text</button></div>
             <div class="drop" style="padding:18px"><div class="e">📦</div><b>Drop a file or write a message</b><div class="tiny">contract-final.pdf · 812 KB selected</div></div>
             <div class="twocol" style="margin-top:12px">
-              <div><span class="label">Pickup password</span><input class="field" type="password" value="pickup-demo-1" aria-label="Pickup password"/></div>
-              <div><span class="label">Encryption password</span><input class="field" type="password" value="encrypt-demo-2" aria-label="Encryption password"/></div>
+              <div><span class="label">Pickup password</span><input class="field" type="password" value="pickup-demo-1" aria-label="Pickup password"/><div class="genrow"><button class="btn sm" data-gen>Generate</button><button class="btn sm" data-sdk="copy pickup password · clipboard clears in 30 s">Copy</button><button class="btn sm ghost" data-genopts aria-label="Password settings"><svg class="i s"><use href="#i-tune"/></svg></button></div></div>
+              <div><span class="label">Encryption password</span><input class="field" type="password" value="encrypt-demo-2" aria-label="Encryption password"/><div class="genrow"><button class="btn sm" data-gen>Generate</button><button class="btn sm" data-sdk="copy encryption password · clipboard clears in 30 s">Copy</button><button class="btn sm ghost" data-genopts aria-label="Password settings"><svg class="i s"><use href="#i-tune"/></svg></button></div></div>
             </div>
+            <div class="sub" id="psGen" style="margin-top:8px" hidden><div class="row between small"><span class="dim">Length</span><b>20</b></div><input type="range" min="8" max="64" value="20" aria-label="Length"/><div class="chk"><button class="on">a-z</button><button class="on">A-Z</button><button class="on">0-9</button><button class="on">!@#</button><button>No look-alikes</button></div></div>
             <div class="tiny dim" style="margin:6px 2px 0">The pickup password shows the details; the encryption password opens the contents. Send them through different channels.</div>
             <div class="set" style="border-top:0;margin-top:4px"><span class="e">🔑</span><div class="grow"><b>Require release code</b><span>Kept only in your cloud saves and needed to decrypt. You read it to them when they ask, or revoke the share first</span></div><label class="sw"><input type="checkbox" checked id="relSw"/><span></span></label></div>
             <div class="tiny guest-only" style="color:var(--orange);margin:0 2px 4px">Guest mode: release codes are kept in this browser only. Upgrade to keep them in your cloud saves.</div>
@@ -1103,6 +1109,7 @@
         <div class="sechead"><h2 data-px="TOOLS"></h2><p>Everything runs in WebAssembly on this device.</p></div>
         <div class="toolpick">
           <button class="tile" style="--c:var(--magenta)" data-jump="t-pass"><span class="ti">✨</span>Passwords</button>
+          <button class="tile" style="--c:var(--orange)" data-jump="t-code"><span class="ti">🔢</span>2FA code</button>
           <button class="tile" style="--c:var(--cyan)" data-jump="t-text"><span class="ti">🔐</span>Text</button>
           <button class="tile" style="--c:var(--green)" data-jump="t-files"><span class="ti">🗂️</span>Files</button>
           <button class="tile" style="--c:var(--yellow)" data-jump="t-arcade"><span class="ti">👾</span>Arcade</button>
@@ -1120,6 +1127,15 @@
             <button class="btn ghost" data-sdk='copy · clipboard clears in 30 s'>Copy</button>
             <button class="btn pri" data-sdk='pw.saves.save("vault") · added to Logins'>Save to vault</button>
           </div>
+        </div>
+
+        <!-- One-off code: nothing is saved (web/src/features/tools/QuickCode.tsx) -->
+        <div class="glass card" id="t-code">
+          <div class="hdr"><h3>Quick 2FA code</h3><span class="pill ok">never saved</span></div>
+          <div id="quickAsk"><div class="withbtns"><input class="field" id="quickSecret" placeholder="Secret or link" aria-label="Authenticator secret" autocomplete="off" style="padding-right:110px"/><span class="in"><button class="btn sm" id="quickStart">Get code</button></span></div>
+            <p class="small dim" style="margin:10px 0 0">Paste a secret or an otpauth:// link to see its code without adding it to your vault. The secret is forgotten when you clear it, leave Tools or lock.</p></div>
+          <div id="quickShow" hidden><div class="pw" id="quickCode">--- ---</div><div class="row between small dim" style="margin-top:10px"><span>Your one-off code</span><span id="quickLeft"></span></div>
+            <div class="row wrap" style="margin-top:14px"><button class="btn" data-sdk="copy code · clipboard clears in 30 s">Copy</button><button class="btn ghost" id="quickClear">Clear</button></div></div>
         </div>
 
         <div class="glass card encwrap" id="t-text">
@@ -1286,7 +1302,9 @@
         <h3 class="nick" style="color:var(--yellow);letter-spacing:.08em">Pixel Fox</h3>
         <div class="small dim member-only" style="margin-top:4px">@pixelfox · member since 2025-06-02</div>
         <div class="small dim guest-only" style="margin-top:4px">Guest · local profile</div>
-        <div class="row wrap" style="justify-content:center;margin-top:12px;gap:8px"><span class="pill ok">🔓 Unlocked</span><span class="pill vio" id="themePill">Arcade Pocket theme</span></div>
+        <div style="margin-top:12px"><span class="chip np" data-rui="CloudSyncing"><span class="csync" aria-hidden="true"><span class="cs-cloud"><i></i><i></i><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.6 1.6A3.2 3.2 0 0 0 7 18Z"/></svg></span><span class="cs-line"><b></b></span><span class="cs-dev"></span></span><span class="syncTxt">Synced · 3 devices</span></span></div>
+        <div class="row wrap" style="justify-content:center;margin-top:10px;gap:8px"><span class="pill ok">🔓 Unlocked</span><button class="pill" id="lockNow3" title="Lock now (or press Esc three times)">Lock now</button><span class="pill vio" id="themePill">Arcade Pocket theme</span></div>
+        <div class="row" style="justify-content:center;margin-top:10px"><span class="chip np"><label>Unframed <span class="sw"><input type="checkbox" class="unf" aria-label="Unframed (guest mode)"/><span></span></span></label></span></div>
       </div>
       <div class="glass card">
         <div class="hdr"><h3>Auto-lock</h3><button class="pill" id="lockNow2">Lock now</button></div>
@@ -1325,15 +1343,6 @@
   <button data-tab="tools"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-tools"/></svg>Tools</span></button>
   <button data-tab="me"><span class="ni"></span><span class="lbl"><svg class="i"><use href="#i-me"/></svg>Me</span></button>
 </nav>
-
-<!-- Reverse UI: CommandK (re-implemented) -->
-<div class="cmdk" id="cmdk" aria-hidden="true">
-  <div class="cmdbox" role="dialog" aria-label="Command palette" data-rui="CommandK">
-    <div class="cmdin"><svg class="i"><use href="#i-search"/></svg><input id="cmdIn" placeholder="Type a command or search…" aria-label="Command" autocomplete="off"/><kbd>ESC</kbd></div>
-    <ul class="cmdlist" id="cmdList" role="listbox"></ul>
-    <div class="cmdfoot"><span>↑↓ move</span><span>↵ run</span><span>esc close</span><span style="margin-left:auto;color:var(--yellow)">PACCRYPT</span></div>
-  </div>
-</div>
 
 <!-- Reverse UI: SMSAlert (re-implemented) — SDK-call notifications -->
 <div class="toasts" id="toasts" role="status" aria-live="polite" data-rui="SMSAlert"></div>
@@ -1536,6 +1545,14 @@ async function tick(){
 }
 tick();setInterval(tick,1000);
 
+/* One-off 2FA code */
+let quick='';
+async function quickTick(){if(!quick)return;const c=await totp(quick);if(!quick)return;$('#quickCode').textContent=c.slice(0,3)+' '+c.slice(3);$('#quickLeft').textContent='new code in '+(30-Math.floor(Date.now()/1000)%30)+'s'}
+function quickSet(v){quick=v;$('#quickSecret').value='';$('#quickAsk').hidden=!!v;$('#quickShow').hidden=!v;quickTick()}
+$('#quickStart').onclick=()=>{const v=$('#quickSecret').value,m=/[?&]secret=([^&]+)/i.exec(v);const k=(m?m[1]:v).replace(/\s/g,'');if(/^[a-z2-7]{8,}=*$/i.test(k))quickSet(k);else{$('#quickSecret').value='';toast('That isn\'t a secret or an otpauth:// link')}};
+$('#quickSecret').addEventListener('keydown',e=>{if(e.key==='Enter')$('#quickStart').click()});
+$('#quickClear').onclick=()=>quickSet('');setInterval(quickTick,1000);
+
 /* ===== Lock screen ===== */
 let pin='';
 const boxes=$$('#mfa .bx');
@@ -1555,7 +1572,7 @@ function unlock(how){
   addLog('unlock','Profile unlocked · '+how+' · MacBook',{method:how,device:'MacBook',slots:8});
   setTimeout(()=>{paintTimeline();ruiPaint()},60);
 }
-function lockApp(why){document.body.classList.add('locked');closeCmd();showView('vPass');window.scrollTo(0,0);toast(why||'Locked · keys zeroized from memory');setTimeout(ruiPaint,60)}
+function lockApp(why){quickSet('');document.body.classList.add('locked');showView('vPass');window.scrollTo(0,0);toast(why||'Locked · keys zeroized from memory');setTimeout(ruiPaint,60)}
 $$('[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 let deriving=false;
 function passUnlock(){
@@ -1577,7 +1594,23 @@ document.addEventListener('keydown',e=>{
 });
 $('#recBtn').onclick=()=>unlock('recovery key');
 $('#lockBtn').onclick=()=>lockApp();
-$('#lockNow2').onclick=()=>lockApp();
+$('#lockNow2').onclick=$('#lockNow3').onclick=()=>lockApp();
+
+/* Easter egg: the skull shakes harder with each click, and the fifth within 2 s opens it */
+(function(){
+  const m=$('#mascot'),cells=$('#i-logo path').getAttribute('d').split('z').filter(Boolean),row=c=>+/^M\d+ (\d+)/.exec(c)[1];
+  const part=(lo,hi)=>cells.filter(c=>row(c)>=lo&&row(c)<hi).map(c=>c+'z').join('');
+  let hits=[];const draw=h=>m.innerHTML=`<svg viewBox="-1 0 17 17" aria-hidden="true" class="${h?'shake':''}" style="--hard:${h||1}"><path class="shackle" d="${part(0,5)}"/><path d="${part(5,17)}"/><path class="eyes" d="M4 8h1v1h-1zM10 8h1v1h-1z"/></svg>`;
+  const name=t=>$('#logo').innerHTML=pixelText(t,{px:4,color:'url(#shine)'})+'<span class="sr">PacCrypt</span>';
+  draw(0);
+  m.onclick=()=>{
+    const now=Date.now();hits=[...hits.filter(t=>now-t<2000),now];draw(Math.min(hits.length,5));
+    if(hits.length<5||m.classList.contains('open'))return;
+    hits=[];toast('You cracked the lock! Good thing your real vault uses better ones.');if(RM)return;
+    m.classList.add('open');const L='ABCDEFGHJKLMNPQRSTUVWXYZ0123456789',spin=setInterval(()=>{const d=Math.floor(((Date.now()-now)/1900*1.4-.4)*8);name([...'PACCRYPT'].map((c,i)=>i<d?c:L[Math.random()*L.length|0]).join(''))},60);
+    setTimeout(()=>{clearInterval(spin);name('PACCRYPT');m.classList.remove('open')},2400);
+  };
+})();
 
 /* FingerprintScan: press and hold to fill the ring */
 (function(){
@@ -1624,14 +1657,32 @@ document.addEventListener('click',e=>{
 });
 $$('[data-jump]').forEach(b=>b.addEventListener('click',()=>jump(b.dataset.jump)));
 document.addEventListener('keydown',e=>{
-  if(document.body.classList.contains('locked')||$('#cmdk').classList.contains('on'))return;
+  if(document.body.classList.contains('locked'))return;
   if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
   const n=+e.key;if(n>=1&&n<=5)go(TABS[n-1]);
 });
 
 /* vault panes */
 function showPane(id){$$('.vpane').forEach(p=>p.hidden=p.id!==id);$$('#vseg button').forEach(b=>b.classList.toggle('on',b.dataset.pane===id));setTimeout(ruiPaint,40)}
-$('#vseg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showPane(b.dataset.pane)});
+$('#vseg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#vaultSearch').value='';searchVault();showPane(b.dataset.pane)}});
+
+/* one search for the whole vault */
+let paneBefore='v-codes';
+function searchVault(){
+  const q=$('#vaultSearch').value.trim().toLowerCase(),res=$('#vres'),was=!res.hidden;
+  if(!q){res.hidden=true;if(was)showPane(paneBefore);return}
+  if(!was)paneBefore=$('#vseg .on').dataset.pane;
+  $$('.vpane').forEach(p=>p.hidden=true);$$('#vseg button').forEach(b=>b.classList.remove('on'));res.hidden=false;
+  let n=0;const list=$('#vresList');list.innerHTML='';
+  for(const [name,sel,cls] of [['Codes','#totp .acct','totps'],['Logins','#logins > li','list'],['Notes','#v-notes .note','notes'],['Keys','#v-keys .list > li','list']]){
+    const hits=$$(sel).filter(e=>e.textContent.toLowerCase().includes(q));if(!hits.length)continue;n+=hits.length;
+    const l=document.createElement('div');l.className='label';l.textContent=name+' · '+hits.length;
+    const box=document.createElement(cls==='list'?'ul':'div');box.className=cls;box.append(...hits.map(h=>h.cloneNode(true)));list.append(l,box);
+  }
+  $('#vresN').textContent=n?n+' found':'Nothing found';
+}
+$('#vaultSearch').addEventListener('input',searchVault);
+$('#vresList').addEventListener('click',e=>{const b=e.target.closest('.acct');if(b)copyAcct(+b.dataset.i)});
 
 /* generic segmented controls */
 let autoMins=15,lockAt=0;
@@ -1677,6 +1728,9 @@ function genPw(){
 $('#len').addEventListener('input',e=>{$('#lenV').textContent=e.target.value;genPw()});
 $('#sets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.classList.toggle('on');genPw()});
 $('#regen').onclick=genPw;genPw();
+/* The same generator beside the PacShare passwords */
+$$('[data-gen]').forEach(b=>b.onclick=()=>{const f=b.closest('div').previousElementSibling,r=new Uint32Array(20),pool=SETS.a+SETS.A+SETS[9]+SETS['#'];crypto.getRandomValues(r);f.type='text';f.value=[...r].map(x=>pool[x%pool.length]).join('')});
+$$('[data-genopts]').forEach(b=>b.onclick=()=>{const g=$('#psGen');g.hidden=!g.hidden});
 
 /* Encrypt / decrypt text (TextScrambleEffect + RandomSequence) */
 const PLAIN='Meet at the arcade at 7. Bring the blue controller.';
@@ -1871,7 +1925,7 @@ const hr=new Date().getHours();$('#greetTime').textContent=hr<5?'Up late,':hr<12
 function setGuest(g){
   document.body.classList.toggle('guest',g);
   $$('.unf').forEach(c=>c.checked=g);
-  $('#syncTxt').textContent=g?'Saved on this device':'Synced · 3 devices';
+  $$('.syncTxt').forEach(e=>e.textContent=g?'Saved on this device':'Synced · 3 devices');
   $('#sideStore').textContent=g?'1.25 MB · localStorage':'1.25 MB of 16 MB';
   $('#storeTotal').textContent=g?'local only · not synced':'8 slots × 2 MB';
   paintNick();paintAvatars();setTimeout(ruiPaint,40);
@@ -1879,60 +1933,13 @@ function setGuest(g){
 }
 $$('.unf').forEach(c=>c.addEventListener('change',e=>setGuest(e.target.checked)));
 
-/* ===== CommandK palette ===== */
-const CMDS=[
-  {g:'Go to',e:'🏠',n:'Home',k:'1',run:()=>go('home')},
-  {g:'Go to',e:'🏦',n:'Vault',k:'2',run:()=>go('vault')},
-  {g:'Go to',e:'💬',n:'Share',k:'3',run:()=>go('share')},
-  {g:'Go to',e:'🧰',n:'Tools',k:'4',run:()=>go('tools')},
-  {g:'Go to',e:'👤',n:'Me',k:'5',run:()=>go('me')},
-  {g:'Actions',e:'⏱',n:'Copy GitHub code',run:()=>copyAcct(0)},
-  {g:'Actions',e:'🔐',n:'Encrypt text',run:()=>{go('tools');jump('t-text')}},
-  {g:'Actions',e:'✨',n:'Generate a password',run:()=>{go('tools');jump('t-pass');genPw()}},
-  {g:'Actions',e:'🔗',n:'Create a PacShare link',run:()=>{go('share');jump('pacshare')}},
-  {g:'Actions',e:'🔑',n:'Show release code · PS-4F2A',run:()=>{go('share');setTimeout(()=>showRelease('PS-4F2A'),120)}},
-  {g:'Actions',e:'🔒',n:'Send encrypted message to @nullbyte',run:()=>{go('share');setTimeout(()=>$('#compose').focus(),200)}},
-  {g:'Actions',e:'👾',n:'Play Bit Heist',run:()=>{go('tools');jump('t-arcade');toast('start game → pw.leaderboards.submitScore("pacman-high-score", score)')}},
-  {g:'Account',e:'💾',n:'Export backup',run:()=>toast('export pixelfox.pacbackup → pw.achievements.unlock("backup-made")')},
-  {g:'Account',e:'🧭',n:'Toggle guest mode (Unframed)',run:()=>setGuest(!document.body.classList.contains('guest'))},
-  {g:'Account',e:'🐞',n:'Report a bug',run:support},
-  {g:'Account',e:'🔐',n:'Lock now',run:()=>lockApp()},
-  {g:'Design',e:'🗺️',n:'Toggle Reverse UI component map',run:()=>toggleRui()},
-];
-let cmdSel=0,cmdRows=[];
-function renderCmd(){
-  const q=$('#cmdIn').value.trim().toLowerCase();
-  cmdRows=CMDS.filter(c=>!q||c.n.toLowerCase().includes(q)||c.g.toLowerCase().includes(q));
-  cmdSel=Math.min(cmdSel,Math.max(0,cmdRows.length-1));
-  let g='';
-  $('#cmdList').innerHTML=cmdRows.length?cmdRows.map((c,i)=>{const h=c.g!==g?`<li class="cg">${c.g}</li>`:'';g=c.g;return h+`<li class="ci ${i===cmdSel?'sel':''}" data-ci="${i}" role="option" aria-selected="${i===cmdSel}"><span class="ce">${c.e}</span><span>${c.n}</span>${c.k?`<kbd>${c.k}</kbd>`:''}</li>`}).join(''):'<li class="cg">No matches</li>';
-  const s=$('#cmdList .sel');if(s)s.scrollIntoView({block:'nearest'});
-}
-function openCmd(){if(document.body.classList.contains('locked')){toast('Unlock first · palette is disabled on the lock screen');return}
-  $('#cmdk').classList.add('on');$('#cmdk').setAttribute('aria-hidden','false');$('#cmdIn').value='';cmdSel=0;renderCmd();$('#cmdIn').focus();setTimeout(ruiPaint,40)}
-function closeCmd(){$('#cmdk').classList.remove('on');$('#cmdk').setAttribute('aria-hidden','true');setTimeout(ruiPaint,40)}
-function runCmd(i){const c=cmdRows[i];if(!c)return;closeCmd();toast('⌘K → '+c.n);c.run()}
-$('#cmdBtn').onclick=openCmd;
-$('#cmdIn').addEventListener('input',()=>{cmdSel=0;renderCmd()});
-$('#cmdList').addEventListener('click',e=>{const li=e.target.closest('[data-ci]');if(li)runCmd(+li.dataset.ci)});
-$('#cmdList').addEventListener('pointermove',e=>{const li=e.target.closest('[data-ci]');if(li&&+li.dataset.ci!==cmdSel){cmdSel=+li.dataset.ci;renderCmd()}});
-$('#cmdk').addEventListener('click',e=>{if(e.target.id==='cmdk')closeCmd()});
-document.addEventListener('keydown',e=>{
-  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#cmdk').classList.contains('on')?closeCmd():openCmd();return}
-  if(!$('#cmdk').classList.contains('on'))return;
-  if(e.key==='Escape'){e.preventDefault();closeCmd()}
-  else if(e.key==='ArrowDown'){e.preventDefault();cmdSel=(cmdSel+1)%Math.max(1,cmdRows.length);renderCmd()}
-  else if(e.key==='ArrowUp'){e.preventDefault();cmdSel=(cmdSel-1+cmdRows.length)%Math.max(1,cmdRows.length);renderCmd()}
-  else if(e.key==='Enter'){e.preventDefault();runCmd(cmdSel)}
-});
-
 /* ===== Reverse UI component map (design aid) ===== */
 const RUI_WHERE={
   GlowingOrb:'Lock screen · orb behind the avatar',ShinyText:'Pixel PACCRYPT logo (top bar + lock)',
   MultifactorAuthentication:'Lock screen · PIN boxes',FingerprintScan:'Lock screen · hold to unlock',
   BarsLoader:'Lock screen · deriving key',ShinyButton:'Unlock / Encrypt buttons',
-  CloudSyncing:'Top strip · Synced · 3 devices',NavigationIndicator:'Bottom tab bar / dock',
-  CommandK:'⌘K / Ctrl K palette',StackedCards:'Vault · authenticator deck',
+  CloudSyncing:'Profile card · top strip on small screens',NavigationIndicator:'Bottom tab bar / dock',
+  StackedCards:'Vault · authenticator deck',
   Radar:'Share · friends in PacCrypt',
   LinkPreview:'PacShare · #ps1 link preview',RainbowShineButton:'PacShare · Create link',
   TimelineProgress:'PacShare · recipient steps',InteractiveEnvelope:'PacShare · recipient step 2',
@@ -1968,7 +1975,6 @@ $('#ruiList').addEventListener('click',e=>{
   const els=$$(`[data-rui="${n}"]`);let el=els.find(x=>visible(x));
   if(!el&&!document.body.classList.contains('locked')){const src=els.find(x=>x.closest('.sec'));if(src){go(src.closest('.sec').id.slice(2));if(n==='TimelineProgress'||n==='InteractiveEnvelope')$('#psSeg [data-ps="ps-recv"]').click();el=src}}
   if(n==='SMSAlert'){toast('pw.saves.save("profile") · SMSAlert demo');return}
-  if(n==='CommandK'){openCmd();return}
   if(el)setTimeout(()=>{el.scrollIntoView({behavior:RM?'auto':'smooth',block:'center'});setTimeout(ruiPaint,450)},120);
   else toast(n+' lives on the '+(document.body.classList.contains('locked')?'app (unlock first)':'lock screen'));
 });
@@ -2000,12 +2006,15 @@ setInterval(ruiQ,700);
 }
 
 /* ===== Pixel icons: every pictograph in the mock is drawn with PacCrypt's own art (web/src/components/pix-art.ts) ===== */
-const PIXART={"box":["............","..########..",".#+++##+++#.","############","#++++##++++#","#++++##++++#","#++++++++++#","#++++++++++#","#+++++####+#","#++++++++++#","############","............"],"broom":["..........##",".........##.","........##..",".......##...","......##....","...####.....","..#++##.....",".#+++++#....","##+#+++#....","#+#++#+#....",".######.....","............"],"bug":["...#....#...","....#..#....","....####....","#..######..#",".##++##++##.","...++##++...","####+##+####","...++##++...",".##++##++##.","#..+####+..#","....####....","............"],"calendar":["..##....##..",".##########.",".##########.",".#++++++++#.",".#+#+##+#+#.",".#++++++++#.",".#+#+##+#+#.",".#++++++++#.",".#+#+##+++#.",".#++++++++#.",".##########.","............"],"chat":["............",".##########.",".#++++++++#.",".#+##++##+#.",".#+##++##+#.",".#++++++++#.",".##########.","...###......","...##.......","...#........","............","............"],"check":["............","............","..........##",".........###","........###.","##.....###..","###...###...",".###.###....","..#####.....","...###......","....#.......","............"],"clip":["....####....","...##..##...","..##....##..","..#..##..#..","..#.#..#.#..","..#.#..#.#..","..#.#..#.#..","..#.#..#.#..","..#.#..#.#..","....#..#.#..","....##..##..",".....####..."],"clock":["....####....",".....##.....","...######...","..#++++++#..",".#+++##+++#.",".#+++##+++#.",".#+++##+++#.",".#+++####+#.",".#++++++++#.","..#++++++#..","...######...","............"],"digits":["............",".#...##..##.","##..#..#...#",".#.....#.##.",".#....#....#","###..####.#.","............","++++++++++++","............","#.##.##.##.#","............","............"],"disk":["............",".#########..",".##++++#+##.",".##++++#+##.",".##++++++##.",".##########.",".##########.",".#++++++++#.",".#+######+#.",".#++++++++#.",".##########.","............"],"doc":[".#######....",".#++++###...",".#++++#+##..",".#++++####..",".#+++++++#..",".#+#####+#..",".#+++++++#..",".#+#####+#..",".#+++++++#..",".#+###+++#..",".#########..","............"],"dot":["............","............","............","............",".....##.....","....####....","....####....",".....##.....","............","............","............","............"],"down":[".....##.....",".....##.....",".....##.....",".....##.....","..########..","...######...","....####....",".....##.....","............",".##########.",".##########.","............"],"files":["............",".####.......",".#######....",".#++++######",".#++++++++##",".##########.",".#++++++++#.",".#++++++++#.",".#++++++++#.",".##########.","............","............"],"globe":["...######...","..#+#++#+#..",".#+#++++#+#.","#++#++++#++#","############","#++#++++#++#","#++#++++#++#","############",".#+#++++#+#.","..#+#++#+#..","...######...","............"],"home":[".....##.....","....####....","...##++##...","..##++++##..",".##++++++##.","##++++++++##",".#++++++++#.",".#++####++#.",".#++#..#++#.",".#++#..#++#.",".####..####.","............"],"image":["............","############","#++++++++++#","#+##+++++++#","#+##++++#++#","#++++++###+#","#++#++#####+","#+###+######","############","############","............","............"],"key":["............","............",".####.......","##++##......","#+..+#######","#+..+#++++##","##++##..#.#.",".####...#.#.","............","............","............","............"],"laptop":["............","..########..","..#++++++#..","..#+#++++#..","..#++#+++#..","..#+#++++#..","..#++++++#..","..########..","............","############",".##########.","............"],"left":["............",".......##...",".....####...","...######...",".########...",".########...","...######...",".....####...",".......##...","............","............","............"],"link":["............","............",".#####......","#+++++#.....","#+...+#####.","#+...#+++++#","#+++++#...+#",".#####+...+#",".....#+++++#","......#####.","............","............"],"lock":["............","...######...","..##....##..","..##....##..","..##....##..",".##########.",".####++####.",".####++####.",".####++####.",".#####+####.",".##########.","............"],"mail":["............","............","############","##++++++++##","#+#++++++#+#","#++##++##++#","#++++##++++#","#++++++++++#","#++++++++++#","############","............","............"],"music":["....#######.","....#######.","....#.....#.","....#.....#.","....#.....#.","....#.....#.","..###...###.",".####..####.",".####..####.","..##....##..","............","............"],"note":[".........##.","........#++#",".######.#++#",".#++++##++#.",".#+##+#++#..",".#+++#++#+#.",".#+#+###++#.",".#++++++++#.",".#+#####++#.",".#++++++++#.",".##########.","............"],"palette":["...######...",".##++++++##.",".#+##++##+#.","#++##++##++#","#++++++++++#","#+##+++++++#","#+##++####.#","#++++#......",".#+##+#.....",".##++++#....","...####.....","............"],"phone":["...######...","...#++++#...","...######...","...#++++#...","...#++++#...","...#++++#...","...#++++#...","...#++++#...","...######...","...##++##...","...######...","............"],"pin":["...######...","....#++#....","....#++#....","....#++#....","...#++++#...","..########..",".....##.....",".....##.....",".....##.....",".....#......","............","............"],"receipt":[".##########.",".#++++++++#.",".#+######+#.",".#++++++++#.",".#+######+#.",".#++++++++#.",".#+###++#+#.",".#++++++++#.",".#++++++++#.",".##.##.##.#.",".#...#..#...","............"],"right":["............","...##.......","...####.....","...######...","...########.","...########.","...######...","...####.....","...##.......","............","............","............"],"scroll":["..#########.",".#+#+++++#+#",".#+#+++++###",".###+###+#..","...#+++++#..","...#+###+#..","...#+++++#..",".########+#.",".#+++++++##.","..########..","............","............"],"spark":["....#.......","....#.......","...###......",".#######..#.","...###...###","....#.....#.","....#.......","........#...","...+...###..","..+++.#####.","...+...###..","........#..."],"tablet":["............",".##########.",".#++++++++#.",".#++++++++#.",".#++++++++#.",".#++++++++#.",".#++++++++#.",".#++++++++#.",".##########.",".####++####.",".##########.","............"],"tools":["............","...######...","...#....#...","############","#++++++++++#","#++++++++++#","####.##.####","#++#.##.#++#","#++######++#","#++++++++++#","############","............"],"trash":["....####....",".##########.","............",".##########.",".#+#+##+#+#.",".#+#+##+#+#.",".#+#+##+#+#.",".#+#+##+#+#.",".#+#+##+#+#.",".#++++++++#.","..########..","............"],"trophy":["..########..","###++++++###","#.#++++++#.#","#.#++++++#.#",".##++++++##.","..##++++##..","...######...",".....##.....",".....##.....","...######...","..########..","............"],"unlock":["...######...","..##....##..","..##........","..##........","..##........",".##########.",".####++####.",".####++####.",".####++####.",".#####+####.",".##########.","............"],"up":[".....##.....","....####....","...######...","..########..",".....##.....",".....##.....",".....##.....",".....##.....","............",".##########.",".##########.","............"],"user":["....####....","...######...","...#+##+#...","...######...","...######...","....####....","..########..",".##########.",".##++##++##.",".##+++++###.",".##########.","............"],"vault":["############","#++++++++++#","#+++####+++#","#++##..##++#","#+##.##.##+#","#+#.####.#+#","#+#.####.#+#","#+##.##.##+#","#++##..##++#","#+++####+++#","############",".##......##."],"warn":[".....##.....",".....##.....","....####....","....#++#....","...##++##...","...#+##+#...","..##+##+##..","..#++##++#..",".##++++++##.",".#+++##+++#.","############","............"]};
+const PIXART={"box":["............","..########..",".#+++##+++#.","############","#++++##++++#","#++++##++++#","#++++++++++#","#++++++++++#","#+++++####+#","#++++++++++#","############","............"],"broom":["..........##",".........##.","........##..",".......##...","......##....","...####.....","..#++##.....",".#+++++#....","##+#+++#....","#+#++#+#....",".######.....","............"],"calendar":["..##....##..",".##########.",".##########.",".#++++++++#.",".#+#+##+#+#.",".#++++++++#.",".#+#+##+#+#.",".#++++++++#.",".#+#+##+++#.",".#++++++++#.",".##########.","............"],"chat":["............",".##########.",".#++++++++#.",".#+##++##+#.",".#+##++##+#.",".#++++++++#.",".##########.","...###......","...##.......","...#........","............","............"],"check":["............","............","..........##",".........###","........###.","##.....###..","###...###...",".###.###....","..#####.....","...###......","....#.......","............"],"clip":["....####....","...##..##...","..##....##..","..#..##..#..","..#.#..#.#..","..#.#..#.#..","..#.#..#.#..","..#.#..#.#..","..#.#..#.#..","....#..#.#..","....##..##..",".....####..."],"clock":["....####....",".....##.....","...######...","..#++++++#..",".#+++##+++#.",".#+++##+++#.",".#+++##+++#.",".#+++####+#.",".#++++++++#.","..#++++++#..","...######...","............"],"digits":["............",".#...##..##.","##..#..#...#",".#.....#.##.",".#....#....#","###..####.#.","............","++++++++++++","............","#.##.##.##.#","............","............"],"disk":["............",".#########..",".##++++#+##.",".##++++#+##.",".##++++++##.",".##########.",".##########.",".#++++++++#.",".#+######+#.",".#++++++++#.",".##########.","............"],"doc":[".#######....",".#++++###...",".#++++#+##..",".#++++####..",".#+++++++#..",".#+#####+#..",".#+++++++#..",".#+#####+#..",".#+++++++#..",".#+###+++#..",".#########..","............"],"dot":["............","............","............","............",".....##.....","....####....","....####....",".....##.....","............","............","............","............"],"down":[".....##.....",".....##.....",".....##.....",".....##.....","..########..","...######...","....####....",".....##.....","............",".##########.",".##########.","............"],"files":["............",".####.......",".#######....",".#++++######",".#++++++++##",".##########.",".#++++++++#.",".#++++++++#.",".#++++++++#.",".##########.","............","............"],"globe":["...######...","..#+#++#+#..",".#+#++++#+#.","#++#++++#++#","############","#++#++++#++#","#++#++++#++#","############",".#+#++++#+#.","..#+#++#+#..","...######...","............"],"image":["............","############","#++++++++++#","#+##+++++++#","#+##++++#++#","#++++++###+#","#++#++#####+","#+###+######","############","############","............","............"],"key":["............","............",".####.......","##++##......","#+..+#######","#+..+#++++##","##++##..#.#.",".####...#.#.","............","............","............","............"],"laptop":["............","..########..","..#++++++#..","..#+#++++#..","..#++#+++#..","..#+#++++#..","..#++++++#..","..########..","............","############",".##########.","............"],"left":["............",".......##...",".....####...","...######...",".########...",".########...","...######...",".....####...",".......##...","............","............","............"],"link":["............","............",".#####......","#+++++#.....","#+...+#####.","#+...#+++++#","#+++++#...+#",".#####+...+#",".....#+++++#","......#####.","............","............"],"mail":["............","............","############","##++++++++##","#+#++++++#+#","#++##++##++#","#++++##++++#","#++++++++++#","#++++++++++#","############","............","............"],"music":["....#######.","....#######.","....#.....#.","....#.....#.","....#.....#.","....#.....#.","..###...###.",".####..####.",".####..####.","..##....##..","............","............"],"note":[".........##.","........#++#",".######.#++#",".#++++##++#.",".#+##+#++#..",".#+++#++#+#.",".#+#+###++#.",".#++++++++#.",".#+#####++#.",".#++++++++#.",".##########.","............"],"palette":["...######...",".##++++++##.",".#+##++##+#.","#++##++##++#","#++++++++++#","#+##+++++++#","#+##++####.#","#++++#......",".#+##+#.....",".##++++#....","...####.....","............"],"phone":["...######...","...#++++#...","...######...","...#++++#...","...#++++#...","...#++++#...","...#++++#...","...#++++#...","...######...","...##++##...","...######...","............"],"pin":["...######...","....#++#....","....#++#....","....#++#....","...#++++#...","..########..",".....##.....",".....##.....",".....##.....",".....#......","............","............"],"receipt":[".##########.",".#++++++++#.",".#+######+#.",".#++++++++#.",".#+######+#.",".#++++++++#.",".#+###++#+#.",".#++++++++#.",".#++++++++#.",".##.##.##.#.",".#...#..#...","............"],"right":["............","...##.......","...####.....","...######...","...########.","...########.","...######...","...####.....","...##.......","............","............","............"],"scroll":["..#########.",".#+#+++++#+#",".#+#+++++###",".###+###+#..","...#+++++#..","...#+###+#..","...#+++++#..",".########+#.",".#+++++++##.","..########..","............","............"],"spark":["....#.......","....#.......","...###......",".#######..#.","...###...###","....#.....#.","....#.......","........#...","...+...###..","..+++.#####.","...+...###..","........#..."],"tablet":["............",".##########.",".#++++++++#.",".#++++++++#.",".#++++++++#.",".#++++++++#.",".#++++++++#.",".#++++++++#.",".##########.",".####++####.",".##########.","............"],"trash":["....####....",".##########.","............",".##########.",".#+#+##+#+#.",".#+#+##+#+#.",".#+#+##+#+#.",".#+#+##+#+#.",".#+#+##+#+#.",".#++++++++#.","..########..","............"],"trophy":["..########..","###++++++###","#.#++++++#.#","#.#++++++#.#",".##++++++##.","..##++++##..","...######...",".....##.....",".....##.....","...######...","..########..","............"],"up":[".....##.....","....####....","...######...","..########..",".....##.....",".....##.....",".....##.....",".....##.....","............",".##########.",".##########.","............"],"warn":[".....##.....",".....##.....","....####....","....#++#....","...##++##...","...#+##+#...","..##+##+##..","..#++##++#..",".##++++++##.",".#+++##+++#.","############","............"]};
 const FACEART={"🦊":["O..........O","OO........OO","OPO......OPO","OOOOOOOOOOOO","OOOOOOOOOOOO","OOKOOOOOOKOO","OOKOOOOOOKOO","WWOOOOOOOOWW","WWWOOOOOOWWW",".WWWWKKWWWW.","..WWWKKWWW..","....WWWW...."],"👾":["GGG.GGGGGG..","GGG.GGGGGGG.","GGG.GGGGGGG.","....GGGGGGG.","GGGGWWWWGGGG","GGGGWWWWGGGG","GGGGWKKWGGGG","GGGGWKKWGGGG","GGGGGGG.....","GGGGGGG.GGG.","GGGGGGG.GGG.",".GGGGGG.GGG."],"🍒":[".......LLLL.","......LLLL..",".....LL.....","....L..L....","...L....L...","..RR....L...",".RRRR..RRRR.","RWRRRRRWRRRR","RRRRRRRRRRRR","RRRRRRRRRRRR",".RRRR.RRRRR.",".......RRR.."],"👻":["..WWWWWWWW..",".WWWWWWWWWW.","WWWWWWWWWWWW","WWWWWWWWWWWW","WKKKWWWWKKKW","WKMKWWWWKMKW","WKKKWWWWKKKW","WWWWWKKWWWWW",".WWWWWWWWWW.","..WWWWWWWW..","..WKWKKWKW..","..WKWKKWKW.."],"🐙":["...MMMMMM...","..MMMMMMMM..",".MMMMMMMMMM.",".MMMMMMMMMM.",".MWWMMMMWWM.",".MWKMMMMKWM.",".MMMMMMMMMM.",".MMMMKKMMMM.","MMMMMMMMMMMM","M.MM.MM.MM.M","M.M..MM..M.M",".MM.MM.M.MM."],"🛸":["............","....CCCC....","...CWCCCC...","...CCCCCC...","..CCCCCCCC..",".SSSSSSSSSS.","SSSSSSSSSSSS","SYYSSYYSSYYS",".SSSSSSSSSS.","...SSSSSS...","...Y.YY.Y...","..Y..YY..Y.."]};
 const FACECOL={"O":"#ff8a3d","P":"#ff3ea5","W":"#f4f7ff","K":"#05060f","G":"#39ff88","R":"#ff4d5e","L":"#39d27a","M":"#ff3ea5","C":"#22f3ff","S":"#8f9bd0","Y":"#ffd400"};
-const PIXOF={"🔒":"lock","🔐":"lock","🔓":"unlock","🔑":"key","🗝":"key","⏱":"clock","⏲":"clock","💬":"chat","✨":"spark","🗂":"files","✎":"note","💾":"disk","📦":"box","✉":"mail","💻":"laptop","📱":"phone","📟":"tablet","🏠":"home","🏦":"vault","🧰":"tools","👤":"user","🐞":"bug","🔗":"link","🏆":"trophy","🖼":"image","🎵":"music","📄":"doc","🎨":"palette","🔢":"digits","🧾":"receipt","📜":"scroll","🧹":"broom","🗑":"trash","📅":"calendar","✅":"check","✓":"check","🌐":"globe","🧭":"globe","🗺":"globe","📌":"pin","📎":"clip","⬇":"down","⬆":"up","◀":"left","▶":"right","●":"dot","⚠":"warn"};
+const PIXOF={"🔒":"lock","🔐":"lock","🔓":"unlock","🔑":"key","🗝":"key","⏱":"clock","⏲":"clock","💬":"chat","✨":"spark","🗂":"files","✎":"note","💾":"disk","📦":"box","✉":"mail","💻":"laptop","📱":"phone","📟":"tablet","🏠":"home","🏦":"vault","🧰":"tools","👤":"me","🐞":"bug","🔗":"link","🏆":"trophy","🖼":"image","🎵":"music","📄":"doc","🎨":"palette","🔢":"digits","🧾":"receipt","📜":"scroll","🧹":"broom","🗑":"trash","📅":"calendar","✅":"check","✓":"check","🌐":"globe","🧭":"globe","🗺":"globe","📌":"pin","📎":"clip","⬇":"down","⬆":"up","◀":"left","▶":"right","●":"dot","⚠":"warn"};
 const PIXRE=new RegExp('('+[...Object.keys(FACEART),...Object.keys(PIXOF)].join('|')+')\\uFE0F?','u');
+/* Things with an icon in the nav bar or header use that line icon everywhere (web/src/components/Pix.tsx). */
+const LINEICON=['home','vault','share','tools','me','lock','unlock','bug','search','shield'];
 function pixSvg(e){
+  if(LINEICON.includes(PIXOF[e])){const t=document.createElement('template');t.innerHTML=`<svg class="i s" aria-hidden="true"><use href="#i-${PIXOF[e]}"/></svg>`;return t.content.firstChild}
   const face=FACEART[e],rows=face||PIXART[PIXOF[e]],d={};
   rows.forEach((r,y)=>{for(const m of r.matchAll(/([^.])\1*/g))d[m[1]]=(d[m[1]]||'')+`M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`});
   const t=document.createElement('template');

@@ -1,49 +1,30 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { deleteItem, logActivity, putItem, reveal, useProfile, type Item } from '../../account/profile';
 import { EmptyState } from '../../components/EmptyState';
 import { HoldButton } from '../../components/HoldButton';
 import { copyText } from '../../app/clipboard';
 import { describeError } from '../../crypto/rpc';
 import { toast } from '../../state/toasts';
-import { Icon } from '../../app/Sprite';
-import { makePassword } from '../passwords/generator';
+import { PasswordField, usePasswordField } from '../passwords/PasswordField';
 import { GeneratorOptions } from '../passwords/GeneratorOptions';
 import { colorFor } from './codes';
 import { ImportFile } from './ImportFile';
+import { clearOpen, peekOpen } from './open';
 import { hasPendingPassword, takePendingPassword } from './pending';
 
 function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) {
   const name = useRef<HTMLInputElement | null>(null);
   const user = useRef<HTMLInputElement | null>(null);
   const url = useRef<HTMLInputElement | null>(null);
-  const pass = useRef<HTMLInputElement | null>(null);
   const note = useRef<HTMLTextAreaElement | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [fromGen] = useState(() => (item ? null : takePendingPassword()));
-  /** The last generated password put in the field. */
-  const made = useRef(fromGen);
-  const [visible, setVisible] = useState(false);
+  const password = usePasswordField(fromGen);
   const [settings, setSettings] = useState(false);
-  const isMade = () => !!made.current && pass.current?.value === made.current;
-  const turn = useRef(0);
-  const generate = async () => {
-    const mine = ++turn.current;
-    try {
-      const pw = await makePassword();
-      if (mine !== turn.current || !pass.current) return;
-      pass.current.value = made.current = pw;
-      setVisible(true);
-      setErr(null);
-    } catch (e) {
-      setErr(describeError(e));
-    }
-  };
   const save = async () => {
     const n = name.current?.value.trim() ?? '';
     if (!n) return setErr('Give the login a name.');
-    const pw = pass.current?.value ?? '';
-    const generated = isMade();
-    if (pass.current) pass.current.value = '';
+    const { value: pw, generated } = password.take();
     try {
       await putItem('vault', {
         ...(item ? { id: item.id, created: item.created } : {}),
@@ -89,40 +70,20 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
           autoComplete="off"
           defaultValue={String(item?.username ?? '')}
         />
-        <div className="withbtns two wide">
-          <input
-            ref={pass}
-            className="field"
+        <div className="wide">
+          <PasswordField
+            field={password}
             id="loginPass"
-            type={visible ? 'text' : 'password'}
+            label="Password"
             placeholder={item?.password ? 'New password (optional)' : 'Password'}
-            aria-label="Password"
-            autoComplete="off"
-            spellCheck={false}
-            defaultValue={fromGen ?? ''}
-            onChange={(e) => e.target.value !== made.current && setVisible(false)}
+            settings={settings}
+            onSettings={() => setSettings(!settings)}
           />
-          <span className="in">
-            <button className="btn sm" id="loginGen" onClick={() => void generate()}>
-              Generate
-            </button>
-            <button
-              className="btn sm ghost sq"
-              id="loginGenOpts"
-              data-tip="Password settings"
-              aria-label="Password settings"
-              aria-expanded={settings}
-              onClick={() => setSettings(!settings)}
-            >
-              <Icon id="sliders" small />
-            </button>
-          </span>
         </div>
       </div>
       {settings && (
         <div className="sub" style={{ padding: 12, marginTop: 8 }} id="loginGenPanel">
-          {/* Only a generated password is replaced, never one that was typed. */}
-          <GeneratorOptions onChange={() => isMade() && void generate()} />
+          <GeneratorOptions onChange={password.refresh} />
         </div>
       )}
       {fromGen && <p className="tiny dim">Filled in from the password generator.</p>}
@@ -164,7 +125,7 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
   );
 }
 
-function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
+export function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
   const [shown, setShown] = useState<string | null>(null);
   const n = String(it.name ?? 'Login');
   const user = String(it.username ?? '');
@@ -246,25 +207,22 @@ function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
   );
 }
 
-export function Logins({ q }: { q: string }) {
+export function Logins() {
   const vault = useProfile((s) => s.items.vault);
   const [editing, setEditing] = useState<Item | 'new' | 'import' | null>(() =>
-    hasPendingPassword() ? 'new' : null,
+    hasPendingPassword() ? 'new' : (vault.find((i) => i.id === peekOpen()) ?? null),
   );
+  useEffect(() => {
+    clearOpen();
+  }, []);
   const editId = editing && typeof editing === 'object' ? editing.id : null;
-  const all = vault.filter((i) => i.type === 'login');
-  const items = all.filter(
-    (i) =>
-      !q ||
-      i.id === editId ||
-      `${String(i.name)} ${String(i.username ?? '')} ${String(i.url ?? '')}`.toLowerCase().includes(q),
-  );
+  const items = vault.filter((i) => i.type === 'login');
   return (
     <div className="glass card">
       <div className="hdr">
         <h3>Saved logins</h3>
         {/* An empty list has its own buttons, and an open form needs none. */}
-        {all.length > 0 && !editing && (
+        {items.length > 0 && !editing && (
           <div className="row" style={{ gap: 6 }}>
             <button className="pill" id="loginNew" onClick={() => setEditing('new')}>
               + Add
@@ -277,7 +235,7 @@ export function Logins({ q }: { q: string }) {
       </div>
       {editing === 'import' && <ImportFile onDone={() => setEditing(null)} />}
       {editing === 'new' && <LoginForm item={null} onDone={() => setEditing(null)} />}
-      {!all.length && !editing && (
+      {!items.length && !editing && (
         <EmptyState
           icon="key"
           title="No logins yet"
@@ -291,9 +249,6 @@ export function Logins({ q }: { q: string }) {
         >
           Keep usernames and passwords here, or save one straight from the password generator.
         </EmptyState>
-      )}
-      {all.length > 0 && !items.length && !editing && (
-        <p className="small dim">No logins match your search.</p>
       )}
       <ul className="list" id="logins">
         {items.map((it) =>

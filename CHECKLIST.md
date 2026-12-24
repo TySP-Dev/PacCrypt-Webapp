@@ -67,11 +67,11 @@ The phased build checklist for PacCrypt: a React front end over a Rust/WASM core
 - [x] Arcade Pocket shell from mock 7: lock screen, Home / Vault / Share / Tools / Me, bottom tab bar on phones, floating dock + 3 columns at 1120px and up
 - [x] Design tokens in `web/src/theme/`: palette, radii, easing, glass, maze grid and scanlines (PLAN §9). `arcade.css` is mock 7's stylesheet; `app.css` holds the React additions
 - [x] `<PixelText>` component: the 5×7 pixel font (A–Z, 0–9) drawn as SVG
-- [x] Keyboard: ⌘K / Ctrl+K palette, keys 1–5 for tabs
+- [x] Keyboard: keys 1–5 for tabs, Esc three times to lock (the command palette was removed before 1.0)
 - [x] Typed `web/src/patchwork/` wrapper: `ready`, `player`, `saves`, `settings`, `support`, error-code mapping, retry with backoff for `rate_limited` and `busy`
 - [x] Framed, unframed (`unavailable` → local fallback) and direct-play detection. A different account in `player.onChange` locks the app
 - [x] Player chip, sync indicator, and Report a bug (`pw.support.open`)
-- [x] The mock 7 component map (PLAN §9) as **our own re-implementations** in `web/src/components/rui/`, tagged `data-rui`, starting with the shell: ShinyText, CloudSyncing, NavigationIndicator, CommandK, SMSAlert, GradientBadge, ShinyButton, TextScrambleEffect, RandomSequence, BarsLoader, GlowingOrb
+- [x] The mock 7 component map (PLAN §9) as **our own re-implementations** in `web/src/components/rui/`, tagged `data-rui`, starting with the shell: ShinyText, CloudSyncing, NavigationIndicator, SMSAlert, GradientBadge, ShinyButton, TextScrambleEffect, RandomSequence, BarsLoader, GlowingOrb
 - [ ] ⛔ Swap in the licensed `@reverse-ui/react` components where they fit (blocked on B5)
 - [x] No `<form>` submits (click and Enter handlers only), no `alert`/`confirm`/`prompt`, decrypted text never rendered as HTML (enforced by ESLint)
 - [x] Encrypt and Decrypt tool wired to the worker
@@ -196,6 +196,7 @@ The phased build checklist for PacCrypt: a React front end over a Rust/WASM core
 - [x] Security review of the key handling, envelopes and the PacShare and chat formats. An independent review found 9 issues; the fixes are listed in [SECURITY.md](SECURITY.md). Re-keying on passphrase change, new code and revoke; previous DKs kept for interrupted re-keys; read-only unreadable slots; permanent vault and contacts tombstones; the transfer race; offer validation; replayed key cards; reveal and put guards; KDF caps. Still open: a per-slot rollback high-water mark
 - [x] Smoke, feature, cyber, security and UI audit suites (`web/e2e/{smoke-all,features,cyber,security,ui-audit}.spec.ts`, `crates/paccrypt-core/tests/attacks.rs`). The bugs they found are fixed; the security ones are listed in [SECURITY.md](SECURITY.md)
 - [x] Polish before 1.0: uniform header buttons, new share icon, generator first in Tools with **Fill**, generator in the login form, starred Quick codes, the skull easter egg (`web/e2e/polish.spec.ts`)
+- [x] Review round before 1.0 (`web/e2e/round.spec.ts`): one search for the whole vault, the generator beside PacShare's passwords, one-off 2FA codes in Tools, normal messages in the chat marked as not encrypted, lock and sync in the profile card on wide screens, one icon per thing, a new easter egg, no command palette
 - [ ] **You:** look through the whole app. If nothing needs changing, go to v1.0.0: set the version in `web/package.json` and `Cargo.toml`, drop the beta note from README, let the workflow accept a version without `-beta`, then tag
 - [x] Reviewer notes for Patchwork: password fields, clipboard use, E2EE chat ([REVIEWER-NOTES.md](REVIEWER-NOTES.md)). The dist guard now fails on `alert`/`confirm`/`prompt`/`window.open`/`eval`/`new Function`/`document.cookie`
 - [x] Final `patchwork.json` with settings, boards, achievements and save schema, validated against the SDK 2.7 rules by `web/scripts/manifest.mjs` on every build

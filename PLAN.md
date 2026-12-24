@@ -28,7 +28,7 @@ These come from [`PatchworkDOCS/api/`](PatchworkDOCS/api/) (SDK 2.7.1). Each one
     - AES-CBC: `salt‖iv‖ct‖hmac(32)`
     - XChaCha: `salt‖nonce(24)‖ct‖tag`
 - **File encryption and decryption** in single and bulk modes, handled in a web worker, with drag & drop.
-- **Password generator** with length and character sets, in Tools and in the vault's login form. It can fill the encrypt fields (§5.6).
+- **Password generator** with length and character sets, in Tools, in the vault's login form and beside PacShare's two passwords. It can fill the encrypt fields (§5.6).
 - **RSA key management:** generate, import and export PEM keys, and store them in the vault.
 - **Arcade: Bit Heist**, PacCrypt's own maze-chase game (a key collecting bits, glitches guarding the vault) with a leaderboard. The maze and sprites are original.
 
@@ -39,6 +39,7 @@ These come from [`PatchworkDOCS/api/`](PatchworkDOCS/api/) (SDK 2.7.1). Each one
   - Live countdown and one-tap copy.
   - Generates a new secret and draws its QR code in-app, so a PacCrypt secret can be added to any authenticator.
   - Keeps multiple saved accounts, with search and labels.
+  - A one-off code in Tools, from a pasted secret or `otpauth://` link, that is never saved (§5.6).
 - **👤 Encrypted PacCrypt profile tied to the Patchwork account**
   - Every player gets a personal profile: home screen, chosen design, presets, pinned tools and drafts.
   - It is encrypted with a key that **combines a random account key kept in the account's private save slot with the user's passphrase**, and is bound to the account's username. It syncs to every device. Design in §5.
@@ -186,7 +187,9 @@ Every slot uses the same envelope: `{ v, kind, rev, nonce, ct }`. That lets `pat
 
 - **Personal home:** "Welcome back, *displayName*" with the Patchwork avatar, pinned tools, recent activity, **continue where you left off** (encrypted drafts), and the sync state per device.
 - **Personal look:** PacCrypt ships the **Arcade Pocket** design (mock 7). Accent colour, density and reduced motion are personal settings that sync. The profile already stores a theme id, so alternate themes can come later.
-- **Secure notes and snippets**, plus **saved logins**: the password generator can save straight into the vault, and the login form can generate a password itself. Tools and the vault share one generator, whose options (never a password) are the profile field `passwordOptions`. **Fill** puts the generated password into the encrypt text and files fields.
+- **Secure notes and snippets**, plus **saved logins**: the password generator can save straight into the vault, and the login form can generate a password itself. PacShare's pickup and encryption passwords have it too: a finished share offers to copy the generated ones, which are kept in memory only, until a new share, leaving the tab or a lock. They all share one generator, whose options (never a password) are the profile field `passwordOptions`. **Fill** puts the generated password into the encrypt text and files fields.
+- **Vault search** covers codes, logins, notes and keys at once, from any vault tab (`features/vault/search.ts`). It looks at names, usernames, websites, notes and tags, never at passwords or secrets, which stay in WASM.
+- **Quick 2FA code** in Tools: the pasted secret goes straight to a WASM handle (`totp_open`). The handle is dropped on Clear, on leaving Tools and on lock, and nothing is written to any slot.
 - **Quick codes:** the desktop side panel shows up to 4 starred codes, or the 4 newest when none are starred. The starred ids are the profile field `quickCodes`.
 - **Import** from other password managers and authenticator apps: CSV with a header row, Bitwarden JSON, unencrypted Aegis, 2FAS, andOTP and Raivo exports, or a list of `otpauth://` links. The file is parsed in WASM (`import.rs`), which shows JS names only and saves nothing until the player confirms. Duplicates are skipped, and an import that doesn't fit the slot changes nothing. Zip and 1PUX files, encrypted exports and Google Authenticator transfer codes are refused with advice.
 - **Presets:** encryption presets (for example "Work: XChaCha20 + strong KDF") and password presets.
@@ -238,9 +241,14 @@ These come from the SDK docs, "Social" and "Multiplayer":
 - **Chunking:** each chunk is one chat message, `PCMSG1.<msg_id>.<i>/<n>.<base64url>`. The header is about 28 characters, which leaves ~350 bytes per chunk. A one-chunk message holds about 200 bytes of compressed text. The default cap is 8 chunks (~2.5 KB compressed), set by the `chatMaxChunks` setting.
 - **Inbox:**
   - New messages arrive through `pw.chat.onMessage`; older ones come from `pw.chat.history`.
+  - Patchwork returns 50 messages at a time. **Show older messages** loads the page before, and an encrypted message split across two pages still joins up.
   - PacCrypt collects the `PCMSG1` and `PCKEY1` lines, puts the chunks back together, checks the signature, decrypts, and removes duplicates by `msg_id`.
   - Decrypted text is always shown **as text, never as HTML**.
   - In the Patchwork chat dock, these messages appear as their raw `PCMSG1…` lines.
+- **Normal messages:**
+  - Every other line in the conversation is shown in the same timeline with a dashed border and a **Not encrypted** label, so it can't pass for an encrypted one whatever its text says. This includes chats with friends who have no PacCrypt key.
+  - A message that was removed, is waiting for a moderator, or holds only a card says so.
+  - They are read only: PacCrypt always sends encrypted. They are shown as text, stay in memory, are cleared on lock, and don't trigger a PacCrypt notification, because Patchwork already sends one.
 
 ### 6.4 Encrypted files
 
@@ -404,8 +412,10 @@ PacCrypt/
   - The lock screen comes first, then the Home, Vault, Share, Tools and Me tabs.
   - **Phones:** a bottom tab bar.
   - **1120px and up:** a floating dock and three columns: quick codes, contacts and notes on the left, the app in the centre, and profile, auto-lock, sync, waiting shares and achievements on the right.
-  - Keyboard: ⌘K / Ctrl+K opens the command palette, and keys 1–5 switch tabs.
-  - **Easter egg:** a click on the skull logo makes it chomp, and five quick clicks break the vault open (`Mascot.tsx`). Reduced motion gets only the message.
+  - **Header:** at 1120px and up it holds only the logo and the bug button, because the profile card shows the player, the sync status and **Lock now**. Below that, the lock button and the player and sync chips are in the header (`app/useWide.ts`).
+  - Keyboard: keys 1–5 switch tabs, and Esc three times locks.
+  - **Icons:** anything with an icon in the navigation or header uses that line icon everywhere (`LINE` in `components/Pix.tsx`). Everything else is pixel art.
+  - **Easter egg:** a click on the skull logo makes it look around and shake, harder each time. The fifth quick click pops the lock open while the name scrambles and decrypts (`Mascot.tsx`). Reduced motion gets only the message.
 - **Tokens:** these are the `theme/` defaults, copied from the mock's `:root`.
 
   | Token | Value |
@@ -423,12 +433,12 @@ PacCrypt/
   - Display text uses a **5×7 pixel font** drawn as SVG: the logo, section titles, TOTP codes and release codes. This is a `<PixelText>` component covering A–Z and 0–9. It is not a font file, so nothing needs licensing or loading.
   - The mascot is a padlock that is also a skull (`art/pixels.py`), with keys, bits and glitches as the motifs. Nothing borrows from Pac-Man: no wedge, ghosts or power pellets. A TOTP countdown is a key eating bits.
 - **Motion:** every animated effect turns off under `prefers-reduced-motion`.
-- **Reverse UI component map.** The mock re-implements these 23 components and tags each one with `data-rui`. All 23 are in the local `reverse-ui` copy.
+- **Reverse UI component map.** The mock re-implements these 22 components and tags each one with `data-rui`. All 22 are in the local `reverse-ui` copy.
 
   | Area | Components |
   |---|---|
   | Lock screen | GlowingOrb (behind the avatar), MultifactorAuthentication (PIN boxes), FingerprintScan (hold-to-unlock on a trusted device), BarsLoader (Argon2id progress) |
-  | Shell | ShinyText (logo), CloudSyncing (sync chip), NavigationIndicator (dock and tab bar), CommandK (palette), SMSAlert (toasts), GradientBadge |
+  | Shell | ShinyText (logo), CloudSyncing (sync status), NavigationIndicator (dock and tab bar), SMSAlert (toasts), GradientBadge |
   | Tools (password generator first) | ShinyButton, RandomSequence (cipher stream behind Encrypt), TextScrambleEffect (encrypt and decrypt output, password generator) |
   | Vault | StackedCards (swipeable TOTP cards) |
   | Share | Radar (friends online), LinkPreview (`#ps1` link), RainbowShineButton (create link or package), TimelineProgress and InteractiveEnvelope (recipient pickup) |
@@ -511,7 +521,7 @@ The detailed, phased checklist, including the outside blockers, is in [CHECKLIST
 
 - [ ] **M0: Scaffold.** Cargo workspace (`paccrypt-core`, `paccrypt-wasm`), React + Vite app loading WASM in a worker, private `reverse-ui` wiring, `patchwork.json`, and a working Gitea Action that produces `web.zip` with all guards.
 - [ ] **M1: Core crypto.** Port the four engines and PBKDF2 to `paccrypt-core`, and pass the fixed test vectors.
-- [ ] **M2: UI shell and SDK wrapper.** The Arcade Pocket layout from [mock 7](mockups/mock-7-arcade-pocket.html) with its 23 Reverse UI components (§9), the typed `web/src/patchwork/` wrapper, the framed/unframed fallback and the player chip.
+- [ ] **M2: UI shell and SDK wrapper.** The Arcade Pocket layout from [mock 7](mockups/mock-7-arcade-pocket.html) with its 22 Reverse UI components (§9), the typed `web/src/patchwork/` wrapper, the framed/unframed fallback and the player chip.
 - [ ] **M3: Accounts and profile.** Key hierarchy (AK + Argon2id + binding, DK, sub-keys), the 8-slot layout and save schema, unlock, quick unlock, recovery code, devices, sync and merge, guest mode and upgrade, backup and restore, personal home.
 - [ ] **M3b: TOTP and vault.** TOTP engine checked against RFC 6238 test vectors, account list, QR generation, saved logins, secure notes.
 - [ ] **M4: Files and PacShare.** Worker-based file crypto, bulk mode, the `.pacshare` envelope (pickup and encryption passwords, release code, optional authenticator code, expiry), **My shares**, `#ps1` links and QR, **direct-play pickup mode** for signed-out visitors, and the download-path decision for the framed app.

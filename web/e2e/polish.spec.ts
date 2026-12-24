@@ -8,37 +8,45 @@ const stars = (page: Page) => page.locator('#totp .star');
 const starOf = (page: Page, issuer: string) =>
   page.locator('#totp .starred', { hasText: issuer }).locator('.star');
 
-test('header: every button and every status chip is the same height', async ({ page }) => {
+test('header: each control shows once, wherever it fits', async ({ page, isMobile }) => {
   await openApp(page);
+  const once = async () => {
+    for (const id of ['lockBtn', 'syncChip', 'bugBtn']) await expect(page.locator(`#${id}`)).toHaveCount(1);
+  };
+  if (!isMobile) {
+    await page.setViewportSize({ width: 1120, height: 800 });
+    await once();
+    await expect(page.locator('#profileCard #lockBtn')).toBeVisible();
+    await expect(page.locator('#profileCard #syncChip')).toBeVisible();
+    await expect(page.locator('header #bugBtn')).toBeVisible();
+    await expect(page.locator('#playerChip')).toHaveCount(0);
+    await page.setViewportSize({ width: 1119, height: 800 });
+    await expect(page.locator('#profileCard')).toBeHidden();
+  }
+  await once();
   const size = async (sel: string) => {
     const b = (await page.locator(sel).boundingBox())!;
-    return {
-      w: Math.round(b.width),
-      h: Math.round(b.height),
-      y: Math.round(b.y),
-      x: b.x,
-      right: b.x + b.width,
-    };
+    return { w: Math.round(b.width), h: Math.round(b.height), y: Math.round(b.y) };
   };
-  const [cmd, bug, lockB] = [await size('#cmdBtn'), await size('#bugBtn'), await size('#lockBtn')];
-  for (const b of [cmd, bug, lockB]) expect(b).toMatchObject({ w: 42, h: 42, y: cmd.y });
-  const [player, sync] = [await size('#playerChip'), await size('#syncChip')];
-  expect(player).toMatchObject({ h: 42, y: sync.y });
-  expect(sync.h).toBe(42);
-  if (page.viewportSize()!.width >= 1120) {
-    expect(player.y).toBe(cmd.y);
-    // The chips end just before the buttons.
-    expect(cmd.x - sync.right).toBeGreaterThan(4);
-    expect(cmd.x - sync.right).toBeLessThan(20);
-  }
-  await expect(page.locator('#modeChip')).toHaveCount(0);
+  const bug = await size('header #bugBtn');
+  expect(bug).toMatchObject({ w: 42, h: 42 });
+  expect(await size('header #lockBtn')).toEqual(bug);
+  const player = await size('#playerChip');
+  expect(player.h).toBe(42);
+  expect(await size('#syncChip')).toMatchObject({ h: 42, y: player.y });
 });
 
 test('tools: the generator comes first and Fill uses its password for text', async ({ page }) => {
   await openApp(page);
   await openTab(page, 'tools');
   await expect(page.locator('#s-tools .card').first()).toHaveAttribute('id', 't-pass');
-  await expect(page.locator('#s-tools .tile')).toHaveText([/Passwords/, /Text/, /Files/, /Arcade/]);
+  await expect(page.locator('#s-tools .tile')).toHaveText([
+    /Passwords/,
+    /2FA code/,
+    /Text/,
+    /Files/,
+    /Arcade/,
+  ]);
   const pw = await settledText(page, '#pwOut');
   const text = page.locator('#t-text');
   await text.locator('[data-fill]').click();
@@ -100,7 +108,7 @@ test('vault: generate a password in the login form; the settings are kept', asyn
 
   // Settings never replace something typed.
   await field.fill('typed by hand');
-  await page.locator('#loginGenOpts').click();
+  await page.locator('#loginPassOpts').click();
   const panel = page.locator('#loginGenPanel');
   await panel.getByRole('slider').fill('40');
   await panel.getByRole('button', { name: '!@#' }).click();
@@ -110,7 +118,7 @@ test('vault: generate a password in the login form; the settings are kept', asyn
   await expect(field).toHaveAttribute('type', 'password');
 
   // Generate shows it, and from then on the settings do change it.
-  await page.locator('#loginGen').click();
+  await page.locator('#loginPassGen').click();
   await expect(field).toHaveValue(/^[a-zA-Z0-9]{40}$/);
   await expect(field).toHaveAttribute('type', 'text');
   await panel.getByRole('slider').fill('24');
@@ -135,7 +143,7 @@ test('vault: opening the settings while editing keeps the stored password', asyn
   await addLogin(page, 'Shop', 'pixelfox', 'stored-secret-1');
   const row = page.locator('#logins li', { hasText: 'Shop' });
   await row.getByRole('button', { name: /^Edit/ }).click();
-  await page.locator('#loginGenOpts').click();
+  await page.locator('#loginPassOpts').click();
   await page.locator('#loginGenPanel').getByRole('slider').fill('30');
   await page.waitForTimeout(300);
   await expect(page.locator('#loginPass')).toHaveValue('');
@@ -182,42 +190,40 @@ test('quick codes: the newest four until some are starred, and stars survive a l
   await expect(quick).toHaveText(['Site A', 'Site E']);
 });
 
-test('logo: one click chomps, five break the vault open, and nothing gets in the way', async ({ page }) => {
+test('logo: clicks shake the skull, the fifth opens the lock and decrypts the name', async ({ page }) => {
   const errors = watchErrors(page);
   await openApp(page);
-  const skull = page.locator('#mascot');
-  await skull.click();
-  await expect(skull.locator('svg')).toHaveClass('chomp');
-  await expect(page.locator('.heist')).toHaveCount(0);
-  await page.waitForTimeout(2100);
-  // Clicked and checked inside the page: five separate clicks can take over 2 s on a busy machine.
-  const during = await skull.evaluate(async (b) => {
+  // Clicked and checked inside the page: separate clicks can take over 2 s on a busy machine.
+  const seen = await page.locator('#mascot').evaluate(async (b) => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const at = () => ({
+      hard: Number(b.querySelector<SVGElement>('svg')!.style.getPropertyValue('--hard')),
+      shakes: b.querySelector('svg')!.classList.contains('shake'),
+      open: b.classList.contains('open'),
+    });
+    const steps = [];
     for (let i = 0; i < 5; i++) {
       (b as HTMLElement).click();
-      await new Promise((r) => setTimeout(r, 20));
+      await wait(20);
+      steps.push(at());
     }
-    const layer = document.querySelector('.heist');
-    return {
-      loot: layer?.children.length ?? 0,
-      open: document.querySelector('#mascot')!.classList.contains('open'),
-      blocks: !!document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('.heist'),
-    };
+    return steps;
   });
-  expect(during).toEqual({ loot: 44, open: true, blocks: false });
-  // The page still works underneath, and the burst makes nothing scroll.
-  await openTab(page, 'tools');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.locator('.heist')).toHaveCount(0);
-  await expect(skull).not.toHaveClass(/open/);
+  expect(seen.map((s) => s.hard)).toEqual([1, 2, 3, 4, 5]);
+  expect(seen.every((s) => s.shakes)).toBe(true);
+  expect(seen.map((s) => s.open)).toEqual([false, false, false, false, true]);
+  await expect(page.locator('.sms', { hasText: 'cracked the lock' }).first()).toBeVisible();
+  // Then it shuts, and nothing is left behind.
+  await expect(page.locator('#mascot')).not.toHaveClass(/open/);
   expect(errors.filter((e) => !/favicon|404/.test(e))).toEqual([]);
 });
 
-test('logo: reduced motion gets the message without the burst', async ({ page }) => {
+test('logo: reduced motion gets the message, and the lock stays shut', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page);
   await page.locator('#mascot').evaluate((b) => {
     for (let i = 0; i < 5; i++) (b as HTMLElement).click();
   });
   await expect(page.locator('.sms', { hasText: 'cracked the lock' }).first()).toBeVisible();
-  await expect(page.locator('.heist')).toHaveCount(0);
+  await expect(page.locator('#mascot')).not.toHaveClass(/open/);
 });

@@ -8,7 +8,7 @@ import { recordEncrypt } from '../../app/rewards';
 import { logActivity } from '../../account/profile';
 import { useSettings } from '../../state/settings';
 import { Pix } from '../../components/Pix';
-import type { PixName } from '../../components/pix-art';
+import type { IconName } from '../../components/Pix';
 
 interface Job {
   id: number;
@@ -19,7 +19,7 @@ interface Job {
   error?: string;
 }
 
-const ICON = (n: string): PixName =>
+const ICON = (n: string): IconName =>
   /\.(png|jpe?g|gif|webp)$/i.test(n)
     ? 'image'
     : /\.(ogg|mp3|wav|flac)$/i.test(n)

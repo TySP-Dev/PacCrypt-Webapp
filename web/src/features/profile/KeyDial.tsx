@@ -1,11 +1,11 @@
 import { Fragment } from 'react';
 import { Pix } from '../../components/Pix';
-import type { PixName } from '../../components/pix-art';
+import type { IconName } from '../../components/Pix';
 
-type Node = [name: string, icon: PixName, color: string];
+type Node = [name: string, icon: IconName, color: string];
 
 const KEYS: Node[] = [
-  ['Account key', 'user', 'var(--yellow)'],
+  ['Account key', 'me', 'var(--yellow)'],
   ['Passphrase', 'digits', 'var(--magenta)'],
   ['Data key', 'key', 'var(--cyan)'],
 ];
@@ -18,7 +18,7 @@ const STEPS: [...Node, note: string][] = [
 const at = (i: number, n: number, color?: string) =>
   ({ '--at': `${(i * 100) / n}%`, '--turn': `${(i * 360) / n}deg`, '--c': color }) as React.CSSProperties;
 
-function Step({ name, icon, color, note }: { name: string; icon: PixName; color: string; note: string }) {
+function Step({ name, icon, color, note }: { name: string; icon: IconName; color: string; note: string }) {
   return (
     <span className="kstep" style={{ '--c': color } as React.CSSProperties}>
       <Pix id={icon} size={24} />
@@ -29,7 +29,7 @@ function Step({ name, icon, color, note }: { name: string; icon: PixName; color:
 }
 
 /** How the profile is locked: two secrets make the master key, which opens the data key, which opens each section. */
-export function KeyDial({ sections }: { sections: { name: string; icon: PixName }[] }) {
+export function KeyDial({ sections }: { sections: { name: string; icon: IconName }[] }) {
   return (
     <>
       <div
@@ -67,7 +67,7 @@ export function KeyDial({ sections }: { sections: { name: string; icon: PixName 
       </div>
       <div className="keymap">
         <div className="kgroup">
-          <Step name="Account key" icon="user" color="var(--yellow)" note="private save" />
+          <Step name="Account key" icon="me" color="var(--yellow)" note="private save" />
           <em>+</em>
           <Step name="Passphrase" icon="digits" color="var(--magenta)" note="only you" />
         </div>

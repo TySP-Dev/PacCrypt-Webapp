@@ -2,6 +2,7 @@ import { ArcadeCard } from '../arcade/ArcadeCard';
 import { EncryptTool } from '../encrypt/EncryptTool';
 import { PasswordTool } from '../passwords/PasswordTool';
 import { FileTool } from '../files/FileTool';
+import { QuickCode } from './QuickCode';
 import { PixelText } from '../../theme/PixelText';
 import { useNav } from '../../state/nav';
 import { recordEncrypt } from '../../app/rewards';
@@ -31,6 +32,16 @@ export default function ToolsTab() {
             <Pix id="spark" size={24} />
           </span>
           Passwords
+        </button>
+        <button
+          className="tile"
+          style={{ '--c': 'var(--cyan)' } as React.CSSProperties}
+          onClick={() => go('tools', 't-code')}
+        >
+          <span className="ti">
+            <Pix id="digits" size={24} />
+          </span>
+          2FA code
         </button>
         <button
           className="tile"
@@ -73,6 +84,7 @@ export default function ToolsTab() {
             : undefined
         }
       />
+      <QuickCode />
       <EncryptTool
         onEncrypted={recordEncrypt}
         extraKeyActions={(current, use) =>

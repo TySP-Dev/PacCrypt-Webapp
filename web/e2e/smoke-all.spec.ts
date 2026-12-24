@@ -15,7 +15,7 @@ for (const [mode, chip] of [
   test(`${mode}: every tab and vault pane opens without errors`, async ({ page }) => {
     const errors = watchErrors(page);
     await openApp(page, mode);
-    await expect(page.locator('#playerChip')).toContainText(chip);
+    await expect(page.locator('#playerChip, #profileCard').first()).toContainText(chip);
     for (const t of TABS) {
       await openTab(page, t);
       await expect(page.locator(`#s-${t}`)).not.toBeEmpty();
@@ -35,24 +35,5 @@ test('direct play, signed out, shows only the share opener', async ({ page }) =>
   await openApp(page, '?pw=direct-signedout', '', { profile: false });
   await expect(page.locator('#pickup')).toBeVisible();
   await expect(page.locator('#dock')).toHaveCount(0);
-  expect(errors.filter((e) => !/favicon|404/.test(e))).toEqual([]);
-});
-
-test('every command in the palette runs', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'keyboard shortcut');
-  const errors = watchErrors(page);
-  await openApp(page);
-  await page.keyboard.press('Control+k');
-  const names = await page.locator('#cmdList .ci span:nth-child(2)').allTextContents();
-  expect(names.length).toBeGreaterThan(9);
-  await page.keyboard.press('Escape');
-  for (const n of names) {
-    await page.keyboard.press('Control+k');
-    await page.locator('#cmdIn').fill(n);
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeHidden();
-  }
-  // "Lock now" is last.
-  await expect(page.locator('#vPass')).toBeVisible();
   expect(errors.filter((e) => !/favicon|404/.test(e))).toEqual([]);
 });

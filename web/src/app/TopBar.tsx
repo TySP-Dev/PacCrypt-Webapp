@@ -1,6 +1,6 @@
 import { lockNow, useProfile } from '../account/profile';
 import { isMember, usePlatform } from '../patchwork/store';
-import { useNav } from '../state/nav';
+import { useWide } from './useWide';
 import { Brand } from './Mascot';
 import { CloudSyncing, GradientBadge } from '../components/rui/effects';
 import { Icon } from './Sprite';
@@ -13,10 +13,9 @@ import { version } from '../../package.json';
 /** The release version, e.g. "v1.0.0 beta". */
 const VERSION = `v${version.replace('-', ' ')}`;
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-
 export function TopBar() {
-  const setPalette = useNav((s) => s.setPalette);
+  // The profile card is on screen then, with the lock and the sync status in it.
+  const wide = useWide();
   const platform = usePlatform();
   const sync = useSync();
   const member = isMember(platform);
@@ -33,15 +32,6 @@ export function TopBar() {
         </div>
         <button
           className="ibtn"
-          id="cmdBtn"
-          data-tip={`Command palette (${isMac ? 'Cmd' : 'Ctrl'} K)`}
-          aria-label="Open command palette"
-          onClick={() => setPalette(true)}
-        >
-          <Icon id="cmd" />
-        </button>
-        <button
-          className="ibtn"
           id="bugBtn"
           data-tip="Report a bug"
           aria-label="Report a bug"
@@ -49,24 +39,28 @@ export function TopBar() {
         >
           <Icon id="bug" />
         </button>
-        <button
-          className="ibtn"
-          id="lockBtn"
-          data-tip="Lock now (or press Esc three times)"
-          aria-label="Lock now"
-          onClick={() => void lockNow()}
-        >
-          <Icon id="lock" />
-        </button>
+        {!wide && (
+          <button
+            className="ibtn"
+            id="lockBtn"
+            data-tip="Lock now (or press Esc three times)"
+            aria-label="Lock now"
+            onClick={() => void lockNow()}
+          >
+            <Icon id="lock" />
+          </button>
+        )}
       </header>
-      <div className="pwstrip" tabIndex={0} role="region" aria-label="Patchwork status">
-        <span className="chip" id="playerChip">
-          <Avatar size="sm" />
-          {member ? <span>@{name}</span> : <span>Guest</span>}
-          {member && <span className="pwlogo">PW</span>}
-        </span>
-        <CloudSyncing text={sync.label} state={member ? sync.state : 'local'} />
-      </div>
+      {!wide && (
+        <div className="pwstrip" tabIndex={0} role="region" aria-label="Patchwork status">
+          <span className="chip" id="playerChip">
+            <Avatar size="sm" />
+            {member ? <span>@{name}</span> : <span>Guest</span>}
+            {member && <span className="pwlogo">PW</span>}
+          </span>
+          <CloudSyncing text={sync.label} state={member ? sync.state : 'local'} />
+        </div>
+      )}
     </>
   );
 }

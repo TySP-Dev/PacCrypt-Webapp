@@ -1132,62 +1132,45 @@ body.locked .dock {
 .mascot .eyes {
   fill: var(--magenta);
 }
-.mascot.hit .eyes {
-  fill: var(--cyan);
-}
 /* Distances are in cells of the skull's own pixel grid. */
-.mascot .chomp .jaw {
-  animation: chomp 0.32s steps(3) 2;
+.mascot .shake {
+  animation: shake 0.45s linear;
 }
-.mascot .chomp .eyes {
-  animation: look 0.64s steps(1);
+.mascot .shake .eyes {
+  animation: look 0.9s steps(1);
 }
 .mascot .shackle {
-  transition: transform 0.2s var(--spring);
+  transition: transform 0.18s var(--spring);
 }
 .mascot.open .shackle {
   transform: translate(3px, -2.5px) rotate(18deg);
 }
-@keyframes chomp {
-  50% {
-    transform: translateY(2px);
+@keyframes shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(calc(var(--hard) * -1px)) rotate(calc(var(--hard) * -2.5deg));
+  }
+  40%,
+  80% {
+    transform: translateX(calc(var(--hard) * 1px)) rotate(calc(var(--hard) * 2.5deg));
   }
 }
 @keyframes look {
   0% {
     transform: translateX(-1px);
   }
-  40% {
+  35% {
     transform: translateX(1px);
   }
-  80% {
-    transform: none;
-  }
-}
-.heist {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  overflow: hidden;
-  pointer-events: none;
-}
-.heist span {
-  position: absolute;
-  opacity: 0;
-  filter: drop-shadow(0 0 6px currentColor);
-  animation: loot 1.6s cubic-bezier(0.15, 0.7, 0.4, 1) both;
-}
-@keyframes loot {
-  0% {
-    opacity: 1;
-    transform: scale(0.4);
-  }
   70% {
-    opacity: 1;
+    transform: translateY(1px);
   }
-  100% {
-    opacity: 0;
-    transform: translate(var(--dx), var(--dy)) rotate(var(--spin));
+  90% {
+    transform: none;
   }
 }
 /* Buttons inside a field, at its right end. */
@@ -1199,6 +1182,15 @@ body.locked .dock {
 }
 .withbtns.two .field {
   padding-right: 168px;
+}
+.withbtns.wideb .field {
+  padding-right: 110px;
+}
+.cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .withbtns .in {
   position: absolute;
@@ -1226,6 +1218,18 @@ body.locked .dock {
   .withbtns.two .in .btn:first-child {
     flex: 1;
   }
+}
+/* Half-width fields have no room for them inside at any size. */
+.withbtns.stack .field {
+  padding-right: 16px;
+}
+.withbtns.stack .in {
+  position: static;
+  transform: none;
+  margin-top: 8px;
+}
+.withbtns.stack .in .btn:first-child {
+  flex: 1;
 }
 .starred {
   display: flex;
@@ -1283,7 +1287,6 @@ body.locked .dock {
   white-space: nowrap;
   flex: none;
 }
-/* Level with the header buttons. */
 .pwstrip .chip {
   height: 42px;
 }
@@ -1438,12 +1441,6 @@ body.guest .csync b {
   .top {
     max-width: 1312px;
     margin: 0 auto 14px;
-  }
-  .pwstrip {
-    justify-content: flex-end;
-    margin: -64px auto 34px;
-    max-width: 1312px;
-    padding-right: 156px;
   }
 }
 
@@ -2452,6 +2449,7 @@ body.guest .member-only {
   font-size: 10px;
   color: var(--green);
   margin-top: 6px;
+  white-space: normal;
 }
 .livexfer {
   display: grid;
@@ -2488,12 +2486,23 @@ body.guest .member-only {
 .livexfer > .btn {
   justify-self: start;
 }
+.bub.plain {
+  border: 2px dashed #46518f;
+  background: rgba(7, 10, 34, 0.4);
+  color: var(--mut);
+}
+.bub.plain .meta {
+  color: var(--orange);
+}
 .bub.raw {
   font-size: 10.5px;
   color: #5d6aa8;
   border-style: dashed;
   word-break: break-all;
   max-width: 100%;
+}
+.older {
+  align-self: center;
 }
 .meter {
   display: flex;
@@ -2651,12 +2660,19 @@ body.guest .gate {
     0 18px 40px rgba(0, 0, 0, 0.6),
     0 0 22px rgba(34, 243, 255, 0.3);
 }
-.lpwrap:hover .lpcard,
 .lpwrap:focus-within .lpcard,
 .lpwrap.pin .lpcard {
   opacity: 1;
   filter: none;
   transform: none;
+}
+/* Touch leaves :hover stuck after a tap, and the card would then cover what's above the link. */
+@media (hover: hover) {
+  .lpwrap:hover .lpcard {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
 }
 .lpwrap.nolink .lpcard {
   display: none;
@@ -2974,7 +2990,7 @@ body.guest .gate {
 /* tools */
 .toolpick {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 10px;
   margin-bottom: 16px;
 }
@@ -3879,106 +3895,6 @@ button.mini:hover .n {
   }
 }
 
-/* Reverse UI: CommandK (re-implemented) */
-.cmdk {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: none;
-  place-items: start center;
-  padding: 12vh 14px 0;
-  background: rgba(3, 4, 12, 0.66);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-}
-.cmdk.on {
-  display: grid;
-}
-.cmdbox {
-  width: 100%;
-  max-width: 560px;
-  border-radius: 18px;
-  background: rgba(10, 13, 38, 0.96);
-  border: 2px solid var(--magenta);
-  box-shadow:
-    0 0 0 2px #05060f,
-    0 0 0 5px rgba(34, 243, 255, 0.5),
-    0 30px 60px rgba(0, 0, 0, 0.6),
-    0 0 40px rgba(255, 62, 165, 0.3);
-  overflow: hidden;
-  animation: pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
-}
-.cmdin {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 2px solid var(--line);
-  color: var(--magenta);
-}
-.cmdin input {
-  flex: 1;
-  min-width: 0;
-  background: none;
-  border: 0;
-  outline: 0;
-  font-size: 16px;
-  color: var(--text);
-}
-.cmdin kbd,
-.ci kbd {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--dim);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 1px 6px;
-}
-.cmdlist {
-  list-style: none;
-  margin: 0;
-  padding: 8px;
-  max-height: 52vh;
-  overflow: auto;
-}
-.cg {
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--dim);
-  padding: 10px 10px 4px;
-}
-.ci {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  font-size: 13px;
-  cursor: pointer;
-}
-.ci .ce {
-  width: 22px;
-  text-align: center;
-}
-.ci kbd {
-  margin-left: auto;
-}
-.ci.sel {
-  background: rgba(255, 212, 0, 0.12);
-  color: var(--yellow);
-  box-shadow: inset 3px 0 0 var(--yellow);
-}
-.cmdfoot {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding: 9px 16px;
-  border-top: 2px solid var(--line);
-  font-size: 10.5px;
-  color: var(--dim);
-}
-
 /* Reverse UI component map overlay (design aid) */
 .ruibtn {
   position: fixed;
@@ -4148,8 +4064,15 @@ body.locked .ruipanel {
   .twocol {
     grid-template-columns: 1fr;
   }
+  /* Two on the first row, three on the second. */
   .toolpick {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .toolpick .tile {
+    grid-column: span 2;
+  }
+  .toolpick .tile:nth-child(-n + 2) {
+    grid-column: span 3;
   }
   .themes {
     grid-template-columns: repeat(2, 1fr);

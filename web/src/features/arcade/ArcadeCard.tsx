@@ -89,8 +89,8 @@ export function ArcadeCard() {
         <div>
           <h3 style={{ color: 'var(--yellow)' }}>Arcade · Bit Heist</h3>
           <div className="tiny dim" style={{ marginTop: 4 }}>
-            Grab every bit in the vault. Glitches guard it. A decryptor <Pix id="lock" /> turns them for a few
-            seconds.
+            Grab every bit in the vault. Glitches guard it. A decryptor <Pix id="decryptor" /> turns them for
+            a few seconds.
           </div>
         </div>
         {!playing && (

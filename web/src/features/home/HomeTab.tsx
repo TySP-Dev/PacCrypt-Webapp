@@ -7,7 +7,7 @@ import { deviceId, deviceName } from '../../account/device';
 import { ago } from '../../app/download';
 import { Avatar } from '../../app/TopBar';
 import { Pix } from '../../components/Pix';
-import type { PixName } from '../../components/pix-art';
+import type { IconName } from '../../components/Pix';
 
 function greeting(d = new Date()) {
   const h = d.getHours();
@@ -17,7 +17,7 @@ function greeting(d = new Date()) {
 interface Tool {
   id: string;
   label: string;
-  icon: PixName;
+  icon: IconName;
   color: string;
   tab: Tab;
   focus?: string | null;
@@ -36,7 +36,7 @@ export const PIN_TOOLS: Tool[] = [
     pane: 'codes',
   },
   { id: 'encrypt', label: 'Encrypt', icon: 'lock', color: 'var(--cyan)', tab: 'tools', focus: 't-text' },
-  { id: 'share', label: 'Share', icon: 'chat', color: 'var(--magenta)', tab: 'share' },
+  { id: 'share', label: 'Share', icon: 'share', color: 'var(--magenta)', tab: 'share' },
   {
     id: 'passwords',
     label: 'Passwords',
@@ -44,6 +44,14 @@ export const PIN_TOOLS: Tool[] = [
     color: 'var(--green)',
     tab: 'tools',
     focus: 't-pass',
+  },
+  {
+    id: 'quickcode',
+    label: '2FA code',
+    icon: 'digits',
+    color: 'var(--cyan)',
+    tab: 'tools',
+    focus: 't-code',
   },
   { id: 'files', label: 'Files', icon: 'files', color: 'var(--cyan)', tab: 'tools', focus: 't-files' },
   {
@@ -67,12 +75,12 @@ export const PIN_TOOLS: Tool[] = [
   { id: 'arcade', label: 'Arcade', icon: 'stick', color: 'var(--yellow)', tab: 'tools', focus: 't-arcade' },
 ];
 
-const KIND_ICON: Record<string, PixName> = {
+const KIND_ICON: Record<string, IconName> = {
   unlock: 'unlock',
   security: 'shield',
   backup: 'disk',
-  vault: 'key',
-  share: 'box',
+  vault: 'vault',
+  share: 'share',
   encrypt: 'lock',
 };
 

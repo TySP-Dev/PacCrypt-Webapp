@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pix } from './Pix';
-import type { PixName } from './pix-art';
+import type { IconName } from './Pix';
 
 /** What an empty list shows: what goes here, and a button that starts it. */
 export function EmptyState({
@@ -11,7 +11,7 @@ export function EmptyState({
   onAction,
   extra,
 }: {
-  icon: PixName;
+  icon: IconName;
   title: string;
   children: ReactNode;
   action?: string;

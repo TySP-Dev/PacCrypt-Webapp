@@ -131,6 +131,8 @@ export const handlers = {
     wasm.vault_totp_new(label, issuer, now) as TotpShown,
   vaultTotpShow: (_: Ctx, id: string) => wasm.vault_totp_show(id) as TotpShown,
   vaultTotpCodes: (_: Ctx, nowMs: number) => wasm.vault_totp_codes(nowMs) as TotpCode[],
+  totpOpen: (_: Ctx, input: string) => wasm.totp_open(input) as { handle: number; name: string },
+  totpCode: (_: Ctx, handle: number, nowMs: number) => wasm.totp_code(handle, nowMs) as TotpCode,
   vaultRsaSave: (_: Ctx, handle: number, name: string, now: number) => wasm.vault_rsa_save(handle, name, now),
   vaultRsaOpen: (_: Ctx, id: string) => wasm.vault_rsa_open(id),
   vaultImportRead: async (_: Ctx, file: Blob) =>

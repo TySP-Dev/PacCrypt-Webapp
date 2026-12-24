@@ -16,6 +16,7 @@ import {
   isOnline,
   presenceText,
   offerLive,
+  loadOlder,
   openConversation,
   pubOf,
   rejectKeyChange,
@@ -243,6 +244,9 @@ function Friends() {
 function Conversation({ peer }: { peer: string }) {
   const msgs = useChat((s) => s.msgs[peer] ?? NO_MSGS);
   const queued = useChat((s) => s.queued);
+  const older = useChat((s) => !!s.older[peer]);
+  const [loading, setLoading] = useState(false);
+  const lastId = msgs.at(-1)?.id;
   const contact = useProfile((s) => s.items.contacts.find((c) => c.username === peer));
   const max = useSettings((s) => s.settings.chatMaxChunks);
   const me = usePlatform((s) => s.player.username ?? '');
@@ -268,7 +272,7 @@ function Conversation({ peer }: { peer: string }) {
   useEffect(() => {
     // Braces matter: newer browsers return a Promise from scrollIntoView.
     void endRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [msgs.length]);
+  }, [lastId]); // not when older ones are added on top
 
   const run = async (f: () => Promise<void>) => {
     setBusy(true);
@@ -410,10 +414,25 @@ function Conversation({ peer }: { peer: string }) {
       )}
 
       <div className="bubbles" id="bubbles" aria-live="polite">
-        {msgs.length === 0 && <div className="small dim">No encrypted messages with @{peer} yet.</div>}
-        {msgs.map((m) => (
-          <Bubble key={m.id} m={m} />
-        ))}
+        {older && (
+          <button
+            className="pill older"
+            id="chatOlder"
+            disabled={loading}
+            onClick={() => {
+              setLoading(true);
+              void loadOlder(peer)
+                .catch((e) => toast(describeError(e), { kind: 'warn', title: 'Chat Share' }))
+                .finally(() => setLoading(false));
+            }}
+          >
+            {loading ? 'Loading…' : 'Show older messages'}
+          </button>
+        )}
+        {msgs.length === 0 && <div className="small dim">No messages with @{peer} yet.</div>}
+        {msgs.map((m) =>
+          m.plain ? <PlainBubble key={m.id} m={m} plain={m.plain} /> : <Bubble key={m.id} m={m} />,
+        )}
         <div ref={endRef} />
       </div>
 
@@ -481,6 +500,32 @@ function Conversation({ peer }: { peer: string }) {
         >
           Save as .pacmsg
         </button>
+      </div>
+    </div>
+  );
+}
+
+const PLAIN_STATE = {
+  removed: 'Removed by a moderator',
+  held: 'Waiting for a moderator',
+  card: 'Sent a card. Open Patchwork chat to see it.',
+};
+
+/** A normal Patchwork message. It must never look like an encrypted one. */
+function PlainBubble({ m, plain }: { m: ChatMsg; plain: NonNullable<ChatMsg['plain']> }) {
+  const note = plain.state && PLAIN_STATE[plain.state];
+  return (
+    <div className={`bub plain ${m.mine ? 'out' : 'in'}`} data-msg={m.id} data-plain>
+      {plain.text && plain.state !== 'removed' && (
+        <span style={{ whiteSpace: 'pre-wrap' }}>{plain.text}</span>
+      )}
+      {note && (
+        <em className="small dim" style={{ display: 'block' }}>
+          {note}
+        </em>
+      )}
+      <div className="meta">
+        <Pix id="unlock" /> Not encrypted · {time(m.at)}
       </div>
     </div>
   );

@@ -37,6 +37,8 @@ export interface ChatMsg {
   at: number;
   content?: ChatOpened;
   error?: string;
+  /** A normal Patchwork message, not encrypted. */
+  plain?: { text: string; state?: 'removed' | 'held' | 'card' };
   /** how many chat messages it took */
   chunks: number;
 }
@@ -51,6 +53,8 @@ interface ChatState {
   msgs: Record<string, ChatMsg[]>;
   /** Friends who have our current key card but whose own hasn't arrived, so they aren't contacts yet. */
   cardSent: Record<string, true>;
+  /** username → id of the oldest message read, when there may be older ones */
+  older: Record<string, number>;
   /** messages waiting in the send queue */
   queued: number;
   active: string | null;
@@ -63,6 +67,7 @@ export const useChat = create<ChatState>(() => ({
   convs: {},
   msgs: {},
   cardSent: {},
+  older: {},
   queued: 0,
   active: null,
 }));
@@ -262,17 +267,29 @@ function processLine(peer: string, m: PwChatMessage): Promise<boolean> {
 
 /** Handles one chat line from `peer`'s conversation. */
 async function readLine(peer: string, m: PwChatMessage): Promise<boolean> {
-  // No sender (their account is gone) means nothing to check a signature against.
-  if (!m.from || seenLine.has(m.id)) return false;
+  if (seenLine.has(m.id)) return false;
   seenLine.add(m.id);
   const text = m.text.trim();
+  if (m.removed || (!text.startsWith(KEYCARD_PREFIX) && !text.startsWith(CHUNK_PREFIX))) {
+    const state = m.removed ? 'removed' : m.held ? 'held' : text ? undefined : 'card';
+    addMsg(peer, {
+      id: `plain:${m.id}`,
+      from: m.from?.username ?? peer,
+      mine: m.mine,
+      at: m.at,
+      chunks: 1,
+      plain: { text: m.text, state },
+    });
+    return false; // Patchwork tells the player about these itself
+  }
+  // No sender (their account is gone) means nothing to check a signature against.
+  if (!m.from) return false;
   if (text.startsWith(KEYCARD_PREFIX)) {
     if (!m.mine) await pinCard(m.from.username, text);
     // Our current card is already in this chat (not one from before a key change).
     else if (!hasMyKey(peer) && hasIdentity() && (await myIdentity()).card === text) await markShared(peer);
     return false;
   }
-  if (!text.startsWith(CHUNK_PREFIX)) return false;
   const head = text.slice(CHUNK_PREFIX.length);
   const [id, pos] = head.split('.', 2) as [string, string];
   const [i, n] = (pos ?? '').split('/').map(Number) as [number, number];
@@ -291,6 +308,7 @@ async function readLine(peer: string, m: PwChatMessage): Promise<boolean> {
   };
   if (p.total !== n) return false;
   p.parts.set(i, part);
+  p.at = Math.min(p.at, m.at); // the rest may come from an older page
   partial.set(key, p);
   return p.parts.size === p.total && (await decryptMsg(peer, key, id));
 }
@@ -373,6 +391,32 @@ async function readHistory(peer: string, conv: string) {
     first = older[0];
   }
   for (const m of lines) await processLine(peer, m);
+  // Opened before: it may have been read further back than this.
+  if (!opened.has(peer)) noteOlder(peer, lines);
+  opened.add(peer);
+}
+
+const opened = new Set<string>();
+
+/** Patchwork sends history in pages of this many. */
+const HISTORY_PAGE = 50;
+
+function noteOlder(peer: string, lines: PwChatMessage[]) {
+  useChat.setState((s) => {
+    const { [peer]: _, ...older } = s.older;
+    if (lines.length >= HISTORY_PAGE) older[peer] = lines[0]!.id;
+    return { older };
+  });
+}
+
+/** Reads the page before the oldest message we have. */
+export async function loadOlder(peer: string) {
+  const { convs, older } = useChat.getState();
+  const conv = convs[peer];
+  if (!conv || !older[peer]) return;
+  const lines = await pw((s) => s.chat.history(conv, older[peer]));
+  for (const m of lines) await processLine(peer, m);
+  noteOlder(peer, lines);
 }
 
 /** Picks up key cards friends sent while we were away, so nobody has to open each chat for it. */
@@ -622,7 +666,8 @@ onLock(() => {
   partial.clear();
   seenMsg.clear();
   seenLine.clear();
+  opened.clear();
   queue.length = 0;
   sharing.clear();
-  useChat.setState({ status: 'idle', msgs: {}, cardSent: {}, active: null, error: null });
+  useChat.setState({ status: 'idle', msgs: {}, cardSent: {}, older: {}, active: null, error: null });
 });

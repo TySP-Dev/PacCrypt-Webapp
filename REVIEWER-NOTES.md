@@ -8,15 +8,16 @@ This page explains each scanner flag you will see, what data goes where, and how
 
 ### Password fields
 
-PacCrypt has password inputs in six places:
+PacCrypt has password and secret inputs in seven places:
 
 | Where | What the password is for |
 |---|---|
 | Lock screen (create, unlock, recovery) | The player's **PacCrypt passphrase**. It derives the key (Argon2id) that encrypts their profile. |
 | Encrypt / Decrypt and Files | The password that encrypts **this text or file**. |
-| Share → PacShare | The **pickup and encryption passwords** of a share. |
+| Share → PacShare | The **pickup and encryption passwords** of a share. **Generate** fills them with random ones and shows them. |
 | Share → Open | The same two passwords, typed by the recipient. |
 | Vault → Logins | An entry in the player's own **password vault**, stored encrypted. **Generate** fills it with a random password and shows it. |
+| Tools → Quick 2FA code | An **authenticator secret** the player pastes to see its current code. It is never saved. |
 | Me → Backup | The password of an **encrypted backup file**. |
 
 None of these passwords is sent anywhere. None is a Patchwork password, and nothing asks for one: PacCrypt never shows "log in" or "verify your account" prompts. A password typed into PacCrypt goes straight to the WebAssembly worker, and the input field is cleared.
@@ -59,6 +60,8 @@ Players can send each other encrypted text and files over Patchwork chat. Here i
 - **Messages** (`PCMSG1.<id>.<i>/<n>.…`): ciphertext only. Each chat line stays within the 500-character limit, and sending stays within 6 messages per 12 seconds.
 - **Live file transfers**: a private two-person `pw.mp` relay room carries encrypted segments of about 11 KB. The offer, including the transfer key, travels inside an encrypted chat message. Cancelling or denying a transfer sends one more encrypted chat message. The invite nudge contains no secrets.
 
+The conversation also shows the player's **normal Patchwork messages** with that friend, read from `pw.chat.history` and `pw.chat.onMessage`. Each one is marked **Not encrypted**. They are shown as text, kept in memory only and cleared on lock. PacCrypt never sends normal messages. Messages removed by a moderator show only a notice.
+
 What this means for moderation:
 
 - Patchwork sees ciphertext and metadata (who talked to whom, when, and how big).
@@ -72,10 +75,11 @@ The first friends or chat call shows Patchwork's consent prompt. If the player r
 1. **Create a profile:** open the game. Type a passphrase of four or more words, twice, then press **Create**. Note the recovery code, type its last four characters, and press **Done**.
 2. **Encrypt:** on Tools → Encrypt, type some text and a password (or press **Fill** to use the generated one, after copying it from the generator above), then press **Encrypt**. Copy the ciphertext, switch to **Decrypt**, paste it, and decrypt it with the same password.
 3. **Authenticator:** on Vault → Authenticator → **Add**, paste the secret `JBSWY3DPEHPK3PXP` and press **Add**. A 6-digit code appears and refreshes every 30 s.
-4. **PacShare:** on Share → Send, type some text, set the two passwords, and press **Build**. Copy the link. Open it in a private window, or with Share → Open, and enter the passwords and the release code shown in "My shares".
-5. **Lock:** press the lock button (or press Esc three times quickly). Unlock with the passphrase.
-6. **Arcade:** on Tools → Arcade, press **Play**. Use the arrow keys, swipe, or the on-screen pad. Press **End run** to post a score.
-7. **Chat Share** needs two accounts that are friends. It can be skipped in a single-account review.
+4. **Quick 2FA code:** on Tools, paste the same secret into **Quick 2FA code** and press **Get code**. It shows the same code as the vault.
+5. **PacShare:** on Share → Send, type some text, set the two passwords, and press **Build**. Copy the link. Open it in a private window, or with Share → Open, and enter the passwords and the release code shown in "My shares".
+6. **Lock:** press **Lock now** in the profile card (on small screens, the lock button at the top), or press Esc three times quickly. Unlock with the passphrase.
+7. **Arcade:** on Tools → Arcade, press **Play**. Use the arrow keys, swipe, or the on-screen pad. Press **End run** to post a score.
+8. **Chat Share** needs two accounts that are friends. It can be skipped in a single-account review.
 
 ## Checks we run on every build
 

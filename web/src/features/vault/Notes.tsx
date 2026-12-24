@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { clearOpen, peekOpen } from './open';
 import { EmptyState } from '../../components/EmptyState';
 import { HoldButton } from '../../components/HoldButton';
 import { deleteItem, putItem, useProfile, type Item } from '../../account/profile';
@@ -75,16 +76,35 @@ function Editor({ item, onDone }: { item: Item | null; onDone: () => void }) {
   );
 }
 
-export function Notes({ q }: { q: string }) {
+export function NoteCard({ n, onOpen }: { n: Item; onOpen: () => void }) {
+  return (
+    <button className="note" onClick={() => onOpen()}>
+      <b>{String(n.title ?? 'Untitled')}</b>
+      {String(n.body ?? '').slice(0, 90)}
+      {Array.isArray(n.tags) && n.tags.length > 0 && (
+        <div className="tags">
+          {(n.tags as string[]).map((t) => (
+            <span key={t} className="tag">
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
+    </button>
+  );
+}
+
+export function Notes() {
   const notes = useProfile((s) => s.items.notes);
-  const [editing, setEditing] = useState<Item | 'new' | null>(null);
+  const [editing, setEditing] = useState<Item | 'new' | null>(
+    () => notes.find((n) => n.id === peekOpen()) ?? null,
+  );
+  useEffect(() => {
+    clearOpen();
+  }, []);
   const [tag, setTag] = useState<string | null>(null);
   const tags = [...new Set(notes.flatMap((n) => (Array.isArray(n.tags) ? (n.tags as string[]) : [])))].sort();
-  const items = notes.filter(
-    (n) =>
-      (!q || `${String(n.title)} ${String(n.body)}`.toLowerCase().includes(q)) &&
-      (!tag || (Array.isArray(n.tags) && (n.tags as string[]).includes(tag))),
-  );
+  const items = notes.filter((n) => !tag || (Array.isArray(n.tags) && (n.tags as string[]).includes(tag)));
   return (
     <div className="glass card m">
       <div className="hdr">
@@ -126,24 +146,9 @@ export function Notes({ q }: { q: string }) {
           Keep Wi-Fi passwords, server details or snippets here. Only you can read them.
         </EmptyState>
       )}
-      {notes.length > 0 && !items.length && !editing && (
-        <p className="small dim">No notes match your search.</p>
-      )}
       <div className="notes" id="notes">
         {items.map((n) => (
-          <button key={n.id} className="note" onClick={() => setEditing(n)}>
-            <b>{String(n.title ?? 'Untitled')}</b>
-            {String(n.body ?? '').slice(0, 90)}
-            {Array.isArray(n.tags) && n.tags.length > 0 && (
-              <div className="tags">
-                {(n.tags as string[]).map((t) => (
-                  <span key={t} className="tag">
-                    {t}
-                  </span>
-                ))}
-              </div>
-            )}
-          </button>
+          <NoteCard key={n.id} n={n} onOpen={() => setEditing(n)} />
         ))}
       </div>
     </div>

@@ -384,14 +384,13 @@ function ShowQr({ shown, onClose }: { shown: TotpShown & { title: string }; onCl
   );
 }
 
-export function Authenticator({ q }: { q: string }) {
+export function Authenticator() {
   const vault = useProfile((s) => s.items.vault);
-  const all = useMemo(() => totpItems(vault), [vault]);
-  const items = all.filter((i) => !q || `${name(i)} ${String(i.label ?? '')}`.toLowerCase().includes(q));
+  const items = useMemo(() => totpItems(vault), [vault]);
   const [shown, setShown] = useState<(TotpShown & { title: string }) | null>(null);
   const [edit, setEdit] = useState(false);
   const fields = useProfile((s) => s.fields);
-  const stars = starred(fields, all);
+  const stars = starred(fields, items);
 
   const show = async (it: Item) => setShown({ ...(await crypto.vaultTotpShow(it.id)), title: name(it) });
   const rename = (it: Item, label: string) =>
@@ -401,7 +400,7 @@ export function Authenticator({ q }: { q: string }) {
     <div className="glass card y">
       <div className="hdr">
         <h3 style={{ color: 'var(--yellow)' }}>Authenticator</h3>
-        {all.length > 0 && (
+        {items.length > 0 && (
           <button className="pill" onClick={() => setEdit(!edit)} aria-pressed={edit}>
             {edit ? 'Done' : 'Edit'}
           </button>
@@ -444,7 +443,7 @@ export function Authenticator({ q }: { q: string }) {
                 aria-pressed={stars.includes(it)}
                 aria-label={`Show ${name(it)} in Quick codes`}
                 data-tip={stars.includes(it) ? 'Remove from Quick codes' : 'Show in Quick codes'}
-                onClick={() => void toggleStar(it, all)}
+                onClick={() => void toggleStar(it, items)}
               >
                 <Pix id="star" size={24} />
               </button>
@@ -453,7 +452,7 @@ export function Authenticator({ q }: { q: string }) {
         )}
       </div>
       {shown && <ShowQr shown={shown} onClose={() => setShown(null)} />}
-      <AddAccount first={!all.length} onShown={setShown} />
+      <AddAccount first={!items.length} onShown={setShown} />
     </div>
   );
 }

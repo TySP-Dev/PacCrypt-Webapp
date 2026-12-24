@@ -9,6 +9,8 @@ import { fmtBytes, pickFile, saveBlob } from '../../app/download';
 import { unlock as unlockAchievement } from '../../app/rewards';
 import { isMember, usePlatform } from '../../patchwork/store';
 import { useSettings } from '../../state/settings';
+import { GeneratorOptions } from '../passwords/GeneratorOptions';
+import { PasswordField, usePasswordField } from '../passwords/PasswordField';
 import { PixelText } from '../../theme/PixelText';
 import { Qr } from '../vault/Qr';
 import { spaced, useCodes } from '../vault/codes';
@@ -16,12 +18,6 @@ import { fmtExpiry, shareBase } from './fragment';
 import { Pix } from '../../components/Pix';
 
 const DAY = 86_400_000;
-
-function take(r: React.MutableRefObject<HTMLInputElement | null>) {
-  const v = r.current?.value ?? '';
-  if (r.current) r.current.value = '';
-  return v;
-}
 
 export function PacShareSend() {
   const platform = usePlatform();
@@ -37,25 +33,31 @@ export function PacShareSend() {
   const [err, setErr] = useState<string | null>(null);
   const [made, setMade] = useState<(ShareCreated & { link: string; qr: QrMatrix | null }) | null>(null);
   const text = useRef<HTMLTextAreaElement | null>(null);
-  const p1 = useRef<HTMLInputElement | null>(null);
-  const p2 = useRef<HTMLInputElement | null>(null);
+  const p1 = usePasswordField();
+  const p2 = usePasswordField();
+  const [settings, setSettings] = useState(false);
+  /** Generated passwords of the share just made, so they can still be copied. Only kept while it shows. */
+  const [kept, setKept] = useState<{ label: string; pw: string }[]>([]);
   const note = useRef<HTMLInputElement | null>(null);
   const label = useRef<HTMLInputElement | null>(null);
 
   const build = async () => {
     setErr(null);
     setMade(null);
+    setKept([]);
     const body = kind === 'text' ? (text.current?.value ?? '') : null;
     if (kind === 'file' && !file) return setErr('Choose a file to share.');
     if (kind === 'text' && !body) return setErr('Write the message to share.');
-    const pickup = p1.current?.value ?? '';
-    const enc = p2.current?.value ?? '';
+    const pickup = p1.input.current?.value ?? '';
+    const enc = p2.input.current?.value ?? '';
     if (pickup.length < 6 || enc.length < 8)
       return setErr('Use a pickup password of 6+ characters and an encryption password of 8+.');
     if (pickup === enc)
       return setErr('Use two different passwords: the pickup password only opens the label.');
-    take(p1);
-    take(p2);
+    const keep = [
+      { label: 'pickup password', pw: pickup, made: p1.take().generated },
+      { label: 'encryption password', pw: enc, made: p2.take().generated },
+    ].filter((k) => k.made);
     setBusy(true);
     try {
       const blob = kind === 'text' ? new Blob([body!], { type: 'text/plain' }) : file!;
@@ -88,6 +90,7 @@ export function PacShareSend() {
       const qr = link && link.length < 1800 ? await crypto.qrMatrix(link) : null;
       if (!r.fragment) saveBlob(r.blob, `${r.shareId}.pacshare`);
       setMade({ ...r, link, qr });
+      setKept(keep);
       void unlockAchievement('pacshare-sent');
       logActivity('share', `Created share ${r.shareId}`);
     } catch (e) {
@@ -146,27 +149,39 @@ export function PacShareSend() {
       <div className="twocol" style={{ marginTop: 12 }}>
         <div>
           <span className="label">Pickup password</span>
-          <input
-            ref={p1}
-            className="field"
+          <PasswordField
+            field={p1}
             id="psPickup"
-            type="password"
-            aria-label="Pickup password"
-            autoComplete="new-password"
+            label="Pickup password"
+            settings={settings}
+            onSettings={() => setSettings(!settings)}
+            stack
+            copy
           />
         </div>
         <div>
           <span className="label">Encryption password</span>
-          <input
-            ref={p2}
-            className="field"
+          <PasswordField
+            field={p2}
             id="psEnc"
-            type="password"
-            aria-label="Encryption password"
-            autoComplete="new-password"
+            label="Encryption password"
+            settings={settings}
+            onSettings={() => setSettings(!settings)}
+            stack
+            copy
           />
         </div>
       </div>
+      {settings && (
+        <div className="sub" style={{ padding: 12, marginTop: 8 }} id="psGenPanel">
+          <GeneratorOptions
+            onChange={() => {
+              p1.refresh();
+              p2.refresh();
+            }}
+          />
+        </div>
+      )}
       <div className="tiny dim" style={{ margin: '6px 2px 0' }}>
         The pickup password shows the details; the encryption password opens the contents. Send them through
         different channels.
@@ -260,7 +275,7 @@ export function PacShareSend() {
           disabled={busy}
           onClick={() => void build()}
         >
-          {!busy && <Pix id="link" />} {busy ? 'Encrypting…' : 'Create share'}
+          {!busy && <Pix id="share" />} {busy ? 'Encrypting…' : 'Create share'}
         </button>
       </div>
       {err && (
@@ -273,6 +288,30 @@ export function PacShareSend() {
           <b>
             Share <span className="sid">{made.shareId}</span> is ready
           </b>
+          {kept.length > 0 && (
+            <div className="explain" style={{ marginTop: 8 }} id="psKept">
+              <span>
+                <Pix id="key" size={24} />
+              </span>
+              <div>
+                Copy the generated passwords now. They aren&apos;t saved, and the share can&apos;t be opened
+                without them.
+                <div className="row wrap" style={{ marginTop: 10, gap: 8 }}>
+                  {kept.map((k) => (
+                    <button
+                      key={k.label}
+                      className="btn sm"
+                      onClick={() =>
+                        void copyText(k.pw, { label: `Copied the ${k.label}`, clearAfterMs: 30_000 })
+                      }
+                    >
+                      Copy {k.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
           {made.link ? (
             <>
               <div className="lpwrap" data-rui="LinkPreview" style={{ marginTop: 8 }}>

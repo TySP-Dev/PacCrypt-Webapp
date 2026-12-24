@@ -29,6 +29,10 @@ Sign-in codes, logins, private notes and RSA keys in one place. Star the codes y
 
 ![The vault, with a large sign-in code, a pixel key counting down the seconds, and starred codes in the Quick codes panel](art/screenshots/vault.webp)
 
+One search covers all of it, whichever tab you're on. It never looks inside your passwords.
+
+![Searching the vault, with a matching code, login and note in one list](art/screenshots/search.webp)
+
 Moving in? **Import** your logins and 2FA codes from the password manager or authenticator app you use now.
 
 ### Strong passwords, right where you need them
@@ -37,9 +41,11 @@ Generate a password while you add a login, and set its length and characters on 
 
 ![Adding a login, with a generated password and the generator's settings open](art/screenshots/logins.webp)
 
-Encrypting something? The generator is at the top of Tools, and **Fill** drops its password straight into the text and file tools.
+The same generator sits beside the passwords of a share. In Tools it comes first, and **Fill** drops its password straight into the text and file tools.
 
-![The Tools tab, with the password generator first](art/screenshots/tools.webp)
+Just need a sign-in code once? Paste the secret into **Quick 2FA code**. It's never saved.
+
+![The Tools tab, with the password generator first, then the quick 2FA code](art/screenshots/tools.webp)
 
 ### Share it, and keep the last key
 
@@ -51,7 +57,9 @@ Encrypting something? The generator is at the top of Tools, and **Fill** drops i
 
 **Secure Chat Share** puts end-to-end encrypted messages and files inside Patchwork chat. Compare safety numbers with your friend once, and PacCrypt warns you if their key ever changes. Big files go as a live transfer, with accept, deny and progress right in the conversation.
 
-![An encrypted conversation with a friend whose safety number has been matched](art/screenshots/chat.webp)
+Your normal Patchwork messages show up too, clearly marked **Not encrypted**. Whatever you send from PacCrypt is always encrypted.
+
+![A conversation with a friend whose safety number has been matched: two normal messages marked not encrypted, then encrypted ones](art/screenshots/chat.webp)
 
 ### Bit Heist
 
@@ -61,7 +69,7 @@ You're the key. Grab every bit, dodge the glitches, and use a decryptor to turn 
 
 ### Everything one tap away
 
-Psst: try poking the skull.
+Psst: try poking the skull. Five times.
 
 ![The home screen, with sign-in codes, pinned tools and recent activity](art/screenshots/home.webp)
 
@@ -98,10 +106,11 @@ Psst: try poking the skull.
 | | |
 |---|---|
 | **Encrypt** | Text and files with AES-GCM, XChaCha20-Poly1305, AES-CBC + HMAC or RSA-4096 hybrid. |
-| **Vault** | Authenticator codes (TOTP, with QR codes) with starred favourites, logins, secure notes, RSA keys, and import from other password managers |
+| **Vault** | Authenticator codes (TOTP, with QR codes) with starred favourites, logins, secure notes, RSA keys, one search for all of them, and import from other password managers |
 | **PacShare** | A link or a `.pacshare` file, two passwords, a release code, and an optional authenticator code |
 | **Secure Chat Share** | Encrypted messages, small files in chat, live transfers for big ones, and `.pacmsg` packages for later |
-| **Passwords** | A generator with a strength estimate and synced settings, in Tools and in the login form |
+| **Passwords** | A generator with a strength estimate and synced settings, in Tools, in the login form and beside a share's passwords |
+| **Quick 2FA code** | A code from a pasted secret or `otpauth://` link, without saving it |
 | **Safety net** | A recovery code, encrypted backups and device management |
 | **For everyone** | Phone and desktop, full keyboard control, screen reader support, reduced motion |
 

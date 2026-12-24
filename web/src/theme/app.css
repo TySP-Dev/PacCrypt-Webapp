@@ -342,6 +342,10 @@ svg.pix {
   vertical-align: -0.12em;
   shape-rendering: crispEdges;
 }
+svg.pix.line {
+  shape-rendering: auto;
+  vertical-align: -0.18em;
+}
 .lives,
 .lives b {
   display: inline-flex;
@@ -370,7 +374,6 @@ svg.pix.face {
 .acts .e,
 .set .e,
 .dev .g,
-.ci .ce,
 .explain > span:first-child {
   color: var(--cyan);
 }
@@ -433,4 +436,9 @@ svg.pix.face {
     opacity: 0;
     transform: translateY(3px);
   }
+}
+
+/* Search results: room between one kind and the next. */
+#vaultResults [data-group] ~ [data-group] {
+  margin-top: 16px;
 }

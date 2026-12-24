@@ -1,26 +1,12 @@
-import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect, openApp, openTab, settledText, PASS } from './fixtures';
 import { addLogin } from './helpers';
+import { totp } from './totp';
 
 const known = JSON.parse(
   readFileSync(resolve(process.cwd(), '../crates/paccrypt-core/tests/vectors/known.json'), 'utf8'),
 );
-
-/** Independent TOTP (RFC 6238) in Node, to check the WASM codes against. */
-function totp(secretB32: string, t: number, digits = 6, period = 30, alg = 'sha1') {
-  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  let bits = '';
-  for (const c of secretB32.replace(/[\s=]/g, '').toUpperCase())
-    bits += A.indexOf(c).toString(2).padStart(5, '0');
-  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
-  const msg = Buffer.alloc(8);
-  msg.writeBigUInt64BE(BigInt(Math.floor(t / period)));
-  const h = createHmac(alg, key).update(msg).digest();
-  const o = h[h.length - 1]! & 15;
-  return String((h.readUInt32BE(o) & 0x7fffffff) % 10 ** digits).padStart(digits, '0');
-}
 
 async function addSecret(
   page: import('@playwright/test').Page,
@@ -191,7 +177,7 @@ test('logins: one add button at a time, and both parts can be copied', async ({ 
   await expect(middle).toHaveCount(0);
   // A search with no matches isn't an empty vault.
   await page.locator('#vaultSearch').fill('zzz');
-  await expect(top).toBeVisible();
+  await expect(page.locator('#vaultResults')).toContainText('Nothing found');
   await expect(middle).toHaveCount(0);
   await page.locator('#vaultSearch').fill('');
 

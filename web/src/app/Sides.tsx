@@ -8,9 +8,12 @@ import { presenceText, useChat } from '../features/share/chat/service';
 import { isMember, usePlatform } from '../patchwork/store';
 import { useNav } from '../state/nav';
 import { ago, fmtBytes } from './download';
+import { useSync } from '../state/sync';
+import { CloudSyncing } from '../components/rui/effects';
+import { useWide } from './useWide';
 import { Avatar } from './TopBar';
 import { Pix } from '../components/Pix';
-import type { PixName } from '../components/pix-art';
+import type { IconName } from '../components/Pix';
 
 /** One line in a side panel. It is a button when it leads somewhere. */
 function Row({
@@ -21,7 +24,7 @@ function Row({
   sub,
   onClick,
 }: {
-  icon?: PixName;
+  icon?: IconName;
   /** Letters to show in place of an icon. */
   initials?: string;
   color: string;
@@ -196,7 +199,7 @@ function QuickTools() {
         onClick={() => go('tools', 't-pass')}
       />
       <Row
-        icon="box"
+        icon="share"
         color="var(--yellow)"
         title="Share a file"
         sub="By link or file, with anyone"
@@ -221,8 +224,10 @@ function ProfileCard() {
   const platform = usePlatform();
   const member = isMember(platform);
   const nick = useProfile((s) => s.fields.nickname);
+  const sync = useSync();
+  const wide = useWide();
   return (
-    <div className="glass card y" style={{ textAlign: 'center' }}>
+    <div className="glass card y" id="profileCard" style={{ textAlign: 'center' }}>
       <Avatar size="lg" className="center" />
       <h3 className="nick" style={{ color: 'var(--yellow)', letterSpacing: '.08em', marginTop: 10 }}>
         {(typeof nick === 'string' && nick) ||
@@ -235,14 +240,20 @@ function ProfileCard() {
             <span>Member since {platform.player.memberSince}</span>
           </>
         ) : (
-          'Guest · this device only'
+          'Not signed in'
         )}
       </div>
       <div className="row wrap" style={{ justifyContent: 'center', marginTop: 12, gap: 8 }}>
+        {wide && <CloudSyncing text={sync.label} state={member ? sync.state : 'local'} />}
         <span className="pill ok">
           <Pix id="unlock" /> Unlocked
         </span>
-        <button className="pill" onClick={() => void lockNow()}>
+        <button
+          className="pill"
+          id={wide ? 'lockBtn' : undefined}
+          data-tip="Lock now (or press Esc three times)"
+          onClick={() => void lockNow()}
+        >
           Lock now
         </button>
       </div>
@@ -318,7 +329,7 @@ function Shares() {
       {waiting.slice(0, 3).map((s) => (
         <Row
           key={s.id}
-          icon="box"
+          icon="share"
           color="var(--yellow)"
           title={String(s.label || s.shareId)}
           sub="Release code ready to hand out"

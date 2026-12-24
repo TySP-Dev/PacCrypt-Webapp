@@ -1,15 +1,11 @@
-import { lockNow } from '../account/profile';
 import { startCodes } from '../features/vault/codes';
-import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useNav, type Tab } from '../state/nav';
 import { useToasts } from '../state/toasts';
 import { SmsToasts } from '../components/rui/effects';
 import { TopBar } from './TopBar';
 import { Dock } from './Dock';
-import { CommandPalette } from './CommandPalette';
-import { baseCommands, type Command } from './commands';
 import { LeftSide, RightSide } from './Sides';
-import { reportBug } from './support';
 import { useShortcuts } from './useShortcuts';
 import { prefersReducedMotion } from '../theme/motion';
 
@@ -22,24 +18,12 @@ const TABS: Record<Tab, React.LazyExoticComponent<() => React.JSX.Element>> = {
   me: lazy(() => import('../features/profile/MeTab')),
 };
 
-export function Shell({ extraCommands = [] }: { extraCommands?: Command[] }) {
+export function Shell() {
   const tab = useNav((s) => s.tab);
-  const go = useNav((s) => s.go);
   const toasts = useToasts((s) => s.toasts);
   const focus = useNav((s) => s.focus);
   useShortcuts();
   useEffect(startCodes, []);
-
-  const commands = useMemo(
-    () => [
-      ...baseCommands(go, {
-        lock: () => void lockNow(),
-        support: () => void reportBug(),
-      }),
-      ...extraCommands,
-    ],
-    [go, extraCommands],
-  );
 
   // Scroll to the requested card once the tab has rendered; otherwise to the top.
   useEffect(() => {
@@ -73,7 +57,6 @@ export function Shell({ extraCommands = [] }: { extraCommands?: Command[] }) {
         </div>
       </div>
       <Dock />
-      <CommandPalette commands={commands} />
       <SmsToasts toasts={toasts} />
     </>
   );

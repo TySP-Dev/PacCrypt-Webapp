@@ -26,7 +26,7 @@ import {
 import { usePlatform, isMember } from '../../patchwork/store';
 import { toast } from '../../state/toasts';
 import { Face, Pix } from '../../components/Pix';
-import type { PixName } from '../../components/pix-art';
+import type { IconName } from '../../components/Pix';
 import { KeyDial } from './KeyDial';
 import { FACES } from '../../components/pix-art';
 
@@ -51,9 +51,9 @@ const SECTION: Record<'keyring' | DataSlot, string> = {
   history: 'Activity',
   inbox: 'Inbox',
 };
-const SECTION_ICON: Record<'keyring' | DataSlot, PixName> = {
+const SECTION_ICON: Record<'keyring' | DataSlot, IconName> = {
   keyring: 'lock',
-  profile: 'user',
+  profile: 'me',
   vault: 'vault',
   notes: 'note',
   contacts: 'chat',

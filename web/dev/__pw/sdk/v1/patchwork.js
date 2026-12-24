@@ -345,7 +345,7 @@
         return !before || m.id < before;
       });
       return all.slice(-50).map(function (m) {
-        return Object.assign({}, m, { mine: m.from.username === me });
+        return Object.assign({}, m, { mine: !!m.from && m.from.username === me });
       });
     }),
     send: call(true, true, function (id, text) {

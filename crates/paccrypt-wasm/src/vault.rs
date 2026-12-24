@@ -3,7 +3,7 @@
 //! (except a QR/secret the user asked to see in order to add it to another app).
 
 use crate::account::with_profile;
-use crate::handles::{insert, Slot};
+use crate::handles::{insert, with, Slot};
 use crate::{js_err, private_of, public_of, to_js, JsResult};
 use paccrypt_core::totp::{Account, HashAlg};
 use paccrypt_core::{import, qr, rsa_hybrid, Error};
@@ -127,6 +127,45 @@ pub fn vault_totp_codes(now_ms: f64) -> JsResult<JsValue> {
         Ok(out)
     })?;
     to_js(&codes)
+}
+
+#[derive(Serialize)]
+struct Opened {
+    handle: u32,
+    name: String,
+}
+
+/// Holds a pasted secret or `otpauth://` link for a one-off code. Nothing is stored; drop the
+/// handle when done.
+#[wasm_bindgen]
+pub fn totp_open(input: &str) -> JsResult<JsValue> {
+    let a = Account::parse(input, "", "").map_err(js_err)?;
+    let name = [a.issuer.as_str(), a.label.as_str()]
+        .into_iter()
+        .filter(|x| !x.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ");
+    to_js(&Opened {
+        handle: insert(Slot::Totp(Box::new(a))),
+        name,
+    })
+}
+
+/// The code for a handle from `totp_open`. `now_ms` is Date.now().
+#[wasm_bindgen]
+pub fn totp_code(handle: u32, now_ms: f64) -> JsResult<JsValue> {
+    let t = (now_ms / 1000.0) as u64;
+    let code = with(handle, |s| match s {
+        Slot::Totp(a) => Ok(Code {
+            id: String::new(),
+            code: a.code(t)?,
+            next: a.code(t + a.period)?,
+            remaining: a.remaining(t),
+            period: a.period,
+        }),
+        _ => Err(Error::invalid("that is not an authenticator secret")),
+    })?;
+    to_js(&code)
 }
 
 /// Any text as a QR matrix (PacShare links, public keys…).

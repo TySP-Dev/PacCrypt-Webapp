@@ -111,7 +111,9 @@ function measure(page: Page) {
         const s = getComputedStyle(e);
         const pen = document.createElement('canvas').getContext('2d')!;
         pen.font = s.font;
-        const room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+        // Not clientWidth: for inputs, Chromium leaves the padding out of it.
+        const sides = [s.paddingLeft, s.paddingRight, s.borderLeftWidth, s.borderRightWidth];
+        const room = sides.reduce((w, side) => w - parseFloat(side), e.offsetWidth);
         if (pen.measureText(e.placeholder).width > room + 1) out.push(`cut-off hint: "${e.placeholder}"`);
       }
     }
@@ -280,7 +282,7 @@ test('the whole app can be reached with the keyboard', async ({ page }) => {
   await openApp(page);
   await openTab(page, 'tools');
   const seen = new Set<string>();
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 120; i++) {
     await page.keyboard.press('Tab');
     const at = await page.evaluate(() => {
       const e = document.activeElement as HTMLElement;
@@ -292,7 +294,16 @@ test('the whole app can be reached with the keyboard', async ({ page }) => {
     if (at.id !== 'BODY') expect(at.ring || at.id.length === 0, `no focus ring on ${at.id}`).toBe(true);
     seen.add(at.id);
   }
-  for (const id of ['cmdBtn', 'lockBtn', 'enc-input', 'enc-password', 'fileDrop', 'filePw', 'regen'])
+  for (const id of [
+    'bugBtn',
+    'lockBtn',
+    'quickSecret',
+    'enc-input',
+    'enc-password',
+    'fileDrop',
+    'filePw',
+    'regen',
+  ])
     expect([...seen]).toContain(id);
 });
 

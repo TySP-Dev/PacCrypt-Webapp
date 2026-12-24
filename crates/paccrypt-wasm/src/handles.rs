@@ -16,6 +16,8 @@ pub enum Slot {
     Key32(zeroize::Zeroizing<[u8; 32]>),
     /// Arbitrary secret bytes (identity key seeds, TOTP secrets…).
     Secret(zeroize::Zeroizing<Vec<u8>>),
+    /// A pasted authenticator secret, for a code that isn't saved anywhere.
+    Totp(Box<paccrypt_core::totp::Account>),
     /// A PacShare opened with its pickup password, with the share's bytes.
     Share(Box<(paccrypt_core::pacshare::Opened, Vec<u8>)>),
 }

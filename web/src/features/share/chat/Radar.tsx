@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Pix } from '../../../components/Pix';
-import type { PixName } from '../../../components/pix-art';
+import type { IconName } from '../../../components/Pix';
 import { SKULL } from '../../../app/Sprite';
 import { useReducedMotion } from '../../../theme/motion';
 import { drift, place, swept, TURN, type Body } from './radar';
@@ -11,7 +11,7 @@ export interface RadarFriend {
   /** The friend's colour in the list beside the radar. */
   color: string;
   /** What we know about their key. */
-  icon: PixName;
+  icon: IconName;
   active: boolean;
 }
 

@@ -2,7 +2,7 @@ import { test, expect, openApp, openTab, settledText, PASS } from './fixtures';
 
 test('framed: shows the signed-in player and switches tabs with keys 1-5', async ({ page, isMobile }) => {
   await openApp(page, '?pw=framed');
-  await expect(page.locator('#playerChip')).toContainText('@pixelfox');
+  await expect(page.locator('#playerChip, #profileCard').first()).toContainText('@pixelfox');
   await expect(page.locator('#syncChip')).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/guest/);
   if (!isMobile) {
@@ -22,25 +22,13 @@ test('framed: shows the signed-in player and switches tabs with keys 1-5', async
 test('unframed: guest mode, nothing online', async ({ page }) => {
   await openApp(page, '?pw=off');
   await expect(page.locator('body')).toHaveClass(/guest/);
-  await expect(page.locator('#playerChip')).toContainText('Guest');
+  await expect(page.locator('#playerChip, #profileCard').first()).toContainText('Guest');
   await expect(page.locator('#syncChip')).toContainText('this device', { ignoreCase: true });
 });
 
 test('direct play, signed in', async ({ page }) => {
   await openApp(page, '?pw=direct');
-  await expect(page.locator('#playerChip')).toContainText('@pixelfox');
-});
-
-test('command palette: Ctrl+K, filter, Enter runs', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'keyboard shortcut');
-  await openApp(page);
-  await page.keyboard.press('Control+k');
-  await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
-  await expect(page.locator('#cmdIn')).toBeFocused();
-  await page.keyboard.type('password');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#t-pass')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeHidden();
+  await expect(page.locator('#playerChip, #profileCard').first()).toContainText('@pixelfox');
 });
 
 test('lock wipes keys and shows the lock screen; passphrase returns', async ({ page }) => {
@@ -86,7 +74,7 @@ test('hover tips are themed, reachable by keyboard and never the browser’s own
     await page.keyboard.press('Escape');
     await expect(tip).toHaveCount(0);
   }
-  await page.locator('#cmdBtn').focus();
+  await page.locator('#mascot').focus();
   await page.keyboard.press('Tab');
   await expect(tip).toHaveText('Report a bug');
   await expect(page.locator('#bugBtn')).toHaveAttribute('aria-describedby', 'tip');

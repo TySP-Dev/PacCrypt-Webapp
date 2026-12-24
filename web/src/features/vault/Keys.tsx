@@ -22,9 +22,9 @@ export async function saveKeyToVault(handle: number, name: string) {
   return id;
 }
 
-export function Keys({ q }: { q: string }) {
+export function Keys() {
   const vault = useProfile((s) => s.items.vault);
-  const items = rsaItems(vault).filter((i) => !q || String(i.name).toLowerCase().includes(q));
+  const items = rsaItems(vault);
   const go = useNav((s) => s.go);
   const [busy, setBusy] = useState<string | null>(null);
   const [mode, setMode] = useState<'import' | null>(null);

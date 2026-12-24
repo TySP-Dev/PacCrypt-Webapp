@@ -58,6 +58,10 @@ export function Sprite() {
         <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
         <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
       </symbol>
+      <symbol id="i-unlock" viewBox="0 0 24 24">
+        <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
+        <path d="M8 10.5V8a4 4 0 0 1 7.6-1.7" />
+      </symbol>
       <symbol id="i-bug" viewBox="0 0 24 24">
         <rect x="7" y="8" width="10" height="12" rx="5" />
         <path d="M9 8a3 3 0 0 1 6 0M3.5 13H7M17 13h3.5M4.5 8.5 7.5 10M19.5 8.5 16.5 10M4.5 18.5l3-1.5M19.5 18.5l-3-1.5M12 11v9" />
@@ -82,10 +86,6 @@ export function Sprite() {
         <path d="M3.5 7.5h7M16 7.5h4.5M3.5 16.5H8M13.5 16.5h7" />
         <circle cx="13.2" cy="7.5" r="2.7" />
         <circle cx="10.8" cy="16.5" r="2.7" />
-      </symbol>
-      <symbol id="i-cmd" viewBox="0 0 24 24">
-        <path d="M9 6.5A2.5 2.5 0 1 0 6.5 9H9V6.5ZM15 6.5A2.5 2.5 0 1 1 17.5 9H15V6.5ZM9 17.5A2.5 2.5 0 1 1 6.5 15H9v2.5ZM15 17.5a2.5 2.5 0 1 0 2.5-2.5H15v2.5Z" />
-        <rect x="9" y="9" width="6" height="6" />
       </symbol>
       {/* The mascot, a padlock that is also a skull. Drawn from the grid in art/pixels.py. */}
       <symbol id="i-logo" viewBox="-1 0 17 17">

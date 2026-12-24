@@ -394,12 +394,7 @@ export async function recoverProfile(code: string, newPassphrase: string) {
 export async function lockNow(reason = 'Locked. Keys were wiped from memory.') {
   let lost = false;
   if (useProfile.getState().phase === 'unlocked') {
-    // An edit made while a save was running needs a second pass.
-    const save = async () => {
-      await flush();
-      if (await hasUnsaved()) await flush();
-    };
-    await Promise.race([save().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
+    await Promise.race([flushAll().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
     lost = await hasUnsaved().catch(() => false);
   }
   hardLock(lost ? `${reason} Your last changes couldn't be saved.` : reason);
@@ -463,6 +458,12 @@ export function flush(): Promise<void> {
   if (flushing) return flushing;
   flushing = doFlush().finally(() => (flushing = null));
   return flushing;
+}
+
+/** `flush` joins a save that is already running, so an edit made since then needs a second pass. */
+async function flushAll() {
+  await flush();
+  if (await hasUnsaved()) await flush();
 }
 
 async function doFlush() {
@@ -557,7 +558,7 @@ export async function saveImport(): Promise<boolean> {
   );
   // 1 MB is Patchwork's default save size.
   await mutate('vault', () => crypto.vaultImportSave(room || 1024 * 1024, now()));
-  await flush();
+  await flushAll();
   return !(await hasUnsaved());
 }
 export const deleteItem = (slot: Exclude<DataSlot, 'profile'>, id: string) =>

@@ -239,6 +239,7 @@ test('revoking other devices shuts out a stolen copy of the old keyring', async 
   const stolen = await readSlots(page);
   await openTab(page, 'me');
   await hold(page, page.locator('#revokeAll'));
+  await page.locator('#recCode').waitFor({ timeout: 30_000 });
   const code = (await page.locator('#recCode code').allTextContents()).at(-1)!;
   await page.locator('#recConfirm').fill(code);
   await page.locator('#recDone').click();
