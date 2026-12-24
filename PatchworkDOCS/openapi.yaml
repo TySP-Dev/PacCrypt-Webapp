@@ -1,0 +1,879 @@
+openapi: 3.1.0
+info:
+  title: Patchwork Labs game API
+  version: 2.6.0
+  description: |
+    The HTTP API behind the Patchwork SDK (`/__pw/sdk/v1/patchwork.js`). It is called
+    **same-origin by the player page** with the signed-in player's session cookie; games reach it
+    only through the SDK's postMessage bridge, never directly. Mutations must carry the site's own
+    `Origin` header. Every route is scoped to one live hosted game (`slug`).
+
+    **Seat sessions** (SDK 2.2, local seats): the player page sends a linked seat's token as the
+    `x-pw-seat` header (`seat` security scheme). It is accepted only on this game's `player`,
+    `saves`, `leaderboards`, `runs` and `achievements` routes, where it stands in for the
+    session; anywhere else a request carrying it gets 401.
+
+    **Online multiplayer** is a WebSocket at `/api/v1/games/{slug}/mp` (same origin, session
+    cookie), not described here: see /docs/multiplayer.
+
+    Errors use `{ "error": { "code", "message" } }` with these statuses: `invalid` 400,
+    `not_signed_in` 401, `not_verified` 403, `refused` 403, `not_found` 404, `too_many_slots` 409,
+    `too_large` 413, `rate_limited` 429, `busy` 429, `error` 500, `unavailable` 503.
+servers:
+  - url: /
+security:
+  - session: []
+  - seat: []
+  - {}
+tags:
+  - name: player
+  - name: settings
+  - name: saves
+  - name: leaderboards
+  - name: runs
+    description: Run tickets for `checked` and `verified` boards (see /docs/anti-cheat)
+  - name: achievements
+    description: Run by the launcher (SDK 2.5) from the triggers set in Dev Login
+  - name: stats
+    description: 'Numbers the dev defines per game, for achievement triggers (SDK 2.5)'
+  - name: seats
+    description: 'Local seats (SDK 2.2): a quick sign-in for another account on this device'
+  - name: social
+    description: |
+      Friends, chat, rooms, the public channel, invites, reports and consent (SDK 2.0). Errors
+      here are `{ "message" }` with the HTTP status. Calls the player page makes for a game carry
+      `x-pw-game: <slug>`: friends and DM/group routes then also require the game to declare the
+      feature and the player's consent (403 otherwise). Blocks and privacy settings always apply.
+paths:
+  /api/v1/me/history:
+    post:
+      tags: [player]
+      summary: Synced "continue playing" (the player page posts the slug when a game opens; launcher only)
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [slug], properties: { slug: { type: string } } }
+      responses:
+        '200': { description: '`{ ok }`' }
+        '401': { description: Signed out }
+  /api/v1/games/{slug}/player:
+    get:
+      tags: [player]
+      summary: The signed-in player's public profile (pw.player.get)
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200':
+          description: 'The player, or `{ signedIn: false }`'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/PlayerInfo'
+                  - type: object
+                    properties: { signedIn: { const: false } }
+                    required: [signedIn]
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/games/{slug}/settings:
+    get:
+      tags: [settings]
+      summary: The game's settings values (public; pw.settings)
+      security: [{}]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200':
+          description: One value per setting the live build declares
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values: { type: object, additionalProperties: true }
+                required: [values]
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/games/{slug}/saves:
+    get:
+      tags: [saves]
+      summary: The game's save limits and this player's slots (pw.saves.list)
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200':
+          description: Limits and slots
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  slots: { type: integer }
+                  slotBytes: { type: integer }
+                  saves:
+                    type: array
+                    items: { $ref: '#/components/schemas/SaveMeta' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/v1/games/{slug}/saves/{slot}:
+    parameters:
+      - $ref: '#/components/parameters/slug'
+      - name: slot
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,32}$' }
+    get:
+      tags: [saves]
+      summary: Load a slot (pw.saves.load)
+      responses:
+        '200':
+          description: The slot, or null when empty
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: 'null'
+                  - type: object
+                    properties:
+                      kind: { enum: [json, string] }
+                      data: { type: string }
+                      updatedAt: { type: string, format: date-time }
+    put:
+      tags: [saves]
+      summary: Save a slot (pw.saves.save)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                kind: { enum: [json, string] }
+                data: { type: string, description: 'JSON text when kind is json' }
+              required: [kind, data]
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SaveMeta' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [saves]
+      summary: Delete a slot (pw.saves.delete)
+      responses:
+        '200':
+          description: Whether something was deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { deleted: { type: boolean } }
+  /api/v1/games/{slug}/leaderboards:
+    get:
+      tags: [leaderboards]
+      summary: The game's boards (pw.leaderboards.list)
+      security: [{}]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200':
+          description: Boards
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Board' }
+  /api/v1/games/{slug}/leaderboards/{board}:
+    get:
+      tags: [leaderboards]
+      summary: Top scores, or the scores around the signed-in player (pw.leaderboards.top / around)
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/board'
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+          }
+        - {
+            name: around,
+            in: query,
+            schema: { const: me },
+            description: 'Needs a signed-in player'
+          }
+        - { name: range, in: query, schema: { type: integer, minimum: 1, maximum: 25, default: 5 } }
+      responses:
+        '200':
+          description: Rows (with `me` for around=me)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  board: { $ref: '#/components/schemas/Board' }
+                  me: { oneOf: [{ $ref: '#/components/schemas/ScoreRow' }, { type: 'null' }] }
+                  scores:
+                    type: array
+                    items: { $ref: '#/components/schemas/ScoreRow' }
+                  held:
+                    description: around=me only; the player's own scores waiting for a moderator
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        score: { type: number }
+                        at: { type: string, format: date-time }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/games/{slug}/leaderboards/{board}/scores:
+    post:
+      tags: [leaderboards]
+      summary: Submit a score to an open board (pw.leaderboards.submitScore); other levels use runs
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/board'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: { score: { type: number } }
+              required: [score]
+      responses:
+        '200':
+          description: The player's best on this board
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  best: { type: number }
+                  improved: { type: boolean }
+                  rank: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/games/{slug}/runs:
+    post:
+      tags: [runs]
+      summary: Start a run on a checked or verified board (pw.runs.start)
+      description: |
+        A single-use ticket tied to the player, the board and the live build, valid for 6 hours.
+        Starting a run abandons the player's older unfinished run on the same board.
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                board: { type: string, maxLength: 32 }
+                team:
+                  description: |
+                    Team boards only: the other signed-in seats on this device, as seat tokens.
+                    The score goes to the team of all of them.
+                  type: array
+                  maxItems: 7
+                  items: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+              required: [board]
+      responses:
+        '200':
+          description: The ticket
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  runId: { type: string }
+                  seed: { type: string, pattern: '^[0-9a-f]{32}$' }
+                  startedAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/v1/games/{slug}/runs/{run}:
+    get:
+      tags: [runs]
+      summary: A finished run's state, for its own player (the SDK polls this while verifying; `pw.runs.get`, SDK 2.4)
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/run'
+      responses:
+        '200':
+          description: The run's result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/games/{slug}/runs/{run}/finish:
+    post:
+      tags: [runs]
+      summary: Finish a run (pw.runs.finish)
+      description: |
+        Uses the ticket. `verified` boards need `record` and answer `verifying`; the run is then
+        replayed by the build's verifier and its final state is read with GET /runs/{run}.
+        Used, expired, abandoned and foreign tickets are refused.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/run'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                score: { type: number }
+                stats:
+                  type: object
+                  maxProperties: 32
+                  propertyNames: { pattern: '^[A-Za-z0-9_]{1,32}$' }
+                  additionalProperties: { type: number }
+                achievements:
+                  type: array
+                  maxItems: 50
+                  items: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,31}$' }
+                record:
+                  type: string
+                  contentEncoding: base64
+                  description: The run record as gzipped JSON, base64 (at most 2 MB of gzip)
+              required: [score]
+      responses:
+        '200':
+          description: The run's result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/games/{slug}/achievements:
+    get:
+      tags: [achievements]
+      summary: The game's achievements, with the player's unlocks (pw.achievements.list)
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200':
+          description: Achievements (hidden ones masked until unlocked)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Achievement' }
+  /api/v1/games/{slug}/achievements/{id}/unlock:
+    post:
+      tags: [achievements]
+      summary: Unlock an achievement (pw.achievements.unlock)
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,31}$' }
+      responses:
+        '200':
+          description: Unlocked (idempotent)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unlocked: { const: true }
+                  new: { type: boolean }
+                  unlockedAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/games/{slug}/stats:
+    get:
+      tags: [stats]
+      summary: Every stat of the game with the player's value (pw.stats.get)
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200':
+          description: '{ key: value }, 0 for stats not reported yet'
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: { type: number } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/games/{slug}/stats/{key}:
+    parameters:
+      - $ref: '#/components/parameters/slug'
+      - name: key
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,31}$' }
+    get:
+      tags: [stats]
+      summary: One stat's value (pw.stats.get(key))
+      responses:
+        '200':
+          description: The value
+          content:
+            application/json:
+              schema: { type: object, properties: { value: { type: number } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [stats]
+      summary: Report a stat (pw.stats.add / pw.stats.set); the launcher then checks triggers
+      description: |
+        `add` adds to a running total; `set` overwrites it. A highest-value stat keeps the larger
+        value either way. Achievements whose trigger is now met unlock, and the player page shows
+        the launcher's toast. Verified achievements never count these values. 60 per minute per
+        player per game.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [op, value]
+              additionalProperties: false
+              properties:
+                op: { enum: [add, set] }
+                value: { type: number, minimum: -1000000000000, maximum: 1000000000000 }
+      responses:
+        '200':
+          description: The new value
+          content:
+            application/json:
+              schema: { type: object, properties: { value: { type: number } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/games/{slug}/seats:
+    post:
+      tags: [seats]
+      summary: Link an account to a local seat, finish its 2FA, or end it (the seat overlay)
+      description: |
+        Called by the player page's seat overlay only; the game never sees the form or the token.
+        `signin` answers `{ token, player }`, or `{ totp: true, token }` when the account uses
+        2FA (then `totp` with that token answers `{ token, player }` with a new token). Same rate
+        limits and throttle as the login page. A seat session is for this game only, lasts 2 h
+        without use and 12 h at most, and ends with the account's sessions.
+      security: [{}]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [op, identifier, password]
+                  properties:
+                    op: { const: signin }
+                    identifier: { type: string, maxLength: 254 }
+                    password: { type: string, maxLength: 1024 }
+                - type: object
+                  additionalProperties: false
+                  required: [op, token, code]
+                  properties:
+                    op: { const: totp }
+                    token: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+                    code: { type: string, maxLength: 32 }
+                    recovery: { type: boolean }
+                - type: object
+                  additionalProperties: false
+                  required: [op, token]
+                  properties:
+                    op: { const: signout }
+                    token: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+      responses:
+        '200':
+          description: 'The seat session, or ok: true for signout'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  totp: { type: boolean }
+                  player: { $ref: '#/components/schemas/PlayerInfo' }
+                  ok: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/social/games/{slug}/consent:
+    get:
+      tags: [social]
+      summary: The game's declared social features and whether the player let it see friends and messages
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200':
+          description: Consent state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  game:
+                    {
+                      type: object,
+                      properties: { slug: { type: string }, title: { type: string } }
+                    }
+                  features:
+                    {
+                      type: array,
+                      items: { enum: [friends, dm, rooms, channel, invites, support] }
+                    }
+                  needsConsent: { type: boolean }
+                  granted: { type: boolean }
+    post:
+      tags: [social]
+      summary: Grant or revoke (only the player page's own prompt grants it)
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [grant], properties: { grant: { type: boolean } } }
+      responses:
+        '200': { description: The new consent state }
+  /api/v1/social/games/{slug}/presence:
+    post:
+      tags: [social]
+      summary: Rich presence while the game is open (pw.presence.set / clear)
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - {
+                    type: object,
+                    properties:
+                      { status: { type: string, maxLength: 200 }, joinable: { type: boolean } }
+                  }
+                - { type: object, properties: { clear: { const: true } } }
+      responses:
+        '200': { description: Saved (64 plain characters are kept) }
+  /api/v1/social/friends:
+    get:
+      tags: [social]
+      summary: Friends (with presence), requests and blocks, as public cards (pw.friends.list)
+      responses:
+        '200': { description: '`{ friends, incoming, outgoing, blocked }`' }
+    post:
+      tags: [social]
+      summary: request, accept, decline, cancel, remove, block, unblock (pw.friends.request, pw.block)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [op, username]
+              properties:
+                op: { enum: [request, accept, decline, cancel, remove, block, unblock] }
+                username: { type: string }
+      responses:
+        '200': { description: '`{ relation }`' }
+  /api/v1/social/conversations:
+    get:
+      tags: [social]
+      summary: The player's DMs and group chats (pw.chat.conversations)
+      responses:
+        '200': { description: '`{ conversations: [{ id, kind, title, with?, unread, … }] }`' }
+  /api/v1/social/conversations/{id}:
+    get:
+      tags: [social]
+      summary: A page of history (pw.chat.history); `?before=<message id>` for older
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '`{ conversation, messages }`' }
+        '404': { description: Not a member }
+    post:
+      tags: [social]
+      summary: send (pw.chat.send), read, rename, add, remove, leave, mute
+      description: '`send` takes `body` and/or a `card` (`entry`, `now_playing`, `achievement`, `score`, `invite`: ids only, see pw.chat.share). An `invite` card is DMs only and creates a real invite to the other member.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '`send` → `{ message }`' }
+  /api/v1/social/notices:
+    get:
+      tags: [social]
+      summary: The NOTICES tab (launcher dock only; games never see it)
+      responses:
+        '200': { description: '`{ unread, notices }`: newest 50, public data only (no player ids)' }
+    post:
+      tags: [social]
+      summary: Mark notices read (`{ ids }`, or all with no ids)
+      responses:
+        '200': { description: '`{ unread }`' }
+  /api/v1/social/games/{slug}/moderation:
+    get:
+      tags: [social]
+      summary: The in-game moderation overlay's data (pw.moderation.open), for the game's own community creator only
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200': { description: The overlay's rooms, channel and restrictions }
+        '403': { description: Everyone who isn't the creator of this live community game }
+    post:
+      tags: [social]
+      summary: An overlay action (remove a message, time out or ban from the game's chat); logged for devs
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200': { description: '`{ ok }`' }
+        '403': { description: Not the game's creator }
+  /api/v1/social/games/{slug}/rooms:
+    get:
+      tags: [social]
+      summary: Codes of the player's rooms in this game (pw.rooms.list)
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200': { description: '`{ rooms: [code] }`' }
+    post:
+      tags: [social]
+      summary: create or join a room (pw.rooms.create / join)
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { type: object, properties: { op: { const: create } } }
+                - {
+                    type: object,
+                    properties:
+                      {
+                        op: { const: join },
+                        code: { type: string, pattern: '^[A-HJ-NP-Z2-9]{6}$' }
+                      }
+                  }
+      responses:
+        '200': { description: '`{ code }`' }
+  /api/v1/social/games/{slug}/rooms/{code}:
+    get:
+      tags: [social]
+      summary: Members and a page of history (pw.rooms.get / members)
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '`{ info: { code, members, max, owner }, messages }`' }
+    post:
+      tags: [social]
+      summary: send (pw.rooms.send), leave, close (owner)
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: '`send` → `{ message }`' }
+  /api/v1/social/games/{slug}/channel:
+    get:
+      tags: [social]
+      summary: The game's public channel (pw.channel.get)
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200': { description: '`{ game, slowModeSec, messages }`' }
+    post:
+      tags: [social]
+      summary: join, leave, send (pw.channel.*)
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200': { description: '`send` → `{ message }`' }
+  /api/v1/social/invites:
+    get:
+      tags: [social]
+      summary: The player's pending invites
+      responses:
+        '200': { description: '`{ invites }`' }
+    post:
+      tags: [social]
+      summary: send (pw.invites.send; payload JSON ≤ 1 KB), accept, decline, cancel
+      responses:
+        '200': { description: '`send` → `{ id }`; `accept` → `{ url }`' }
+  /api/v1/social/report:
+    post:
+      tags: [social]
+      summary: Report a message you can see, or a player (pw.report)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - {
+                    type: object,
+                    required: [messageId, reason],
+                    properties:
+                      {
+                        messageId: { type: integer },
+                        reason: { type: string },
+                        note: { type: string, maxLength: 500 }
+                      }
+                  }
+                - {
+                    type: object,
+                    required: [player, reason],
+                    properties:
+                      {
+                        player: { type: string },
+                        reason: { type: string },
+                        note: { type: string, maxLength: 500 }
+                      }
+                  }
+      responses:
+        '200': { description: '`{ ok: true }`' }
+  /api/v1/social/stream:
+    get:
+      tags: [social]
+      summary: Server-Sent Events for the signed-in player (`?game=<slug>` on the player page)
+      responses:
+        '200':
+          {
+            description: 'text/event-stream: hello, notice, friends, presence, message, room, room_message, room_closed, channel_message, invites, bye'
+          }
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-session
+      description: The player's session (host-only, HttpOnly, Secure, SameSite=Lax)
+    seat:
+      type: apiKey
+      in: header
+      name: x-pw-seat
+      description: A local seat's session token (SDK 2.2), held in the player page's memory only
+  parameters:
+    slug:
+      name: slug
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' }
+    board:
+      name: board
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,31}$' }
+    run:
+      name: run
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,64}$' }
+  responses:
+    Error:
+      description: An error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code:
+                    enum:
+                      [
+                        invalid,
+                        unavailable,
+                        not_signed_in,
+                        not_verified,
+                        refused,
+                        not_found,
+                        too_large,
+                        too_many_slots,
+                        rate_limited,
+                        busy,
+                        error
+                      ]
+                  message: { type: string }
+  schemas:
+    PlayerInfo:
+      type: object
+      properties:
+        signedIn: { const: true }
+        username: { type: string }
+        displayName: { type: string }
+        avatar: { type: string, description: 'data: URL' }
+        profileUrl: { type: string, format: uri }
+        memberSince: { type: string, format: date }
+        studio: { type: boolean }
+        can:
+          type: object
+          properties:
+            saves: { type: boolean }
+            leaderboards: { type: boolean }
+            achievements: { type: boolean }
+    SaveMeta:
+      type: object
+      properties:
+        slot: { type: string }
+        bytes: { type: integer }
+        updatedAt: { type: string, format: date-time }
+    Board:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        sort: { enum: [desc, asc] }
+        format: { enum: [number, time] }
+        decimals: { type: integer, minimum: 0, maximum: 3 }
+        level: { enum: [open, checked, verified] }
+        team: { type: boolean, description: 'Team board: one row per team, every member credited' }
+    ScoreRow:
+      type: object
+      properties:
+        rank: { type: integer }
+        username: { type: string }
+        displayName: { type: string }
+        score: { type: number }
+        at: { type: string, format: date-time }
+        unverified:
+          type: boolean
+          description: From an open board, or accepted before the board's level was raised
+    RunResult:
+      type: object
+      properties:
+        runId: { type: string }
+        status: { enum: [accepted, held, rejected, verifying] }
+        score:
+          type: [number, 'null']
+          description: The stored score (the verifier's on verified boards); null while verifying or when rejected
+        best: { type: number, description: Accepted runs only }
+        improved: { type: boolean }
+        rank: { type: integer }
+        unlocked:
+          type: array
+          items: { type: string }
+          description: Accepted runs only; achievement ids the run earned
+        message: { type: string, description: Why a run was held or rejected, for the player }
+    Achievement:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        hidden: { type: boolean }
+        unlocked: { type: boolean }
+        unlockedAt: { type: [string, 'null'], format: date-time }
+        progress:
+          description: |
+            How far along the player is, for locked achievements the launcher can count (SDK 2.5);
+            null otherwise.
+          oneOf:
+            - type: 'null'
+            - type: object
+              properties:
+                current: { type: number }
+                target: { type: number }
