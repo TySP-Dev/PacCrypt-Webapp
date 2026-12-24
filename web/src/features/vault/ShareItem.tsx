@@ -6,6 +6,8 @@ import { isMember, usePlatform } from '../../patchwork/store';
 import { useNav } from '../../state/nav';
 import { toast } from '../../state/toasts';
 import { attach, minutesText } from '../share/attached';
+import { totpItems } from './codes';
+import { codeFor } from './matchCode';
 import { FriendPick } from '../share/chat/FriendPick';
 import { isOnline, pubOf, sendItem, startChat, useChat } from '../share/chat/service';
 
@@ -18,13 +20,20 @@ const WHAT: Record<string, string> = { login: 'Login', wifi: 'Wi-Fi network', to
 /** Asks how to share a vault entry, in place: encrypted chat, or PacShare. */
 export function ShareItem({ it, title, onDone }: { it: Item; title: string; onDone: () => void }) {
   const go = useNav((s) => s.go);
-  const timed = it.type === 'totp';
+  const vault = useProfile((s) => s.items.vault);
+  const codes = it.type === 'login' ? totpItems(vault) : [];
+  const [withCode, setWithCode] = useState(false);
+  const [picked, setPicked] = useState(() => codeFor(it, codes)?.id ?? '');
+  const code = withCode ? codes.find((c) => c.id === picked) : undefined;
+  const timed = it.type === 'totp' || withCode;
   const [how, setHow] = useState<'chat' | 'link'>('chat');
   const [time, setTime] = useState<number | 'custom'>(15);
   const [custom, setCustom] = useState('30');
   const minutes = !timed ? 0 : time === 'custom' ? Number(custom) : time;
   const max = how === 'chat' ? MAX_CHAT : MAX_LINK;
   const badTime = timed && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= max);
+
+  const ready = !badTime && (!withCode || !!code);
 
   return (
     <div className="sub shareitem stackrows" data-share-item={it.id}>
@@ -45,10 +54,51 @@ export function ShareItem({ it, title, onDone }: { it: Item; title: string; onDo
             className={how === 'link' ? 'on' : ''}
             onClick={() => setHow('link')}
           >
-            {timed ? 'PacShare link' : 'PacShare link or file'}
+            {it.type === 'totp' ? 'PacShare link' : 'PacShare link or file'}
           </button>
         </div>
       </div>
+      {codes.length > 0 && (
+        <div>
+          <div className="set">
+            <span className="e">
+              <Pix id="clock" size={24} />
+            </span>
+            <div className="grow">
+              <b>Add a 2FA code</b>
+              <span>Goes in the same message or link, for as long as you choose</span>
+            </div>
+            <label className="sw">
+              <input
+                type="checkbox"
+                id="shareCode"
+                checked={withCode}
+                onChange={(e) => setWithCode(e.target.checked)}
+                aria-label="Add a 2FA code"
+              />
+              <span />
+            </label>
+          </div>
+          {withCode && (
+            <select
+              className="field wide"
+              id="shareCodeId"
+              aria-label="Which 2FA code"
+              value={code?.id ?? ''}
+              onChange={(e) => setPicked(e.target.value)}
+            >
+              <option value="" disabled>
+                Choose a 2FA code
+              </option>
+              {codes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {[c.issuer, c.label].filter(Boolean).join(' · ') || 'Account'}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
       {timed && (
         <div>
           <span className="label">For how long</span>
@@ -80,12 +130,21 @@ export function ShareItem({ it, title, onDone }: { it: Item; title: string; onDo
           <p className={`tiny ${badTime ? 'warntext' : 'dim'}`}>
             {badTime
               ? `Choose 1 to ${max} minutes (${minutesText(max)}).`
-              : "They see the live code until then, never the secret behind it. It can't be taken back once sent."}
+              : withCode
+                ? "They see the live code until then, never the secret behind it. The login stays after that, and it can't be taken back."
+                : "They see the live code until then, never the secret behind it. It can't be taken back once sent."}
           </p>
         </div>
       )}
       {how === 'chat' ? (
-        <ToFriend it={it} title={title} minutes={minutes} ready={!badTime} onDone={onDone} />
+        <ToFriend
+          it={it}
+          title={title}
+          codeId={code?.id ?? null}
+          minutes={minutes}
+          ready={ready}
+          onDone={onDone}
+        />
       ) : (
         <>
           <p className="tiny dim">
@@ -95,9 +154,15 @@ export function ShareItem({ it, title, onDone }: { it: Item; title: string; onDo
             <button
               className="btn sm pri"
               data-share-link
-              disabled={badTime}
+              disabled={!ready}
               onClick={() => {
-                attach({ id: it.id, title, what: WHAT[String(it.type)] ?? 'Entry', minutes });
+                attach({
+                  id: it.id,
+                  title,
+                  what: code ? 'Login with 2FA code' : (WHAT[String(it.type)] ?? 'Entry'),
+                  codeId: code?.id ?? null,
+                  minutes,
+                });
                 go('share', 'pacshare', 'send');
               }}
             >
@@ -116,12 +181,14 @@ export function ShareItem({ it, title, onDone }: { it: Item; title: string; onDo
 function ToFriend({
   it,
   title,
+  codeId,
   minutes,
   ready,
   onDone,
 }: {
   it: Item;
   title: string;
+  codeId: string | null;
   minutes: number;
   ready: boolean;
   onDone: () => void;
@@ -142,7 +209,7 @@ function ToFriend({
     setBusy(true);
     setErr(null);
     try {
-      await sendItem(to, it.id, minutes, title);
+      await sendItem(to, it.id, codeId, minutes, title);
       toast(`Sent ${title} to @${to}, encrypted.`, { kind: 'ok' });
       onDone();
     } catch (e) {

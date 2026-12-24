@@ -13,7 +13,7 @@ import { GeneratorOptions } from '../passwords/GeneratorOptions';
 import { PasswordField, usePasswordField } from '../passwords/PasswordField';
 import { PixelText } from '../../theme/PixelText';
 import { spaced, useCodes } from '../vault/codes';
-import { attach, minutesText, useAttached, useCodeRelease, type Attached } from './attached';
+import { attach, codeOnly, minutesText, useAttached, useCodeRelease, type Attached } from './attached';
 import { fmtExpiry, shareBase } from './fragment';
 import { EXPIRIES, setShareOptions, useShareOptions } from './options';
 import { ShareReady, untilText, type MadeShare } from './ShareReady';
@@ -30,7 +30,7 @@ const expiryText = (days: number) =>
 function PacShareSettings({ entry, onGenerator }: { entry: Attached | null; onGenerator: () => void }) {
   const o = useShareOptions();
   const [codeRelease, setCodeRelease] = useCodeRelease();
-  const timed = !!entry?.minutes;
+  const timed = codeOnly(entry);
   const release = timed ? codeRelease : o.release;
   return (
     <div className="sub settings" id="psSettings">
@@ -165,7 +165,7 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
   const note = useRef<HTMLInputElement | null>(null);
   const label = useRef<HTMLInputElement | null>(null);
   const kind = o.kind;
-  const release = entry?.minutes ? codeRelease : o.release;
+  const release = codeOnly(entry) ? codeRelease : o.release;
 
   // Sharing another entry from the vault while an old result is still on screen.
   const [last, setLast] = useState(entry);
@@ -193,7 +193,7 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
     try {
       const now = Date.now();
       const minutes = entry?.minutes ?? 0;
-      const expires = minutes ? now + minutes * 60_000 : o.expiry ? now + o.expiry * DAY : 0;
+      const expires = codeOnly(entry) ? now + minutes * 60_000 : o.expiry ? now + o.expiry * DAY : 0;
       const name = entry ? entry.title : kind === 'text' ? 'message.txt' : file!.name;
       const opts: ShareCreateOptions = {
         // The core sets the kind, name and type of a vault entry itself.
@@ -215,7 +215,7 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
       // mutate() refreshes the vault view and schedules the save of the new share record.
       const r = await mutate('vault', () =>
         entry
-          ? crypto.pacshareCreateItem(entry.id, minutes, opts, mib, now)
+          ? crypto.pacshareCreateItem(entry.id, entry.codeId, minutes, opts, mib, now)
           : crypto.pacshareCreate(
               body !== null ? new Blob([body], { type: 'text/plain' }) : file!,
               opts,
@@ -231,7 +231,15 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
       setFile(null);
       setSettings(false);
       attach(null);
-      setMade({ ...r, link, qr, release, until: untilText(expires, minutes), kept });
+      setMade({
+        ...r,
+        link,
+        qr,
+        release,
+        until: untilText(expires, codeOnly(entry)),
+        codeUntil: entry?.codeId ? untilText(now + minutes * 60_000, true) : null,
+        kept,
+      });
       void unlockAchievement('pacshare-sent');
       logActivity('share', `Created share ${r.shareId}`);
     } catch (e) {
@@ -250,10 +258,11 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
     );
 
   const summary = [
-    entry ? entry.what : kind === 'file' ? 'File' : 'Text',
+    entry ? (entry.codeId ? 'Login' : entry.what) : kind === 'file' ? 'File' : 'Text',
     `Release code ${release ? 'on' : 'off'}`,
     o.totp && 'Authenticator code on',
-    entry?.minutes ? `Ends after ${minutesText(entry.minutes)}` : expiryText(o.expiry),
+    entry?.codeId && `2FA code for ${minutesText(entry.minutes)}`,
+    codeOnly(entry) ? `Ends after ${minutesText(entry!.minutes)}` : expiryText(o.expiry),
   ].filter(Boolean);
 
   return (

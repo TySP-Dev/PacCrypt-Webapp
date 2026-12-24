@@ -29,7 +29,7 @@ These are checked in code review, and in tests where they can be:
 - A secret pasted into **Quick 2FA code** goes straight to a WebAssembly handle and is never saved. The handle is dropped on Clear, on leaving Tools and on lock.
 - Vault search looks at names, usernames, websites, notes and tags. It never sees passwords or 2FA secrets.
 - A shared login or Wi-Fi network is built, encrypted and opened in WebAssembly. JavaScript gets a redacted view, and a password only when the player presses Show or Copy. Received entries are checked for type, fields and length, and shown as text.
-- Sharing a 2FA code never sends its secret. Only the codes for the chosen period are sent, so nothing works after it ends.
+- Sharing a 2FA code never sends its secret. Only the codes for the chosen period are sent, so nothing works after it ends. The same goes for a 2FA code added to a shared login, and saving that login never saves the code.
 - Normal chat messages are always marked **Not encrypted**, whatever their text says. They are kept in memory only and cleared on lock. PacCrypt never sends one.
 - Decrypted content is rendered as text, never as HTML, and downloads are always `application/octet-stream`.
 - Argon2 parameters from untrusted headers are capped at 256 MiB and t ≤ 8.

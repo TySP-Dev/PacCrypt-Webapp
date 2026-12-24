@@ -140,7 +140,7 @@ struct SealedItem {
 }
 
 /// Encrypts the vault entry `id` for `to`. For an authenticator account only the codes for the
-/// next `minutes` go in, never its secret.
+/// next `minutes` go in, never its secret. `code_id` adds such codes to a login.
 #[allow(clippy::too_many_arguments)]
 #[wasm_bindgen]
 pub fn chat_seal_item(
@@ -148,13 +148,14 @@ pub fn chat_seal_item(
     to: &str,
     recipient: JsValue,
     id: &str,
+    code_id: Option<String>,
     minutes: u32,
     max_chunks: u32,
     now: f64,
 ) -> JsResult<JsValue> {
     let (me, created) = identity(None)?;
     let r = pubid(recipient)?;
-    let entry = shared(id, minutes, 4 * 60, now)?;
+    let entry = shared(id, code_id.as_deref(), minutes, 4 * 60, now)?;
     let bytes = entry.to_bytes().map_err(js_err)?;
     let mut c = Content {
         kind: entry.kind().into(),

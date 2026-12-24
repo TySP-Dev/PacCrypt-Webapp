@@ -550,11 +550,20 @@ export async function sendContent(peer: string, content: Omit<ChatContent, 'sent
   logActivity('share', `Sent an encrypted ${content.kind === 'file' ? 'file' : 'message'} to @${peer}`);
 }
 
-/** Sends a vault entry. WASM reads and encrypts it; for a 2FA code, only its codes for `minutes`. */
-export async function sendItem(peer: string, id: string, minutes: number, title: string) {
+/**
+ * Sends a vault entry. WASM reads and encrypts it; for a 2FA code, only its codes for `minutes`.
+ * `codeId` is a 2FA code to send along with a login.
+ */
+export async function sendItem(
+  peer: string,
+  id: string,
+  codeId: string | null,
+  minutes: number,
+  title: string,
+) {
   const { conv, pub } = await readyToSend(peer);
   const max = useSettings.getState().settings.chatMaxChunks;
-  const sealed = await crypto.chatSealItem(me(), peer, pub, id, minutes, max, Date.now());
+  const sealed = await crypto.chatSealItem(me(), peer, pub, id, codeId, minutes, max, Date.now());
   const { handle, view } = sealed.copy;
   dropAtEnd(sealed.copy);
   await post(peer, conv, sealed, {
@@ -573,13 +582,14 @@ export async function sendItem(peer: string, id: string, minutes: number, title:
 /** Timed codes leave memory when their time is up, also while no one is looking at them. */
 const ending = new Set<ReturnType<typeof setTimeout>>();
 function dropAtEnd({ handle, view }: SharedItem) {
-  if (view.type !== 'code') return;
+  const end = view.type === 'code' ? view.end : view.type === 'login' ? view.code?.end : undefined;
+  if (!end) return;
   const t = setTimeout(
     () => {
       ending.delete(t);
-      void crypto.keyDrop(handle).catch(() => undefined);
+      void crypto.itemCodeDrop(handle).catch(() => undefined);
     },
-    Math.min(Math.max(0, view.end - Date.now()), 2 ** 31 - 1),
+    Math.min(Math.max(0, end - Date.now()), 2 ** 31 - 1),
   );
   ending.add(t);
 }

@@ -23,17 +23,18 @@ export const shareHandlers = {
     return { ...r, blob: new Blob([out as BlobPart], { type: 'application/octet-stream' }) };
   },
 
-  /** Shares the vault entry `id`. For an authenticator account: its codes for the next `minutes`. */
+  /** Shares the vault entry `id`. For an authenticator account: its codes for the next `minutes`. `codeId` adds those to a login. */
   pacshareCreateItem(
     ctx: Ctx,
     id: string,
+    codeId: string | null,
     minutes: number,
     o: ShareCreateOptions,
     mib: number,
     now: number,
   ): ShareCreated {
     ctx.progress(0.05);
-    const r = wasm.profile_pacshare_create_item(id, minutes, o, mib, LINK_MAX, now) as Omit<
+    const r = wasm.profile_pacshare_create_item(id, codeId, minutes, o, mib, LINK_MAX, now) as Omit<
       ShareCreated,
       'blob'
     >;

@@ -48,7 +48,6 @@ pub fn with<T>(h: u32, f: impl FnOnce(&Slot) -> Result<T>) -> std::result::Resul
     })
 }
 
-#[allow(dead_code)]
 pub fn with_mut<T>(h: u32, f: impl FnOnce(&mut Slot) -> Result<T>) -> std::result::Result<T, JsError> {
     KEYS.with(|k| match k.borrow_mut().get_mut(&h) {
         Some(s) => f(s).map_err(crate::js_err),

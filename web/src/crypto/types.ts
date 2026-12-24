@@ -109,7 +109,16 @@ export interface TotpShown {
 
 /** A vault entry someone shared, without its password or codes. Text from outside: show it as text. */
 export type SharedView =
-  | { type: 'login'; name: string; username: string; url: string; note: string; password: boolean }
+  | {
+      type: 'login';
+      name: string;
+      username: string;
+      url: string;
+      note: string;
+      password: boolean;
+      /** 2FA codes that came with it, until `end` */
+      code?: { name: string; label: string; end: number };
+    }
   | {
       type: 'wifi';
       name: string;

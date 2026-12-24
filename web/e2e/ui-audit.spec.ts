@@ -242,6 +242,10 @@ for (const [width, height] of WIDTHS) {
     );
     await page.getByRole('button', { name: 'Show password' }).click();
     await check('password shown');
+    await page.getByRole('button', { name: /^Share A login/ }).click();
+    await page.locator('label:has(#shareCode)').click();
+    await page.locator('.shareitem .friend').first().waitFor();
+    await check('login, sharing with a 2FA code');
     await addWifi(page, 'The Very Long Arcade Lounge WiFi', 'insert-coin-to-continue');
     await page.getByRole('button', { name: /^QR code for/ }).click();
     await page.getByRole('button', { name: /^Share The Very/ }).click();

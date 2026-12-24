@@ -66,10 +66,13 @@ fn options(opts: JsValue) -> JsResult<CreateOpts> {
 }
 
 /// A share of the vault entry `id`. For an authenticator account it holds only the codes for the
-/// next `minutes`, never its secret, and ends with them.
+/// next `minutes`, never its secret, and ends with them. `code_id` adds such codes to a login, and
+/// then only the codes end.
+#[allow(clippy::too_many_arguments)]
 #[wasm_bindgen]
 pub fn profile_pacshare_create_item(
     id: &str,
+    code_id: Option<String>,
     minutes: u32,
     opts: JsValue,
     mem_mib: u32,
@@ -77,10 +80,11 @@ pub fn profile_pacshare_create_item(
     now: f64,
 ) -> JsResult<JsValue> {
     let mut o = options(opts)?;
-    let entry = shared(id, minutes, 8 * 60, now)?;
+    let entry = shared(id, code_id.as_deref(), minutes, 8 * 60, now)?;
     o.kind = entry.kind().into();
     // The pickup password alone shows this, so it says what is inside and not whose it is.
     o.name = match &entry {
+        Shared::Login { code: Some(_), .. } => "Login with 2FA code",
         Shared::Login { .. } => "Login",
         Shared::Wifi { .. } => "Wi-Fi network",
         Shared::Code { .. } => "2FA code",

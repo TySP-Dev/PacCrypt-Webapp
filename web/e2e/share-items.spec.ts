@@ -327,6 +327,109 @@ test('a 2FA code in chat: live and right, no secret sent, gone when its time is 
   await ctx.close();
 });
 
+test('a login with its 2FA code in one chat message: the code ends, the login stays', async ({ browser }) => {
+  test.slow();
+  const [ctx, a, b] = await twoPlayers(browser);
+  await addLogin(a, 'GitHub', 'pixelfox', 'hunter2-hunter2');
+  // Without a saved code there is nothing to offer.
+  await a.getByRole('button', { name: 'Share GitHub', exact: true }).click();
+  await expect(a.locator('#shareCode')).toHaveCount(0);
+  await a.locator('[data-share-item]').getByRole('button', { name: 'Cancel' }).click();
+  await addTotp(a, 'GEZDGNBVGY3TQOJQ', 'Mail', 'pixelfox');
+  await addTotp(a, SECRET, 'GitHub', 'pixelfox');
+  await pane(a, 'logins');
+  await a.getByRole('button', { name: 'Share GitHub', exact: true }).click();
+  const panel = a.locator('[data-share-item]');
+  // Off unless asked for, and then the code that belongs to this login is chosen.
+  await expect(panel.locator('#shareCode')).not.toBeChecked();
+  await expect(panel.getByRole('radio', { name: '15 min' })).toHaveCount(0);
+  await panel.locator('label:has(#shareCode)').click();
+  await expect(panel.locator('#shareCodeId option:checked')).toHaveText('GitHub · pixelfox');
+  await panel.getByRole('radio', { name: 'Custom' }).click();
+  await panel.locator('#shareMinutes').fill('6');
+  await panel.locator('[data-friend="ghostbyte"]').click();
+  await panel.locator('[data-share-send]').click();
+  await expect(panel).toHaveCount(0, { timeout: 30_000 });
+
+  await b.bringToFront();
+  const card = b.locator('#bubbles [data-item="login"]');
+  await expect(card.locator('[data-ends]')).toHaveText(/^Ends in 0[56]:\d\d$/, { timeout: 30_000 });
+  await expect(b.locator('#bubbles [data-item]')).toHaveCount(1);
+  await expect(async () => {
+    const shown = (await card.locator('[data-live-code]').textContent())!.replace(/\s/g, '');
+    const now = Date.now() / 1000;
+    expect([totp(SECRET, now), totp(SECRET, now - 2)]).toContain(shown);
+  }).toPass();
+  expect(await dumpStorage(b)).not.toContain(SECRET);
+
+  await b.evaluate(() => {
+    const real = Date.now;
+    Date.now = () => real() + 7 * 60_000;
+  });
+  await expect(card.locator('[data-over]')).toContainText('expired');
+  await expect(card.locator('[data-live-code]')).toHaveCount(0);
+  // The login still works, and saving it brings no code along.
+  await card.getByRole('button', { name: 'Show password' }).click();
+  await expect(card.locator('[data-pw]')).toHaveText('hunter2-hunter2');
+  await card.locator('[data-save-item]').click();
+  await expect(card.locator('[data-save-item]')).toHaveText('Saved to your vault');
+  await pane(b, 'logins');
+  await expect(b.locator('#logins li')).toContainText('GitHub');
+  await pane(b, 'codes');
+  await expect(b.locator('#totp .acct')).toHaveCount(0);
+  await ctx.close();
+});
+
+test('a login with its 2FA code in one link', async ({ page, browser }) => {
+  test.slow();
+  await openApp(page);
+  await addTotp(page, SECRET, 'Work', 'pixelfox');
+  await addLogin(page, 'itch.io', 'fox', 'hunter2-hunter2');
+  await page.getByRole('button', { name: 'Share itch.io', exact: true }).click();
+  const panel = page.locator('[data-share-item]');
+  await panel.getByRole('radio', { name: /PacShare/ }).click();
+  await panel.locator('label:has(#shareCode)').click();
+  // Nothing matches this login, so the player has to say which one.
+  await expect(panel.locator('[data-share-link]')).toBeDisabled();
+  await panel.locator('#shareCodeId').selectOption({ label: 'Work · pixelfox' });
+  await panel.getByRole('radio', { name: 'Custom' }).click();
+  await panel.locator('#shareMinutes').fill('480');
+  await panel.locator('[data-share-link]').click();
+  // The code ends early. The share lasts as long as the settings say, release code included.
+  await expect(page.locator('#psSummary')).toHaveText(
+    'Login · Release code on · 2FA code for 8 hours · Expires in 7 days',
+  );
+  await shareSettings(page, { release: false });
+  await page.locator('#psPickup').fill('pickup-pass-1');
+  await page.locator('#psEnc').fill('encrypt-pass-22');
+  await page.locator('#psBuild').click();
+  await expect(page.locator('#psMade')).toContainText('2FA code: until');
+  const link = (await page.locator('#psLink').textContent())!;
+  const fragment = link.slice(link.indexOf('#'));
+
+  const guest = await browser.newPage();
+  await openLink(guest, '?pw=direct-signedout', fragment);
+  const card = guest.locator('[data-item="login"]');
+  await expect(card.locator('[data-ends]')).toHaveText(/^Ends in 7:59:\d\d$/);
+  await expect(async () => {
+    const shown = (await card.locator('[data-live-code]').textContent())!.replace(/\s/g, '');
+    const now = Date.now() / 1000;
+    expect([totp(SECRET, now), totp(SECRET, now - 2)]).toContain(shown);
+  }).toPass();
+  await expect(card.locator('[data-save-item]')).toHaveCount(0);
+
+  // A day later the login still opens, and the code says it is over.
+  const late = await browser.newPage();
+  await late.addInitScript(() => {
+    const real = Date.now;
+    Date.now = () => real() + 24 * 3_600_000;
+  });
+  await openLink(late, '?pw=direct-signedout', fragment);
+  await expect(late.locator('[data-over]')).toBeVisible();
+  await late.locator('[data-item="login"]').getByRole('button', { name: 'Show password' }).click();
+  await expect(late.locator('[data-pw]')).toHaveText('hunter2-hunter2');
+});
+
 test('a 2FA code by link: behind both passwords, refreshes, and ends', async ({ page, browser }) => {
   test.slow();
   await openApp(page);

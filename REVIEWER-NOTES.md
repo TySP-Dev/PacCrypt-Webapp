@@ -37,7 +37,7 @@ Vault → Logins → **Import** reads a file the player exported from their old 
 
 ### Sharing passwords
 
-**Share** on a login, a Wi-Fi network or a 2FA code sends that one entry to a friend the player picks, in an end-to-end encrypted chat message, or puts it in a PacShare protected by two passwords. Nothing is shared without the player pressing Send or Create share. A 2FA code is shared as a list of codes for a limited time, never as the secret.
+**Share** on a login, a Wi-Fi network or a 2FA code sends that one entry to a friend the player picks, in an end-to-end encrypted chat message, or puts it in a PacShare protected by two passwords. Nothing is shared without the player pressing Send or Create share. A 2FA code is shared as a list of codes for a limited time, never as the secret. It can also go along with a login, in the same message or share.
 
 ### File downloads
 

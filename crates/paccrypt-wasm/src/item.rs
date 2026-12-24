@@ -3,20 +3,28 @@
 //! the entry itself stays in here.
 
 use crate::account::with_profile;
-use crate::handles::{insert, with, Slot};
+use crate::handles::{drop_handle, insert, with, with_mut, Slot};
 use crate::vault::account_of;
 use crate::{to_js, JsResult};
 use paccrypt_core::item::Shared;
 use paccrypt_core::{qr, wifi, Error, Result};
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use wasm_bindgen::prelude::*;
 
-/// The entry `id` as it will be sent. `minutes` is only for authenticator codes.
-pub(crate) fn shared(id: &str, minutes: u32, max_minutes: u32, now: f64) -> JsResult<Shared> {
+/// The entry `id` as it will be sent. `code_id` is an authenticator account whose codes go along
+/// with a login. `minutes` is only for authenticator codes.
+pub(crate) fn shared(
+    id: &str,
+    code_id: Option<&str>,
+    minutes: u32,
+    max_minutes: u32,
+    now: f64,
+) -> JsResult<Shared> {
     with_profile(|p| {
+        let is_code = |m: &Map<String, Value>| m.get("type").and_then(Value::as_str) == Some("totp");
         let m = p.item("vault", id)?;
-        if m.get("type").and_then(Value::as_str) != Some("totp") {
+        if !is_code(m) && code_id.is_none() {
             return Shared::from_vault(m);
         }
         if minutes > max_minutes {
@@ -25,7 +33,17 @@ pub(crate) fn shared(id: &str, minutes: u32, max_minutes: u32, now: f64) -> JsRe
                 max_minutes / 60
             )));
         }
-        Shared::from_account(&account_of(m)?, (now / 1000.0) as u64, minutes as u64)
+        let (now, minutes) = ((now / 1000.0) as u64, minutes as u64);
+        let Some(code_id) = code_id else {
+            return Shared::from_account(&account_of(m)?, now, minutes);
+        };
+        let c = p.item("vault", code_id)?;
+        if !is_code(c) {
+            return Err(Error::invalid("that is not a 2FA code"));
+        }
+        let mut s = Shared::from_vault(m)?;
+        s.add_code(&account_of(c)?, now, minutes)?;
+        Ok(s)
     })
 }
 
@@ -86,7 +104,7 @@ pub fn item_wifi_qr(handle: u32) -> JsResult<JsValue> {
 pub fn item_code(handle: u32, now_ms: f64) -> JsResult<JsValue> {
     let t = (now_ms / 1000.0) as u64;
     let v = item(handle, |s| {
-        let Shared::Code { timed, .. } = s else {
+        let Some(timed) = s.timed() else {
             return Err(Error::invalid("that is not a timed code"));
         };
         Ok(match timed.code(t)? {
@@ -102,6 +120,23 @@ pub fn item_code(handle: u32, now_ms: f64) -> JsResult<JsValue> {
         })
     })?;
     to_js(&v)
+}
+
+/// Forgets the codes when their time is up. A login that came with them stays.
+#[wasm_bindgen]
+pub fn item_code_drop(handle: u32) {
+    let keep = with_mut(handle, |s| {
+        Ok(match s {
+            Slot::Item(i) if i.kind() == "item" => {
+                i.drop_code();
+                true
+            }
+            _ => false,
+        })
+    });
+    if matches!(keep, Ok(false)) {
+        drop_handle(handle);
+    }
 }
 
 /// Saves a received login or Wi-Fi network as a new vault entry. Returns its ID.

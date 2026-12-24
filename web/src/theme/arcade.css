@@ -2058,6 +2058,13 @@ body.guest .member-only {
   margin-top: 8px;
   width: 120px;
 }
+.shareitem .field.wide {
+  width: 100%;
+}
+.shareitem .set {
+  border-top: 0;
+  padding: 4px 0;
+}
 .warntext {
   color: var(--orange);
 }
@@ -4398,6 +4405,13 @@ body.locked .ruipanel {
   .padlock:hover .i + .i {
     opacity: 1;
   }
+}
+.itemcard .withcode {
+  display: grid;
+  gap: 10px;
+}
+.itemcard .withcode .label {
+  margin: 0;
 }
 .itemcard .livecode {
   margin-top: 0;

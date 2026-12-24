@@ -13,6 +13,16 @@ use zeroize::{Zeroize, Zeroizing};
 /// The most a received entry may weigh.
 pub const MAX_BYTES: usize = 64 * 1024;
 
+/// Authenticator codes that travel with a login.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LoginCode {
+    name: String,
+    #[serde(default)]
+    label: String,
+    timed: Timed,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Shared {
@@ -26,6 +36,9 @@ pub enum Shared {
         password: String,
         #[serde(default)]
         note: String,
+        /// Its 2FA codes for a while, when the sender adds them.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code: Option<LoginCode>,
     },
     Wifi {
         name: String,
@@ -57,6 +70,17 @@ impl Drop for Shared {
     }
 }
 
+impl LoginCode {
+    fn new(a: &Account, now: u64, minutes: u64) -> Result<Self> {
+        let named = !a.issuer.is_empty();
+        Ok(Self {
+            name: if named { a.issuer.clone() } else { a.label.clone() },
+            label: if named { a.label.clone() } else { String::new() },
+            timed: Timed::new(a, now, minutes)?,
+        })
+    }
+}
+
 fn text(m: &Map<String, Value>, k: &str) -> String {
     m.get(k).and_then(Value::as_str).unwrap_or_default().to_string()
 }
@@ -71,6 +95,7 @@ impl Shared {
                 url: text(m, "url"),
                 password: text(m, "password"),
                 note: text(m, "note"),
+                code: None,
             },
             "wifi" => Shared::Wifi {
                 name: text(m, "name"),
@@ -87,14 +112,35 @@ impl Shared {
 
     /// The codes of an authenticator account for the next `minutes`. Never its secret.
     pub fn from_account(a: &Account, now: u64, minutes: u64) -> Result<Self> {
-        let named = !a.issuer.is_empty();
-        let s = Shared::Code {
-            name: if named { a.issuer.clone() } else { a.label.clone() },
-            label: if named { a.label.clone() } else { String::new() },
-            timed: Timed::new(a, now, minutes)?,
-        };
+        let LoginCode { name, label, timed } = LoginCode::new(a, now, minutes)?;
+        let s = Shared::Code { name, label, timed };
         s.check()?;
         Ok(s)
+    }
+
+    /// Adds the codes of an authenticator account to a login, for the next `minutes`.
+    pub fn add_code(&mut self, a: &Account, now: u64, minutes: u64) -> Result<()> {
+        match self {
+            Shared::Login { code, .. } => *code = Some(LoginCode::new(a, now, minutes)?),
+            _ => return Err(Error::invalid("a 2FA code can only be added to a login")),
+        }
+        self.check()
+    }
+
+    /// The timed codes in this entry, if it has any.
+    pub fn timed(&self) -> Option<&Timed> {
+        match self {
+            Shared::Code { timed, .. } => Some(timed),
+            Shared::Login { code: Some(c), .. } => Some(&c.timed),
+            _ => None,
+        }
+    }
+
+    /// Forgets the codes of a login. The login itself stays.
+    pub fn drop_code(&mut self) {
+        if let Shared::Login { code, .. } = self {
+            *code = None;
+        }
     }
 
     /// `item` can be saved by whoever gets it, `code` cannot.
@@ -138,12 +184,19 @@ impl Shared {
                 url,
                 password,
                 note,
+                code,
             } => {
                 fits(name, 200)?;
                 fits(username, 1000)?;
                 fits(url, 2000)?;
                 fits(password, 1000)?;
-                fits(note, 10_000)
+                fits(note, 10_000)?;
+                if let Some(c) = code {
+                    fits(&c.name, 200)?;
+                    fits(&c.label, 200)?;
+                    c.timed.check()?;
+                }
+                Ok(())
             }
             Shared::Wifi {
                 name,
@@ -169,7 +222,7 @@ impl Shared {
         }
     }
 
-    /// A new vault entry. Timed codes can't be saved.
+    /// A new vault entry. Timed codes can't be saved, so a login is saved without them.
     pub fn to_vault(&self) -> Result<Value> {
         match self {
             Shared::Login {
@@ -178,6 +231,7 @@ impl Shared {
                 url,
                 password,
                 note,
+                ..
             } => Ok(json!({
                 "type": "login",
                 "name": name,
@@ -226,6 +280,9 @@ impl Shared {
                 let mut v = self.to_vault().expect("not a code");
                 let has = self.password().is_some();
                 v["password"] = json!(has);
+                if let Shared::Login { code: Some(c), .. } = self {
+                    v["code"] = json!({ "name": c.name, "label": c.label, "end": c.timed.end * 1000 });
+                }
                 v
             }
         }
@@ -285,6 +342,71 @@ mod tests {
         assert!(back.to_vault().is_err());
         assert!(back.password().is_none());
         assert!(back.view().get("timed").is_none());
+    }
+
+    #[test]
+    fn a_login_can_bring_its_codes_but_never_the_secret() {
+        let now = 1_766_500_011;
+        let a = Account::parse("JBSWY3DPEHPK3PXP", "fox", "itch.io").unwrap();
+        let login =
+            map(json!({"type": "login", "name": "itch.io", "username": "fox", "password": "hunter2!"}));
+        let mut s = Shared::from_vault(&login).unwrap();
+        // Without a code nothing changes, so older versions still open it.
+        assert!(!String::from_utf8(s.to_bytes().unwrap().to_vec())
+            .unwrap()
+            .contains("code"));
+        s.add_code(&a, now, 5).unwrap();
+        let bytes = s.to_bytes().unwrap();
+        let sent = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(!sent.contains("JBSWY3DPEHPK3PXP") && !sent.contains("secret"));
+
+        let mut back = Shared::parse(&bytes).unwrap();
+        assert_eq!(back.kind(), "item");
+        let t = back.timed().unwrap();
+        assert_eq!(t.code(now).unwrap().unwrap(), a.code(now).unwrap());
+        assert!(t.code(now + 300).unwrap().is_none());
+        assert_eq!(back.view()["code"]["end"], (now + 300) * 1000);
+        assert!(!back.view().to_string().contains("codes"));
+        // Saving takes the login only.
+        assert!(back.to_vault().unwrap().get("code").is_none());
+        back.drop_code();
+        assert!(back.timed().is_none());
+        assert_eq!(back.password(), Some("hunter2!"));
+
+        let mut wifi =
+            Shared::from_vault(&map(json!({"type": "wifi", "name": "x", "security": "wpa"}))).unwrap();
+        assert!(wifi.add_code(&a, now, 5).is_err());
+        // Damaged codes spoil the whole entry.
+        let bad = sent.replace("\"digits\":6", "\"digits\":9");
+        assert_ne!(bad, sent);
+        assert!(Shared::parse(bad.as_bytes()).is_err());
+    }
+
+    #[test]
+    fn a_login_with_four_hours_of_codes_fits_in_a_chat_message() {
+        use crate::chat::{chunk, seal, Content, Identity};
+        let now = 1_766_500_011;
+        let mut s = Shared::from_vault(&map(json!({"type": "login", "name": "itch.io",
+            "username": "pixelfox@example.com", "url": "https://itch.io/login",
+            "password": "sV<_P-o[1h^H4#oW6F>D", "note": "Ask me before changing anything here."})))
+        .unwrap();
+        s.add_code(
+            &Account::parse("JBSWY3DPEHPK3PXP", "fox", "itch.io").unwrap(),
+            now,
+            240,
+        )
+        .unwrap();
+        let (me, you) = (Identity::generate(), Identity::generate());
+        let c = Content {
+            kind: "item".into(),
+            text: String::from_utf8(s.to_bytes().unwrap().to_vec()).unwrap(),
+            name: String::new(),
+            mime: String::new(),
+            data: String::new(),
+            sent: now * 1000,
+        };
+        let sealed = seal(&me, "a", "b", &[&you.public(1), &me.public(1)], &c).unwrap();
+        assert!(chunk(&sealed.msg_id, &sealed.bytes, 8).is_ok());
     }
 
     #[test]

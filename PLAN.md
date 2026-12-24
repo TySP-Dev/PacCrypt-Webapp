@@ -271,6 +271,7 @@ These come from the SDK docs, "Social" and "Multiplayer":
 - **Kinds:** `item` (a login or a Wi-Fi network) and `code` (a timed 2FA code). They are content kinds inside the normal envelope of §6.3, so its layout and keys don't change.
 - **Building:** Rust makes the payload from the entry's id and seals it (`item.rs`, `chat_seal_item`). JavaScript never handles the secret. Only the fields the recipient needs go in: never ids, dates or a 2FA secret.
 - **Timed 2FA codes** (`timed.rs`): the sender picks 5 minutes, 15 minutes, 1 hour, 4 hours or a number of minutes. The message carries only the codes for that period, so the time limit can't be bypassed: later codes were never sent. A modified client could read the period's codes ahead of time. The maximum is 4 hours, set by the size of a message.
+- **A login with its 2FA code:** the sender can add a timed code to a login, off by default. Both travel in one `item` (field `code`). The code ends on its own and is dropped from memory. The login stays, and saving it never saves the code. A login without one is sent as before, so older versions still open it.
 - **Receiving:** the opened entry stays behind a WASM handle, and the page gets a redacted view with **Show** and **Copy**. Logins and Wi-Fi networks can be saved to the vault as a new entry. A timed code can't be saved, and is dropped from memory when it ends.
 - **Checks:** unknown types and fields are refused, lengths are capped, everything is shown as text, and a website is never a link.
 - **No recall:** a sent entry can't be taken back. The Share panel says so.
@@ -356,6 +357,7 @@ To send to **another Patchwork player**, PacCrypt suggests **Secure Chat Share**
 
 - A login or a Wi-Fi network is shared like a file, with the same passwords, settings and finished screen. Its kind is `item`.
 - A **timed 2FA code** (kind `code`, §6.6) is **link only**, for up to 8 hours. The share expires when the codes end. The release code starts off for these, and Settings can turn it on.
+- A **login with a 2FA code** follows the normal settings for its expiry and release code. Only the code ends early, after up to 8 hours.
 - In pickup mode there is no vault, so an entry can be viewed and copied. A signed-in player can also save a login or a Wi-Fi network.
 
 ## 8. App settings (`patchwork.json`)

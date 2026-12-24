@@ -36,7 +36,7 @@ function Timed({ item, end, name }: { item: SharedItem; end: number; name: strin
     const tick = () => {
       if (Date.now() >= end) {
         setNow({ state: 'over' });
-        void crypto.keyDrop(item.handle).catch(() => undefined);
+        void crypto.itemCodeDrop(item.handle).catch(() => undefined);
         return;
       }
       crypto.itemCode(item.handle, Date.now()).then(
@@ -113,7 +113,9 @@ export function ItemCard({ item, canSave }: { item: SharedItem; canSave: boolean
         </span>
         <div className="grow">
           <b className="cut">{v.name}</b>
-          <span className="tiny dim">{WHAT[v.type]}</span>
+          <span className="tiny dim">
+            {v.type === 'login' && v.code ? 'Login with 2FA code' : WHAT[v.type]}
+          </span>
         </div>
       </div>
       {v.type === 'code' && <Timed item={item} end={v.end} name={v.label || v.name} />}
@@ -122,6 +124,12 @@ export function ItemCard({ item, canSave }: { item: SharedItem; canSave: boolean
           <ValueRow label="Username" value={v.username} copied={`Copied the ${v.name} username`} />
           {password}
           {v.url && <ValueRow label="Website" value={v.url} copied="Copied the website" wide />}
+        </div>
+      )}
+      {v.type === 'login' && v.code && (
+        <div className="withcode">
+          <span className="label">2FA code</span>
+          <Timed item={item} end={v.code.end} name={v.code.label || v.code.name} />
         </div>
       )}
       {v.type === 'wifi' && (
@@ -148,6 +156,9 @@ export function ItemCard({ item, canSave }: { item: SharedItem; canSave: boolean
         <button className="btn sm y" data-save-item disabled={busy || saved} onClick={() => void save()}>
           {saved ? 'Saved to your vault' : 'Save to vault'}
         </button>
+      )}
+      {canSave && unlocked && v.type === 'login' && v.code && (
+        <p className="tiny dim">Saves the login. The 2FA code is only lent to you.</p>
       )}
     </div>
   );

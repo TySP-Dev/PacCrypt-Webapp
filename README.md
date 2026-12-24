@@ -65,7 +65,7 @@ Everything about a share is behind one **Settings** button. When it's ready, you
 
 Press **Share** on a login, a Wi-Fi network or a 2FA code, and choose how: encrypted chat to a friend, or a PacShare for anyone. Your friend can copy a login or save it to their own vault.
 
-A **2FA code** is shared for as long as you choose, from a few minutes to a few hours. They see the live code and a countdown, and then it's over. The secret behind it never leaves your vault.
+A **2FA code** is shared for as long as you choose, from a few minutes to a few hours. They see the live code and a countdown, and then it's over. The secret behind it never leaves your vault. Lending an account that needs both? Add its 2FA code to the login and send them together.
 
 ![An encrypted chat with a shared login and a live 2FA code that counts down](art/screenshots/shared.webp)
 

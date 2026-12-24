@@ -12,12 +12,14 @@ export interface MadeShare extends ShareCreated {
   release: boolean;
   /** When it stops working, in plain words. */
   until: string;
+  /** When a 2FA code that goes along with a login stops. */
+  codeUntil: string | null;
   /** Generated passwords. They are in this screen's memory and nowhere else. */
   kept: { label: string; pw: string }[];
 }
 
-export const untilText = (expires: number, minutes: number) =>
-  minutes
+export const untilText = (expires: number, soon: boolean) =>
+  soon
     ? `Until ${new Date(expires).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
     : expires
       ? `Expires ${fmtExpiry(expires)}`
@@ -37,6 +39,7 @@ export function ShareReady({ made, onDone }: { made: MadeShare; onDone: () => vo
           <div className="row wrap">
             <span className="pill sid">{made.shareId}</span>
             <span className="pill">{made.until}</span>
+            {made.codeUntil && <span className="pill">2FA code: {made.codeUntil.toLowerCase()}</span>}
             {made.release && <span className="pill warn">needs a release code</span>}
           </div>
         </div>

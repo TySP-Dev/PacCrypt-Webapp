@@ -147,6 +147,7 @@ export const handlers = {
   itemPassword: (_: Ctx, handle: number) => wasm.item_password(handle),
   itemWifiQr: (_: Ctx, handle: number) => wasm.item_wifi_qr(handle) as QrMatrix,
   itemCode: (_: Ctx, handle: number, nowMs: number) => wasm.item_code(handle, nowMs) as TimedCode,
+  itemCodeDrop: (_: Ctx, handle: number) => wasm.item_code_drop(handle),
   itemSave: (_: Ctx, handle: number, now: number) => wasm.item_save(handle, now),
   qrMatrix: (_: Ctx, text: string) => wasm.qr_matrix(text) as QrMatrix,
 
@@ -172,11 +173,12 @@ export const handlers = {
     to: string,
     rcpt: PublicIdentity,
     id: string,
+    codeId: string | null,
     minutes: number,
     maxChunks: number,
     now: number,
   ) =>
-    wasm.chat_seal_item(from, to, rcpt, id, minutes, maxChunks, now) as {
+    wasm.chat_seal_item(from, to, rcpt, id, codeId, minutes, maxChunks, now) as {
       msgId: string;
       lines: string[];
       kind: 'item' | 'code';

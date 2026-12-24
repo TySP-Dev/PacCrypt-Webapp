@@ -5,11 +5,15 @@ import { onLock } from '../../state/session';
 export interface Attached {
   id: string;
   title: string;
-  /** What it is, for the player: "Login", "Wi-Fi network", "2FA code" */
+  /** What it is, for the player: "Login", "Login with 2FA code", "Wi-Fi network", "2FA code" */
   what: string;
-  /** How long an authenticator code is shared for. 0 for anything else. */
+  /** A 2FA code that goes along with a login. */
+  codeId: string | null;
+  /** How long an authenticator code is shared for. 0 without one. */
   minutes: number;
 }
+/** Only a 2FA code: the share ends with it. A login that brings one lasts as long as any share. */
+export const codeOnly = (e: Attached | null) => !!e?.minutes && !e.codeId;
 
 interface State {
   entry: Attached | null;
