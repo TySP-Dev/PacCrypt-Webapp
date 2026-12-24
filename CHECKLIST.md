@@ -177,12 +177,12 @@ The phased build checklist for the v2 rewrite: a React front end over a Rust/WAS
 
 ## Phase 8: Arcade (M6)
 
-- [ ] Port Pac-Man to canvas with bundled assets (sprites, audio)
-- [ ] `pacman-high-score` leaderboard (`open` board)
-- [ ] Achievements (11, see PLAN §4) and stats (`items_encrypted`, `totp_codes_copied`)
-- [ ] `enablePacman` setting respected
+- [x] Arcade game on canvas with bundled assets: **Bit Heist**, an original maze-chase game (own maze, sprites drawn in code, synthesized sound) instead of a Pac-Man port. Lazy-loaded; keyboard, swipe and on-screen pad; pauses when hidden or locked
+- [x] `pacman-high-score` leaderboard (`open` board; id kept, shown as "Bit Heist high score")
+- [x] Achievements (11, see PLAN §4) and stats (`items_encrypted`, `totp_codes_copied`). `pacman-1000` is the board's score trigger and `completionist` is the platform's `all` event
+- [x] `enablePacman` setting respected
 
-**Done when:** scores post to the leaderboard and achievements unlock on the live build.
+**Done when:** scores post to the leaderboard and achievements unlock on the live build. **You:** confirm on the live build (dev mock: `e2e/arcade.spec.ts`).
 
 ---
 

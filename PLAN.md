@@ -33,7 +33,7 @@ These come from [`PatchworkDOCS/patchwork-sdk-docs.md`](PatchworkDOCS/patchwork-
 - **File encryption and decryption** in single and bulk modes, handled in a web worker, with drag & drop.
 - **Password generator** with length, character sets and exclusions.
 - **RSA key management:** generate, import and export PEM keys, and store them in the vault.
-- **Pac-Man mini-game**, now with a real leaderboard.
+- **Arcade: Bit Heist**, PacCrypt's own maze-chase game (a key collecting bits, glitches guarding the vault), now with a real leaderboard. It replaces v1's hidden Pac-Man game with an original maze and sprites, so v2 ships no copied game.
 
 ### New in v2
 - **⏱️ TOTP generator**
@@ -353,7 +353,7 @@ Creators and devs tune the defaults from the Patchwork settings menu. Draft mani
     { "key": "chatShareEnabled", "label": "Enable Secure Chat Share", "type": "boolean", "default": true, "group": "Chat Share" },
     { "key": "chatMaxChunks", "label": "Max chat messages per encrypted text", "type": "integer", "default": 8, "min": 1, "max": 20, "group": "Chat Share" },
     { "key": "liveTransferMaxMB", "label": "Max live file transfer (MB)", "type": "integer", "default": 100, "min": 1, "max": 500, "group": "Chat Share" },
-    { "key": "enablePacman", "label": "Enable Pac-Man", "type": "boolean", "default": true, "group": "Arcade" },
+    { "key": "enablePacman", "label": "Enable the arcade (Bit Heist)", "type": "boolean", "default": true, "group": "Arcade" },
     { "key": "accent", "label": "Accent colour", "type": "color", "default": "#ffd400", "group": "Theme" }
   ]
 }
@@ -387,7 +387,7 @@ PacCrypt/
 │   │   ├── patchwork/              # typed TS wrapper over window.Patchwork, with error-code mapping and unframed fallback
 │   │   ├── state/                  # Zustand stores (no secrets in persisted state)
 │   │   └── theme/                  # Arcade Pocket design tokens, <PixelText>, motion settings (from mock 7)
-│   ├── public/                     # bundled fonts, icons, Pac-Man sprites and audio
+│   ├── public/                     # bundled icons (the game's sprites and sounds are drawn and synthesized in code)
 │   └── dev/__pw/sdk/v1/patchwork.js  # local SDK copy for `vite dev` only, never in dist
 ├── web/patchwork.json              # manifest (copied into dist/)
 ├── mockups/                        # mock 7, Arcade Pocket: the chosen design reference
@@ -497,7 +497,7 @@ Candidate crates (RustCrypto first):
 - **Direct play availability:** studio (open-tier) games have it. Confirm that `direct` is listed and that the public address is stable, because shared links depend on it. If the slug or domain changes, old links break, though `.pacshare` files keep working.
 - **Chat rate limits:** 6 messages per 12 s means an 8-chunk text takes about 16 s to send. Show a progress indicator and keep the queue going across reloads.
 - **Reverse UI licensing:** confirm with Reverse UI (Maji Labs) that shipping compiled components in a publicly downloadable build is covered, and that keeping the source in a private repo is enough. Until then, never commit `reverse-ui/` or sourcemaps.
-- **Two runtimes:** React plus Framer Motion plus WASM makes a heavier bundle than a pure-Rust UI. Code-split per tab, lazy-load Pac-Man and the heavy effects, honour `prefers-reduced-motion`, and keep the bundle budget in CI.
+- **Two runtimes:** React plus Framer Motion plus WASM makes a heavier bundle than a pure-Rust UI. Code-split per tab, lazy-load the arcade game and the heavy effects, honour `prefers-reduced-motion`, and keep the bundle budget in CI.
 - **Secrets crossing into JS:** keep keys inside WASM behind opaque handles. JS strings can't be zeroized, so passphrases are handed to WASM straight away and the input fields are cleared.
 - **Legacy:** the v1 Flask app now lives in `v1/`. Keep it until parity, or remove it at M7. Decide whether v1 PacShare pickup links get a sunset notice.
 - **Master passphrase recovery:** there is none by design. The UI must say so clearly and offer an encrypted export.
@@ -513,5 +513,5 @@ The detailed, phased checklist, including the outside blockers, is in [CHECKLIST
 - [ ] **M3b: TOTP and vault.** TOTP engine checked against RFC 6238 test vectors, account list, QR generation, saved logins, secure notes.
 - [ ] **M4: Files and PacShare v2.** Worker-based file crypto, bulk mode, the `.pacshare` envelope (pickup and encryption passwords, release code, optional authenticator code, expiry), **My shares**, `#ps1` links and QR, **direct-play pickup mode** for signed-out visitors, and the download-path decision for the framed app.
 - [ ] **M5: Secure Chat Share.** Identity keys in the vault, key cards and contacts with safety numbers, the chunked text envelope, the inbox, inline files, live transfer over `pw.mp` with invites, and recipient-targeted `.pacmsg` packages. Includes cross-device tests with two accounts.
-- [ ] **M6: Arcade.** Pac-Man ported (canvas, bundled assets), `pacman-high-score` board, achievements and stats.
+- [ ] **M6: Arcade.** Bit Heist (canvas, original maze and sprites), the `pacman-high-score` board (id kept), achievements and stats.
 - [ ] **M7: Ship.** Support button, accessibility and mobile pass, review notes, Patchwork submission, decision on legacy code.

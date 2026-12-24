@@ -172,7 +172,7 @@
     },
     {
       "key": "enablePacman",
-      "label": "Enable Pac-Man",
+      "label": "Enable the arcade (Bit Heist)",
       "type": "boolean",
       "default": true,
       "group": "Arcade"
@@ -188,7 +188,7 @@
   "leaderboards": [
     {
       "id": "pacman-high-score",
-      "name": "Pac-Man high score",
+      "name": "Bit Heist high score",
       "sort": "desc",
       "format": "number",
       "level": "open"
@@ -255,7 +255,7 @@
     {
       "id": "pacman-1000",
       "name": "Power pellet",
-      "description": "Score 1,000 in Pac-Man.",
+      "description": "Score 1,000 in Bit Heist.",
       "trigger": {
         "type": "score",
         "board": "pacman-high-score",

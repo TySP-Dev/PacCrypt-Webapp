@@ -4,14 +4,14 @@ Guidance for Claude Code in this repo. Keep it short and current: when a phase l
 
 ## What this is
 
-PacCrypt encrypts text and files, generates passwords and TOTP codes, and shares files securely. It has a hidden Pac-Man game.
+PacCrypt encrypts text and files, generates passwords and TOTP codes, and shares files securely. v1 has a hidden Pac-Man game; v2 replaces it with Bit Heist, an original maze-chase game (don't copy Pac-Man's maze, characters or art).
 
 - **v1** (legacy, maintenance only) is a Flask app in `v1/`.
 - **v2** (in progress) is a rewrite: a **React front end over a Rust core compiled to WebAssembly**, running entirely inside **Patchwork Studios** as a hosted app. There is no server, API or admin panel. Patchwork's SDK provides accounts, cloud saves, chat, leaderboards and achievements.
 
 ## Current state (update as phases land)
 
-- **Phases 0–7 are done:** plan and scaffold, core crypto with the v1 vectors, the Arcade Pocket shell, and the encrypted profile (keyring, slot envelopes, sync, lock screen, PIN quick unlock, recovery, backup, guest mode), the vault (TOTP, logins, notes, RSA keys), and files plus PacShare v2 (`crates/paccrypt-core/src/pacshare.rs`, pickup mode in `web/src/features/share/`), and Secure Chat Share (`crates/paccrypt-core/src/chat.rs`, `web/src/features/share/chat/`: key cards, TOFU contacts, chunked envelopes, live transfer over `pw.mp`).
+- **Phases 0–8 are done:** plan and scaffold, core crypto with the v1 vectors, the Arcade Pocket shell, and the encrypted profile (keyring, slot envelopes, sync, lock screen, PIN quick unlock, recovery, backup, guest mode), the vault (TOTP, logins, notes, RSA keys), and files plus PacShare v2 (`crates/paccrypt-core/src/pacshare.rs`, pickup mode in `web/src/features/share/`), and Secure Chat Share (`crates/paccrypt-core/src/chat.rs`, `web/src/features/share/chat/`: key cards, TOFU contacts, chunked envelopes, live transfer over `pw.mp`), and the arcade (`web/src/features/arcade/`: Bit Heist, posting to the `pacman-high-score` board).
 - The profile lives in WASM (`crates/paccrypt-wasm/src/account.rs`). JS drives it through `web/src/account/profile.ts`, which only moves ciphertext and redacted views. Read secret fields with `reveal`.
 - Progress is tracked in [CHECKLIST.md](CHECKLIST.md). Items marked **You:** or ⛔ need someone outside the code (Patchwork Dev Login, blockers B1–B6).
 - **Design direction: mock 7, Arcade Pocket** (`mockups/mock-7-arcade-pocket.html`). It is the visual spec for the v2 UI. Tokens and the 24-component Reverse UI map are in PLAN §9.

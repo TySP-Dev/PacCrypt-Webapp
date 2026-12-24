@@ -1,3 +1,4 @@
+import { ArcadeCard } from '../arcade/ArcadeCard';
 import { EncryptTool } from '../encrypt/EncryptTool';
 import { PasswordTool } from '../passwords/PasswordTool';
 import { FileTool } from '../files/FileTool';
@@ -66,12 +67,7 @@ export default function ToolsTab() {
             : undefined
         }
       />
-      <div className="glass card y" id="t-arcade">
-        <div className="hdr">
-          <h3 style={{ color: 'var(--yellow)' }}>Arcade</h3>
-        </div>
-        <p className="small dim">Pac-Man is on its way.</p>
-      </div>
+      <ArcadeCard />
     </section>
   );
 }

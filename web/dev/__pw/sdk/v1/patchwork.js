@@ -172,7 +172,7 @@
   var leaderboards = {
     list: call(false, false, function () {
       return [
-        { id: 'pacman-high-score', name: 'Pac-Man high score', sort: 'desc', format: 'number', decimals: 0, level: 'open', team: false },
+        { id: 'pacman-high-score', name: 'Bit Heist high score', sort: 'desc', format: 'number', decimals: 0, level: 'open', team: false },
       ];
     }),
     submitScore: call(true, true, function (board, score) {

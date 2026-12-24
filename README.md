@@ -34,8 +34,8 @@ PacCrypt v2 is a full rewrite: a **Rust crypto core compiled to WebAssembly**, w
 - 🔐 **Encrypted vault**: TOTP accounts, keys, saved logins, secure notes, contacts and an opt-in private history, each in its own encrypted save slot
 - 💬 **Secure Chat Share**: send end-to-end encrypted text and files directly in Patchwork chat, using account-tied identity keys (X25519/Ed25519) with safety numbers. Files go inline, as a live transfer between two online players, or as an offline package
 - 📦 **PacShare for anyone**: share with people who have no Patchwork account. It keeps the two passwords and adds a release code, kept only in the sender's cloud saves, that the recipient asks the sender for. An authenticator code is optional. It is delivered as a link or a `.pacshare` file that the recipient opens in their browser through Patchwork **direct play**
-- 🏆 **Patchwork integration**: player profile, cloud saves, a Pac-Man leaderboard, achievements, app settings through `patchwork.json`, and in-app bug reports
-- ♻️ **Kept**: all four algorithms (v1 ciphertext stays decryptable), file and bulk encryption, password generator, key management, Pac-Man
+- 🏆 **Patchwork integration**: player profile, cloud saves, an arcade leaderboard, achievements, app settings through `patchwork.json`, and in-app bug reports
+- ♻️ **Kept**: all four algorithms (v1 ciphertext stays decryptable), file and bulk encryption, password generator, key management, and an arcade game (Bit Heist, an original maze-chase game that replaces v1's Pac-Man)
 - ❌ **Removed**: REST API, admin panel, server-hosted PacShare pickup links and the server control scripts
 
 ---
