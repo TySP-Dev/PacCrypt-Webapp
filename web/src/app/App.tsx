@@ -3,22 +3,23 @@ import { bootPatchwork } from '../patchwork/boot';
 import { isMember, usePlatform } from '../patchwork/store';
 import { useSession } from '../state/session';
 import { useSettings } from '../state/settings';
+import { detectProfile, hardLock, useProfile } from '../account/profile';
+import { startAutoLock } from '../account/autolock';
+import { CreateView, RecoveryShow, UnlockViews } from '../account/LockFlow';
 import { Sprite } from './Sprite';
 import { Shell } from './Shell';
 import { LockScreen } from './LockScreen';
-import { ShinyButton } from '../components/rui/effects';
 import '../theme/arcade.css';
 import '../theme/app.css';
 
 /** Keeps the body classes the Arcade Pocket CSS keys off (locked, guest) in step with state. */
-function useBodyClasses() {
-  const locked = useSession((s) => s.locked);
+function useBodyClasses(showLock: boolean) {
   const guest = usePlatform((s) => !isMember(s));
   const accent = useSettings((s) => s.settings.accent);
   useEffect(() => {
-    document.body.classList.toggle('locked', locked);
+    document.body.classList.toggle('locked', showLock);
     document.body.classList.toggle('guest', guest);
-  }, [locked, guest]);
+  }, [showLock, guest]);
   useEffect(() => {
     if (/^#[0-9a-f]{6}$/i.test(accent)) document.documentElement.style.setProperty('--accent', accent);
   }, [accent]);
@@ -26,17 +27,29 @@ function useBodyClasses() {
 
 export function App() {
   const [booted, setBooted] = useState(false);
+  // The recovery code is shown once after a profile is created, then the app opens.
+  const recovery = useProfile((s) => s.pendingRecovery);
+  const setRecovery = (c: string | null) => useProfile.setState({ pendingRecovery: c });
   const locked = useSession((s) => s.locked);
-  useBodyClasses();
+  const reason = useSession((s) => s.lockReason);
+  const phase = useProfile((s) => s.phase);
+  const showLock = locked || phase !== 'unlocked' || recovery !== null;
+  useBodyClasses(showLock);
 
   useEffect(() => {
+    const stopAuto = startAutoLock();
     void bootPatchwork((prev, next) => {
-      // A different account (or sign-out) must never see the previous account's data.
-      if (prev.username !== next.username) useSession.getState().lock('Account changed, so PacCrypt locked.');
-    }).then(() => {
-      setBooted(true);
-      useSession.getState().unlock();
-    });
+      // A different account (or sign-out) must never see, or write over, the previous account's data.
+      if (prev.username !== next.username) {
+        hardLock('Account changed, so PacCrypt locked.');
+        setRecovery(null);
+        void detectProfile();
+      }
+    })
+      .then(() => detectProfile())
+      .catch(() => useProfile.setState({ phase: 'new' }))
+      .finally(() => setBooted(true));
+    return stopAuto;
   }, []);
 
   if (!booted) {
@@ -56,19 +69,23 @@ export function App() {
         <i />
         <i />
       </div>
-      {locked ? (
-        <LockScreen>
-          <div className="view on">
-            <p className="dim small">{useSession.getState().lockReason ?? 'PacCrypt is locked.'}</p>
-            <ShinyButton
-              className="block"
-              icon="lock"
-              onClick={() => useSession.getState().unlock()}
-              style={{ marginTop: 12 }}
-            >
-              Resume
-            </ShinyButton>
-          </div>
+      {showLock ? (
+        <LockScreen
+          title={phase === 'new' ? 'CREATE YOUR PROFILE' : recovery ? 'SAVE YOUR RECOVERY CODE' : undefined}
+        >
+          {recovery ? (
+            <RecoveryShow code={recovery} onDone={() => setRecovery(null)} />
+          ) : phase === 'new' ? (
+            <CreateView />
+          ) : phase === 'locked' ? (
+            <UnlockViews reason={reason} />
+          ) : phase === 'checking' ? (
+            <p className="dim small" role="status">
+              Checking for your profile…
+            </p>
+          ) : (
+            <p className="dim small">{reason}</p>
+          )}
         </LockScreen>
       ) : (
         <Shell />

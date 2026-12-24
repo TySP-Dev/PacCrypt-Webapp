@@ -16,6 +16,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
 
+mod account;
 mod handles;
 
 pub(crate) use handles::{drop_handle, insert, with, Slot};
@@ -175,6 +176,7 @@ pub fn key_drop(handle: u32) {
 #[wasm_bindgen]
 pub fn keys_clear() {
     handles::clear();
+    account::clear();
     STREAMS.with(|s| s.borrow_mut().clear());
 }
 

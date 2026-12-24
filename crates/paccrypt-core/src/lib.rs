@@ -5,8 +5,10 @@
 //! - [`stream`]: the chunked v2 file format (PCF2, Argon2id).
 //! - [`kdf`], [`password`]: key derivation, password generator and strength estimate.
 
+pub mod account;
 pub mod aes_cbc;
 pub mod aes_gcm;
+pub mod crockford;
 pub mod engine;
 pub mod error;
 pub mod kdf;

@@ -11,7 +11,8 @@ PacCrypt encrypts text and files, generates passwords and TOTP codes, and shares
 
 ## Current state (update as phases land)
 
-- **Phases 0–1 are done:** the plan, the Cargo workspace, the `web/` app with its crypto worker, `patchwork.json`, the dev mock SDK, and the Gitea CI with guards.
+- **Phases 0–4 are done:** plan and scaffold, core crypto with the v1 vectors, the Arcade Pocket shell, and the encrypted profile (keyring, slot envelopes, sync, lock screen, PIN quick unlock, recovery, backup, guest mode).
+- The profile lives in WASM (`crates/paccrypt-wasm/src/account.rs`). JS drives it through `web/src/account/profile.ts`, which only moves ciphertext and redacted views. Read secret fields with `reveal`.
 - Progress is tracked in [CHECKLIST.md](CHECKLIST.md). Items marked **You:** or ⛔ need someone outside the code (Patchwork Dev Login, blockers B1–B6).
 - **Design direction: mock 7, Arcade Pocket** (`mockups/mock-7-arcade-pocket.html`). It is the visual spec for the v2 UI. Tokens and the 24-component Reverse UI map are in PLAN §9.
 
@@ -65,7 +66,7 @@ cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
 cd web
 pnpm install
 pnpm wasm                                        # wasm-pack build → web/src/crypto/pkg (needed before anything else in web/)
-pnpm dev                                         # http://localhost:5173/?pw=framed  (also ?pw=off, signedout, direct, direct-signedout, &as=ghostbyte)
+pnpm dev                                         # http://localhost:5173/?pw=framed  (also ?pw=off, signedout, direct, direct-signedout, &as=ghostbyte, &set.<setting>=<value>)
 pnpm lint && pnpm format:check && pnpm typecheck && pnpm test
 pnpm build && pnpm guard && pnpm zip             # dist/ → guards → ../web.zip
 pnpm e2e                                         # Playwright against the built app, phone + desktop

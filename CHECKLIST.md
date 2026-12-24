@@ -85,19 +85,27 @@ The phased build checklist for the v2 rewrite: a React front end over a Rust/WAS
 ## Phase 4: Accounts, profile and saves (M3)
 
 - [ ] ⛔ Dev sets the game's saves to **8 slots × 2 MB**
-- [ ] Key hierarchy: account key (AK) in `keyring`, Argon2id(passphrase), bound to `username` and `memberSince`, PMK, data key (DK), per-slot sub-keys (§5.2)
-- [ ] Slot envelope `{ v, kind, rev, nonce, ct }`, plus the save schema in `patchwork.json`
-- [ ] The 8 slots: `keyring`, `profile`, `vault`, `notes`, `contacts`, `history`, `inbox`, `staging` (§5.4)
-- [ ] Lock screen: passphrase, auto-lock, panic lock, and lock on account switch (`player.onChange`)
-- [ ] Quick unlock: non-extractable device key + PIN, 5-try limit, expiry
-- [ ] Decide whether mock 7's **hold-to-unlock** (FingerprintScan) on a trusted device also needs the PIN, or only the device key. That is a convenience versus security trade-off
-- [ ] Recovery code, shown once, that resets a forgotten passphrase
-- [ ] Devices list, and "revoke all others" (rotates DK)
-- [ ] Sync: `saves.list()` polling, per-item merge with tombstones, combined writes (30 per minute), offline queue
-- [ ] Guest mode (local only) and "Upgrade to Patchwork account"
-- [ ] Encrypted `.pacbackup` export and import
-- [ ] Personal home: greeting, pinned tools, drafts, opt-in history
-- [ ] Privacy controls: history toggle, wipe this device, delete all my data
+- [x] Key hierarchy: account key (AK) in `keyring`, Argon2id(passphrase), bound to `username` and `memberSince`, PMK, data key (DK), per-slot sub-keys (§5.2)
+- [x] Slot envelope `{ v, kind, rev, nonce, ct }`, plus the save schema in `patchwork.json`
+- [x] The 8 slots: `keyring`, `profile`, `vault`, `notes`, `contacts`, `history`, `inbox`, `staging` (§5.4)
+- [x] Lock screen: passphrase, auto-lock, panic lock, and lock on account switch (`player.onChange`)
+- [x] Quick unlock: non-extractable device key + PIN, 5-try limit, expiry
+- [x] Decide whether mock 7's **hold-to-unlock** (FingerprintScan) on a trusted device also needs the PIN, or only the device key. That is a convenience versus security trade-off
+- [x] Recovery code, shown once, that resets a forgotten passphrase
+- [x] Devices list, and "revoke all others" (rotates DK)
+- [x] Sync: `saves.list()` polling, per-item merge with tombstones, combined writes (30 per minute), offline queue
+- [x] Guest mode (local only) and "Upgrade to Patchwork account"
+- [x] Encrypted `.pacbackup` export and import
+- [x] Personal home: greeting, pinned tools, drafts, opt-in history
+- [x] Privacy controls: history toggle, wipe this device, delete all my data
+
+**Notes (Phase 4):**
+- Hold-to-unlock **decided: it still needs the PIN.** The sandbox has no biometric API, and the device key alone would drop the "something you know" factor. Holding the FingerprintScan opens the PIN pad.
+- A PIN unlock gives the data key only, not the master key. Changing the passphrase, the recovery code or the devices needs the passphrase.
+- Auto-lock: the user's idle minutes, 30 s after the tab is hidden, and the panic lock (Esc three times within 1 s). Switching account locks without writing.
+- The save schema in `patchwork.json` checks the `{ v, kind, rev, nonce, ct }` shape (the keyring shares `v` and `kind`).
+- Downloads of `.pacbackup` may be blocked in the frame (B3). The app says where to look if nothing saves.
+- The e2e tests cover two "devices" (browser contexts) merging edits, but only through the dev mock. Check on real Patchwork once the build is uploaded (**You:** Dev Login).
 
 **Done when:** one account can create a profile on device A, unlock it on device B, edit on both, and end up with merged results. Guest mode upgrades into the account without losing data.
 

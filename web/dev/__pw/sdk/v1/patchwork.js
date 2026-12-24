@@ -113,7 +113,12 @@
   }
 
   var playerListeners = [];
+  // Settings the dev set in the studio: ?set.argon2MemoryMiB=16 overrides one (tests use this).
   var settingsDefaults = {};
+  q.forEach(function (v, k) {
+    if (k.indexOf('set.') !== 0) return;
+    settingsDefaults[k.slice(4)] = v === 'true' ? true : v === 'false' ? false : /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
+  });
 
   // ---- saves ----
   function savesKey() {

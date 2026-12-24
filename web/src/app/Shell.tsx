@@ -1,6 +1,6 @@
+import { lockNow } from '../account/profile';
 import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useNav, type Tab } from '../state/nav';
-import { useSession } from '../state/session';
 import { useToasts } from '../state/toasts';
 import { SmsToasts } from '../components/rui/effects';
 import { TopBar } from './TopBar';
@@ -24,7 +24,6 @@ const TABS: Record<Tab, React.LazyExoticComponent<() => React.JSX.Element>> = {
 export function Shell({ extraCommands = [] }: { extraCommands?: Command[] }) {
   const tab = useNav((s) => s.tab);
   const go = useNav((s) => s.go);
-  const lock = useSession((s) => s.lock);
   const toasts = useToasts((s) => s.toasts);
   const focus = useNav((s) => s.focus);
   useShortcuts();
@@ -32,12 +31,12 @@ export function Shell({ extraCommands = [] }: { extraCommands?: Command[] }) {
   const commands = useMemo(
     () => [
       ...baseCommands(go, {
-        lock: () => lock('Locked. Keys were wiped from memory.'),
+        lock: () => void lockNow(),
         support: () => void reportBug(),
       }),
       ...extraCommands,
     ],
-    [go, lock, extraCommands],
+    [go, extraCommands],
   );
 
   // Scroll to the requested card once the tab has rendered; otherwise to the top.

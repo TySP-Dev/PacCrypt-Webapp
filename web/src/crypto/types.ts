@@ -55,3 +55,25 @@ export interface FileResult {
   format: FileFormat;
   algorithm: AlgId;
 }
+
+export interface DeviceRecord {
+  id: string;
+  name: string;
+  added: number;
+  lastUnlock: number;
+}
+
+export interface ProfileStatus {
+  unlocked: boolean;
+  canManageKeys: boolean;
+  username: string | null;
+  keyringRev: number;
+  dkId: string | null;
+  devices: DeviceRecord[] | null;
+  created: number;
+}
+
+/** A field the core keeps secret; reveal it with profileReveal. */
+export interface SecretMarker {
+  $secret: true;
+}

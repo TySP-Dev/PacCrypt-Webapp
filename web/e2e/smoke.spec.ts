@@ -27,7 +27,8 @@ test('still runs when the SDK script is missing entirely', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('./');
-  await expect(page.locator('#dock')).toBeVisible();
-  await expect(page.locator('#modeChip')).toHaveText('This device only');
+  // No SDK: a guest profile on this device.
+  await expect(page.locator('#vCreate')).toBeVisible();
+  await expect(page.locator('#lock .who')).toContainText('this device only');
   expect(errors).toEqual([]);
 });

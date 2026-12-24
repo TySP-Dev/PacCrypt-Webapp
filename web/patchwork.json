@@ -12,6 +12,35 @@
     "multiplayer",
     "direct"
   ],
+  "saves": {
+    "schema": {
+      "type": "object",
+      "required": ["v", "kind"],
+      "properties": {
+        "v": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["keyring", "profile", "vault", "notes", "contacts", "history", "inbox", "staging"]
+        },
+        "rev": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nonce": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "ct": {
+          "type": "string",
+          "maxLength": 3000000
+        }
+      }
+    }
+  },
   "settings": [
     {
       "key": "defaultAlgorithm",
@@ -20,10 +49,22 @@
       "default": "aes_gcm",
       "group": "Encryption",
       "options": [
-        { "value": "aes_gcm", "label": "AES-GCM" },
-        { "value": "aes_cbc", "label": "AES-CBC" },
-        { "value": "xchacha", "label": "XChaCha20-Poly1305" },
-        { "value": "rsa_hybrid", "label": "RSA Hybrid" }
+        {
+          "value": "aes_gcm",
+          "label": "AES-GCM"
+        },
+        {
+          "value": "aes_cbc",
+          "label": "AES-CBC"
+        },
+        {
+          "value": "xchacha",
+          "label": "XChaCha20-Poly1305"
+        },
+        {
+          "value": "rsa_hybrid",
+          "label": "RSA Hybrid"
+        }
       ]
     },
     {
@@ -43,8 +84,14 @@
       "default": "30",
       "group": "TOTP",
       "options": [
-        { "value": "30", "label": "30 seconds" },
-        { "value": "60", "label": "60 seconds" }
+        {
+          "value": "30",
+          "label": "30 seconds"
+        },
+        {
+          "value": "60",
+          "label": "60 seconds"
+        }
       ]
     },
     {
@@ -54,8 +101,14 @@
       "default": "6",
       "group": "TOTP",
       "options": [
-        { "value": "6", "label": "6" },
-        { "value": "8", "label": "8" }
+        {
+          "value": "6",
+          "label": "6"
+        },
+        {
+          "value": "8",
+          "label": "8"
+        }
       ]
     },
     {
@@ -124,7 +177,13 @@
       "default": true,
       "group": "Arcade"
     },
-    { "key": "accent", "label": "Accent colour", "type": "color", "default": "#ffd400", "group": "Theme" }
+    {
+      "key": "accent",
+      "label": "Accent colour",
+      "type": "color",
+      "default": "#ffd400",
+      "group": "Theme"
+    }
   ],
   "leaderboards": [
     {
@@ -136,8 +195,16 @@
     }
   ],
   "stats": [
-    { "id": "items_encrypted", "name": "Items encrypted", "kind": "sum" },
-    { "id": "totp_codes_copied", "name": "TOTP codes copied", "kind": "sum" }
+    {
+      "id": "items_encrypted",
+      "name": "Items encrypted",
+      "kind": "sum"
+    },
+    {
+      "id": "totp_codes_copied",
+      "name": "TOTP codes copied",
+      "kind": "sum"
+    }
   ],
   "achievements": [
     {
@@ -145,12 +212,36 @@
       "name": "First encrypt",
       "description": "Encrypt something for the first time."
     },
-    { "id": "first-totp", "name": "Two factors", "description": "Add your first authenticator account." },
-    { "id": "vault-created", "name": "Vault keeper", "description": "Set a passphrase and save your vault." },
-    { "id": "profile-secured", "name": "Profile secured", "description": "Confirm your recovery code." },
-    { "id": "backup-made", "name": "Belt and braces", "description": "Export an encrypted backup." },
-    { "id": "key-master", "name": "Key master", "description": "Generate your first RSA key pair." },
-    { "id": "pacshare-sent", "name": "Special delivery", "description": "Create your first PacShare." },
+    {
+      "id": "first-totp",
+      "name": "Two factors",
+      "description": "Add your first authenticator account."
+    },
+    {
+      "id": "vault-created",
+      "name": "Vault keeper",
+      "description": "Set a passphrase and save your vault."
+    },
+    {
+      "id": "profile-secured",
+      "name": "Profile secured",
+      "description": "Confirm your recovery code."
+    },
+    {
+      "id": "backup-made",
+      "name": "Belt and braces",
+      "description": "Export an encrypted backup."
+    },
+    {
+      "id": "key-master",
+      "name": "Key master",
+      "description": "Generate your first RSA key pair."
+    },
+    {
+      "id": "pacshare-sent",
+      "name": "Special delivery",
+      "description": "Create your first PacShare."
+    },
     {
       "id": "secure-message",
       "name": "For your eyes only",
@@ -165,13 +256,20 @@
       "id": "pacman-1000",
       "name": "Power pellet",
       "description": "Score 1,000 in Pac-Man.",
-      "trigger": { "type": "score", "board": "pacman-high-score", "target": 1000 }
+      "trigger": {
+        "type": "score",
+        "board": "pacman-high-score",
+        "target": 1000
+      }
     },
     {
       "id": "completionist",
       "name": "Completionist",
       "description": "Unlock every other achievement.",
-      "trigger": { "type": "event", "event": "all" }
+      "trigger": {
+        "type": "event",
+        "event": "all"
+      }
     }
   ]
 }

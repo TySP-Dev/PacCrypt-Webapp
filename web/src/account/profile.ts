@@ -1,0 +1,642 @@
+/**
+ * The encrypted profile service (PLAN §5): create, unlock, edit, sync and lock.
+ * Keys and decrypted documents live in WASM; this module moves ciphertext between WASM and
+ * storage, and keeps redacted views for React.
+ */
+import { create } from 'zustand';
+import { crypto } from '../crypto/client';
+import { CryptoError } from '../crypto/rpc';
+import type { DeviceRecord } from '../crypto/types';
+import { describePwError, PwError, toPwError } from '../patchwork/pw';
+import { isMember, usePlatform } from '../patchwork/store';
+import { useSession } from '../state/session';
+import { useSettings } from '../state/settings';
+import { useSync } from '../state/sync';
+import { toast } from '../state/toasts';
+import { unlock as unlockAchievement } from '../app/rewards';
+import { CloudBackend, LocalBackend, guestId, hasGuestProfile, wipeGuest, type Backend } from './storage';
+import {
+  deviceId,
+  deviceName,
+  failQuick,
+  forgetQuick,
+  getQuick,
+  openQuickSecret,
+  resetQuickTries,
+  saveQuick,
+} from './device';
+import { idbClear } from './idb';
+
+export const DATA_SLOTS = ['profile', 'vault', 'notes', 'contacts', 'history', 'inbox'] as const;
+export type DataSlot = (typeof DATA_SLOTS)[number];
+
+export type Phase = 'checking' | 'new' | 'locked' | 'unlocked';
+
+export interface ProfileFields {
+  nickname?: string;
+  avatarEmoji?: string;
+  accent?: string;
+  reducedMotion?: boolean;
+  autoLockMinutes?: number;
+  historyOn?: boolean;
+  pinned?: string[];
+  defaultAlgorithm?: string;
+  recoveryConfirmed?: boolean;
+  drafts?: Record<string, { text: string; at: number }>;
+  [k: string]: unknown;
+}
+
+export interface Item {
+  id: string;
+  updatedAt: number;
+  created?: number;
+  [k: string]: unknown;
+}
+
+interface ProfileState {
+  phase: Phase;
+  backend: 'cloud' | 'local' | null;
+  owner: string | null;
+  quick: boolean;
+  canManageKeys: boolean;
+  devices: DeviceRecord[];
+  created: number;
+  fields: ProfileFields;
+  items: Record<Exclude<DataSlot, 'profile'>, Item[]>;
+  slotBytes: Record<string, number>;
+  /** A guest profile exists in this browser and can be moved into the account. */
+  guestWaiting: boolean;
+  /** Shown once on the lock screen right after creating a profile, then cleared. */
+  pendingRecovery: string | null;
+  set(p: Partial<ProfileState>): void;
+}
+
+const emptyItems = () => ({ vault: [], notes: [], contacts: [], history: [], inbox: [] });
+
+export const useProfile = create<ProfileState>((set) => ({
+  phase: 'checking',
+  backend: null,
+  owner: null,
+  quick: false,
+  canManageKeys: false,
+  devices: [],
+  created: 0,
+  fields: {},
+  items: emptyItems(),
+  slotBytes: {},
+  guestWaiting: false,
+  pendingRecovery: null,
+  set: (p) => set(p),
+}));
+
+// ---------------------------------------------------------------- context
+
+let backend: Backend | null = null;
+let keyringJson: string | null = null;
+let binding = { username: '', memberSince: '' };
+/** updatedAt of each slot as we last saw or wrote it. */
+let known: Record<string, string> = {};
+let keyringDirty = false;
+
+const now = () => Date.now();
+const mem = () => useSettings.getState().settings.argon2MemoryMiB;
+
+function contextFor(): { backend: Backend; binding: typeof binding } {
+  const p = usePlatform.getState();
+  if (isMember(p) && p.player.username && p.player.memberSince) {
+    return {
+      backend: new CloudBackend(p.player.username),
+      binding: { username: p.player.username, memberSince: p.player.memberSince },
+    };
+  }
+  return { backend: new LocalBackend(), binding: { username: 'guest', memberSince: guestId() } };
+}
+
+async function loadKeyring(b: Backend): Promise<string | null> {
+  try {
+    return await b.load('keyring');
+  } catch (e) {
+    const err = toPwError(e);
+    if (
+      b instanceof CloudBackend &&
+      ['unavailable', 'timeout', 'error', 'busy', 'rate_limited'].includes(err.code)
+    ) {
+      const cached = await b.cached('keyring');
+      if (cached) {
+        toast("Patchwork can't be reached, so PacCrypt is using this device's encrypted copy.", {
+          kind: 'warn',
+        });
+        return cached;
+      }
+    }
+    throw err;
+  }
+}
+
+/** Boot: is there a profile for this account (or guest) yet? */
+export async function detectProfile(): Promise<Phase> {
+  const ctx = contextFor();
+  backend = ctx.backend;
+  binding = ctx.binding;
+  known = {};
+  let phase: Phase;
+  try {
+    keyringJson = await loadKeyring(backend);
+    phase = keyringJson ? 'locked' : 'new';
+  } catch (e) {
+    const err = toPwError(e);
+    // not_verified: the account can't use saves yet. Treat as a guest until they confirm.
+    if (err.code === 'not_verified') toast(describePwError('not_verified'), { kind: 'warn' });
+    backend = new LocalBackend();
+    binding = { username: 'guest', memberSince: guestId() };
+    keyringJson = await backend.load('keyring');
+    phase = keyringJson ? 'locked' : 'new';
+  }
+  const quick = phase === 'locked' && !!(await getQuick(backend.owner));
+  useProfile.setState({
+    phase,
+    backend: backend.kind,
+    owner: backend.owner,
+    quick,
+    guestWaiting: backend.kind === 'cloud' && phase === 'new' && hasGuestProfile(),
+    fields: {},
+    items: emptyItems(),
+  });
+  useSync
+    .getState()
+    .set(
+      backend.kind === 'cloud'
+        ? { state: 'synced', label: 'Locked' }
+        : { state: 'local', label: 'This device only' },
+    );
+  return phase;
+}
+
+// ---------------------------------------------------------------- views
+
+async function refresh(slot: DataSlot) {
+  const v = await crypto.profileView(slot);
+  if (slot === 'profile') useProfile.setState({ fields: v as ProfileFields });
+  else
+    useProfile.setState((s) => ({
+      items: { ...s.items, [slot]: (v as Item[]).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)) },
+    }));
+}
+
+async function refreshStatus() {
+  const s = await crypto.profileStatus();
+  useProfile.setState({ canManageKeys: s.canManageKeys, devices: s.devices ?? [], created: s.created });
+}
+
+async function refreshAll() {
+  for (const s of DATA_SLOTS) await refresh(s);
+  await refreshStatus();
+}
+
+// ---------------------------------------------------------------- unlock / create
+
+/** `prepare` runs once the slots are loaded and before the views are built. */
+async function afterUnlock(prepare?: () => Promise<void>) {
+  useProfile.setState({ phase: 'unlocked' });
+  await loadAll();
+  await prepare?.();
+  await refreshAll();
+  applyProfileLook();
+  useSession.getState().unlock();
+  startSync();
+}
+
+/** Loads every data slot, falling back to the offline cache for members. */
+async function loadAll() {
+  const b = backend!;
+  const list = await b.list().catch(() => null);
+  const bytes: Record<string, number> = {};
+  for (const slot of DATA_SLOTS) {
+    let env: string | null;
+    const info = list?.saves.find((x) => x.slot === slot);
+    try {
+      env = list
+        ? info
+          ? await b.load(slot)
+          : null
+        : b instanceof CloudBackend
+          ? await b.cached(slot)
+          : await b.load(slot);
+    } catch {
+      env = b instanceof CloudBackend ? await b.cached(slot) : null;
+    }
+    if (info) {
+      known[slot] = info.updatedAt;
+      bytes[slot] = info.bytes;
+    }
+    try {
+      await crypto.profileLoad(slot, env);
+    } catch (e) {
+      toast(
+        `Your ${slot} data couldn't be opened (${e instanceof Error ? e.message : 'error'}). It was left untouched.`,
+        { kind: 'error' },
+      );
+      await crypto.profileLoad(slot, null);
+    }
+  }
+  const kr = list?.saves.find((x) => x.slot === 'keyring');
+  if (kr) {
+    known.keyring = kr.updatedAt;
+    bytes.keyring = kr.bytes;
+  }
+  useProfile.setState({ slotBytes: bytes });
+}
+
+export async function createProfile(passphrase: string): Promise<string> {
+  const ctx = contextFor();
+  backend = ctx.backend;
+  binding = ctx.binding;
+  const r = await crypto.profileCreate(
+    binding.username,
+    binding.memberSince,
+    passphrase,
+    mem(),
+    deviceId(),
+    now(),
+  );
+  keyringJson = r.keyring;
+  known.keyring = (await backend.save('keyring', keyringJson)).updatedAt;
+  useProfile.setState({ backend: backend.kind, owner: backend.owner, guestWaiting: false });
+  useProfile.setState({ pendingRecovery: r.recoveryCode });
+  // Defaults go in after the (empty) slots load, or loading would reset them.
+  await afterUnlock(async () => {
+    const s = useSettings.getState().settings;
+    await crypto.profileSetField('autoLockMinutes', s.autoLockMinutesDefault, now());
+    await crypto.profileSetField('historyOn', s.historyDefaultOn, now());
+    await crypto.profileSetField('pinned', ['codes', 'encrypt', 'share', 'passwords'], now());
+    // Guest → account: documents carried out of the guest profile (they never left WASM).
+    await crypto.profileTakeCarry();
+  });
+  await flush();
+  void unlockAchievement('vault-created');
+  return r.recoveryCode;
+}
+
+/** Guest → account, step 1: unlock the guest profile and keep its documents in WASM. */
+export async function carryGuest(guestPassphrase: string): Promise<void> {
+  const g = new LocalBackend();
+  const kr = await g.load('keyring');
+  if (!kr) throw new CryptoError('invalid', 'no guest profile on this device');
+  await crypto.profileUnlock(kr, 'guest', guestId(), guestPassphrase, deviceId());
+  const saved = backend;
+  backend = g;
+  await loadAll();
+  backend = saved;
+  await crypto.profileCarryOut();
+}
+
+export async function unlockWithPassphrase(passphrase: string) {
+  if (!keyringJson) throw new CryptoError('invalid', 'no profile yet');
+  await crypto.profileUnlock(keyringJson, binding.username, binding.memberSince, passphrase, deviceId());
+  await afterUnlock();
+  logActivity('unlock', 'Unlocked with passphrase');
+}
+
+export async function unlockWithPin(pin: string): Promise<void> {
+  const owner = backend!.owner;
+  const rec = await getQuick(owner);
+  if (!rec || !keyringJson) {
+    useProfile.setState({ quick: false });
+    throw new CryptoError('locked', 'Quick unlock is off on this device. Use your passphrase.');
+  }
+  const secret = await openQuickSecret(rec);
+  try {
+    await crypto.profileUnlockDevice(
+      keyringJson,
+      binding.username,
+      binding.memberSince,
+      rec.wrap,
+      secret,
+      pin,
+      deviceId(),
+      now(),
+    );
+  } catch (e) {
+    secret.fill(0);
+    if (e instanceof CryptoError && e.code === 'bad_password') {
+      const left = await failQuick(owner);
+      if (left === 0) useProfile.setState({ quick: false });
+      throw new CryptoError(
+        'bad_password',
+        left
+          ? `Wrong PIN. ${left} ${left === 1 ? 'try' : 'tries'} left.`
+          : 'Too many wrong PINs. Quick unlock was turned off; use your passphrase.',
+      );
+    }
+    if (e instanceof CryptoError && e.code === 'locked') {
+      await forgetQuick(owner);
+      useProfile.setState({ quick: false });
+    }
+    throw e;
+  }
+  secret.fill(0);
+  await resetQuickTries(owner);
+  keyringDirty = true;
+  await afterUnlock();
+  logActivity('unlock', 'Unlocked with PIN');
+}
+
+export async function recoverProfile(code: string, newPassphrase: string) {
+  if (!keyringJson) throw new CryptoError('invalid', 'no profile yet');
+  keyringJson = await crypto.profileUnlockRecovery(
+    keyringJson,
+    binding.username,
+    binding.memberSince,
+    code,
+    newPassphrase,
+    mem(),
+    deviceId(),
+    now(),
+  );
+  keyringDirty = true;
+  await forgetQuick(backend!.owner);
+  useProfile.setState({ quick: false });
+  await afterUnlock();
+  await flush();
+  logActivity('security', 'Passphrase reset with the recovery code');
+}
+
+// ---------------------------------------------------------------- lock
+
+/** Saves pending changes, then locks (wipes keys and documents from memory). */
+export async function lockNow(reason = 'Locked. Keys were wiped from memory.') {
+  if (useProfile.getState().phase === 'unlocked') {
+    await Promise.race([flush().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
+  }
+  hardLock(reason);
+}
+
+/** Locks at once without writing (account switched: never write with the old keys). */
+export function hardLock(reason: string) {
+  stopSync();
+  useProfile.setState({
+    phase: keyringJson ? 'locked' : useProfile.getState().phase,
+    fields: {},
+    items: emptyItems(),
+  });
+  useSession.getState().lock(reason);
+  document.documentElement.classList.remove('reduce-motion');
+}
+
+// ---------------------------------------------------------------- edits
+
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+const writeTimes: number[] = [];
+const WRITES_PER_MIN = 25;
+
+function scheduleFlush(ms = 2500) {
+  if (flushTimer) clearTimeout(flushTimer);
+  useSync
+    .getState()
+    .set({ state: 'syncing', label: backend?.kind === 'cloud' ? 'Saving…' : 'Saving on this device…' });
+  flushTimer = setTimeout(() => void flush(), ms);
+}
+
+function takeWriteToken(): boolean {
+  const t = now();
+  while (writeTimes.length && t - writeTimes[0]! > 60_000) writeTimes.shift();
+  if (writeTimes.length >= WRITES_PER_MIN) return false;
+  writeTimes.push(t);
+  return true;
+}
+
+let flushing: Promise<void> | null = null;
+
+/** Seals and writes every dirty slot (and the keyring if it changed). */
+export function flush(): Promise<void> {
+  if (flushing) return flushing;
+  flushing = doFlush().finally(() => (flushing = null));
+  return flushing;
+}
+
+async function doFlush() {
+  if (flushTimer) clearTimeout(flushTimer);
+  flushTimer = null;
+  if (useProfile.getState().phase !== 'unlocked' || !backend) return;
+  // Pull first, so we never overwrite another device's newer changes.
+  await pull().catch(() => undefined);
+  const dirty = await crypto.profileDirty();
+  const jobs: [string, () => Promise<string>][] = [];
+  if (keyringDirty) jobs.push(['keyring', () => crypto.profileKeyring()]);
+  for (const slot of dirty) jobs.push([slot, () => crypto.profileSeal(slot, now())]);
+  try {
+    for (const [slot, make] of jobs) {
+      if (!takeWriteToken()) {
+        scheduleFlush(15_000);
+        return;
+      }
+      const json = await make();
+      const info = await backend.save(slot, json);
+      known[slot] = info.updatedAt;
+      useProfile.setState((s) => ({ slotBytes: { ...s.slotBytes, [slot]: info.bytes } }));
+      if (slot === 'keyring') {
+        keyringJson = json;
+        keyringDirty = false;
+      }
+    }
+    useSync.getState().set({
+      state: backend.kind === 'cloud' ? 'synced' : 'local',
+      label: backend.kind === 'cloud' ? 'Synced' : 'Saved on this device',
+      lastSync: now(),
+    });
+  } catch (e) {
+    const err = e instanceof PwError ? e : toPwError(e);
+    useSync
+      .getState()
+      .set({ state: 'error', label: err.code === 'too_large' ? 'Save is full' : 'Not saved yet' });
+    if (err.code === 'too_large') toast(describePwError('too_large'), { kind: 'error' });
+    else if (err.code === 'not_verified') toast(describePwError('not_verified'), { kind: 'warn' });
+    else scheduleFlush(20_000);
+  }
+}
+
+async function mutate<T>(slot: DataSlot, fn: () => Promise<T>): Promise<T> {
+  const r = await fn();
+  await refresh(slot);
+  scheduleFlush();
+  return r;
+}
+
+export const putItem = (slot: Exclude<DataSlot, 'profile'>, item: Record<string, unknown>) =>
+  mutate(slot, () => crypto.profilePut(slot, item, now()));
+export const deleteItem = (slot: Exclude<DataSlot, 'profile'>, id: string) =>
+  mutate(slot, () => crypto.profileDelete(slot, id, now()));
+export const setField = (key: string, value: unknown) =>
+  mutate('profile', () => crypto.profileSetField(key, value, now())).then(() =>
+    key === 'accent' || key === 'reducedMotion' ? applyProfileLook() : undefined,
+  );
+export const reveal = (slot: Exclude<DataSlot, 'profile'>, id: string, field: string) =>
+  crypto.profileReveal(slot, id, field);
+
+/** Opt-in private history. Never plaintext, passwords or file names (PLAN §5.4). */
+export function logActivity(kind: string, text: string) {
+  const p = useProfile.getState();
+  if (p.phase !== 'unlocked' || !p.fields.historyOn) return;
+  void putItem('history', { kind, text, at: now(), device: deviceName() }).catch(() => undefined);
+}
+
+function applyProfileLook() {
+  const f = useProfile.getState().fields;
+  document.documentElement.classList.toggle('reduce-motion', !!f.reducedMotion);
+  if (typeof f.accent === 'string' && /^#[0-9a-f]{6}$/i.test(f.accent))
+    document.documentElement.style.setProperty('--accent', f.accent);
+}
+
+// ---------------------------------------------------------------- sync
+
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+const onFocus = () => void pull().catch(() => undefined);
+
+function startSync() {
+  stopSync();
+  if (backend?.kind !== 'cloud') {
+    useSync.getState().set({ state: 'local', label: 'This device only' });
+    return;
+  }
+  useSync.getState().set({ state: 'synced', label: 'Synced', lastSync: now() });
+  pollTimer = setInterval(() => void pull().catch(() => undefined), 60_000);
+  window.addEventListener('focus', onFocus);
+}
+
+function stopSync() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = null;
+  if (flushTimer) clearTimeout(flushTimer);
+  flushTimer = null;
+  window.removeEventListener('focus', onFocus);
+}
+
+/** Checks for changes from other devices and merges them (PLAN §5.5). */
+export async function pull(): Promise<boolean> {
+  if (!backend || backend.kind !== 'cloud' || useProfile.getState().phase !== 'unlocked') return false;
+  const list = await backend.list();
+  let changed = false;
+  for (const info of list.saves) {
+    if (known[info.slot] === info.updatedAt) continue;
+    const json = await backend.load(info.slot);
+    known[info.slot] = info.updatedAt;
+    if (!json) continue;
+    if (info.slot === 'keyring') {
+      if (!(await crypto.profileAdoptKeyring(json))) {
+        hardLock('Your keys were changed on another device. Unlock again with your passphrase.');
+        keyringJson = json;
+        await forgetQuick(backend.owner);
+        useProfile.setState({ quick: false });
+        return true;
+      }
+      keyringJson = json;
+      await refreshStatus();
+    } else if ((DATA_SLOTS as readonly string[]).includes(info.slot)) {
+      if (await crypto.profileMerge(info.slot, json)) {
+        await refresh(info.slot as DataSlot);
+        changed = true;
+      }
+    }
+  }
+  if ((await crypto.profileDirty()).length && !flushTimer && !flushing) scheduleFlush();
+  useSync.getState().set({ state: 'synced', label: 'Synced', lastSync: now() });
+  return changed;
+}
+
+// ---------------------------------------------------------------- security
+
+export async function changePassphrase(next: string) {
+  keyringJson = await crypto.profileSetPassphrase(next, mem(), now());
+  keyringDirty = true;
+  await flush();
+  logActivity('security', 'Passphrase changed');
+}
+
+export async function newRecoveryCode(): Promise<string> {
+  const r = await crypto.profileNewRecovery(now());
+  // (shown by the caller, not via pendingRecovery: the app stays open)
+  keyringJson = r.keyring;
+  keyringDirty = true;
+  await setField('recoveryConfirmed', false);
+  await flush();
+  return r.recoveryCode;
+}
+
+export async function confirmRecovery() {
+  await setField('recoveryConfirmed', true);
+  void unlockAchievement('profile-secured');
+}
+
+export async function enableQuickUnlock(pin: string, days = 30) {
+  const r = await crypto.profileEnrollDevice(deviceName(), pin, mem(), now(), days);
+  await saveQuick(backend!.owner, r.secret, r.wrap, now() + days * 86_400_000);
+  keyringJson = r.keyring;
+  keyringDirty = true;
+  useProfile.setState({ quick: true });
+  await refreshStatus();
+  await flush();
+  logActivity('security', 'Quick unlock turned on for this device');
+}
+
+export async function disableQuickUnlock() {
+  await forgetQuick(backend!.owner);
+  keyringJson = await crypto.profileForgetDevice(deviceId(), now());
+  keyringDirty = true;
+  useProfile.setState({ quick: false });
+  await refreshStatus();
+  await flush();
+}
+
+/** Rotates DK: every other device's quick unlock stops working, and every slot is re-sealed. */
+export async function revokeOtherDevices() {
+  keyringJson = await crypto.profileRotate(now());
+  keyringDirty = true;
+  await forgetQuick(backend!.owner);
+  useProfile.setState({ quick: false });
+  await refreshStatus();
+  await flush();
+  logActivity('security', 'Revoked all other devices');
+}
+
+// ---------------------------------------------------------------- backup and privacy
+
+export async function exportBackup(password: string): Promise<Blob> {
+  const bytes = await crypto.profileBackupExport(password, mem(), now());
+  void unlockAchievement('backup-made');
+  logActivity('backup', 'Exported an encrypted backup');
+  return new Blob([bytes as BlobPart], { type: 'application/octet-stream' });
+}
+
+export async function importBackup(file: Blob, password: string) {
+  const r = await crypto.profileBackupImport(new Uint8Array(await file.arrayBuffer()), password);
+  for (const s of r.changed) await refresh(s as DataSlot);
+  scheduleFlush(500);
+  logActivity('backup', 'Restored a backup');
+  return r;
+}
+
+/** Forgets this device: quick unlock and cached ciphertext. The account's saves stay. */
+export async function wipeThisDevice() {
+  const owner = backend?.owner ?? '';
+  await forgetQuick(owner);
+  await idbClear(`cache:${owner}:`);
+  if (backend?.kind === 'local') wipeGuest();
+  hardLock('This device was wiped.');
+  await detectProfile();
+}
+
+/** Deletes every PacCrypt save slot for this account. There is no undo. */
+export async function deleteAllData() {
+  const b = backend!;
+  stopSync();
+  for (const slot of ['keyring', ...DATA_SLOTS, 'staging']) await b.remove(slot).catch(() => undefined);
+  await forgetQuick(b.owner);
+  await idbClear(`cache:${b.owner}:`);
+  keyringJson = null;
+  hardLock('All PacCrypt data for this account was deleted.');
+  await detectProfile();
+}
+
+export function profileBinding() {
+  return binding;
+}

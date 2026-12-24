@@ -84,7 +84,7 @@ export function CloudSyncing({
   state: 'synced' | 'syncing' | 'local' | 'error';
 }) {
   return (
-    <span className={`chip np sync-${state}`} data-rui="CloudSyncing" title={text}>
+    <span className={`chip np sync-${state}`} id="syncChip" data-rui="CloudSyncing" title={text}>
       <span className="csync" aria-hidden="true">
         <span className="cs-cloud">
           <i />

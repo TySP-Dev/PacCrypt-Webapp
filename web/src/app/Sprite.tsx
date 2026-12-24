@@ -85,9 +85,23 @@ export function Sprite() {
   );
 }
 
-export function Icon({ id, small, style }: { id: string; small?: boolean; style?: React.CSSProperties }) {
+export function Icon({
+  id,
+  small,
+  style,
+  className,
+}: {
+  id: string;
+  small?: boolean;
+  style?: React.CSSProperties;
+  className?: string;
+}) {
   return (
-    <svg className={`i${small ? ' s' : ''}`} style={style} aria-hidden="true">
+    <svg
+      className={`i${small ? ' s' : ''}${className ? ` ${className}` : ''}`}
+      style={style}
+      aria-hidden="true"
+    >
       <use href={`#i-${id}`} />
     </svg>
   );

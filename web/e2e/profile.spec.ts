@@ -1,0 +1,204 @@
+import { test, expect, openApp, openTab, createProfile, PASS } from './fixtures';
+
+test.describe('encrypted profile', () => {
+  test('create, lock, unlock with passphrase; wrong passphrase is refused', async ({ page }) => {
+    await openApp(page, '?pw=framed', '', { profile: false });
+    await expect(page.locator('#vCreate')).toBeVisible();
+    await createProfile(page);
+    // Only ciphertext reaches the save slots.
+    const raw = await page.evaluate(() => JSON.stringify(localStorage));
+    expect(raw).toContain('keyring');
+    expect(raw).not.toContain(PASS);
+
+    await page.locator('#lockBtn').click();
+    await expect(page.locator('#vPass')).toBeVisible();
+    await page.locator('#pass').fill('not the passphrase');
+    await page.locator('#unlockBtn').click();
+    await expect(page.locator('#vPass [role=alert]')).toContainText("didn't work");
+    await expect(page.locator('#pass')).toHaveValue('');
+    await page.locator('#pass').fill(PASS);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#dock')).toBeVisible();
+  });
+
+  test('weak passphrase is refused', async ({ page }) => {
+    await openApp(page, '?pw=framed', '', { profile: false });
+    await page.locator('#newPass').fill('hunter2');
+    await page.locator('#newPass2').fill('hunter2');
+    await page.locator('#passStrength', { hasText: 'bits' }).waitFor();
+    await page.locator('#createBtn').click();
+    await expect(page.locator('#vCreate [role=alert]')).toContainText('stronger');
+  });
+
+  test('recovery code resets a forgotten passphrase', async ({ page }) => {
+    await openApp(page, '?pw=framed', '', { profile: false });
+    const code = await createProfile(page);
+    await page.locator('#lockBtn').click();
+    await page.getByRole('button', { name: /Recovery code/ }).click();
+    await page.getByLabel('Group 1').fill(code);
+    await page.locator('#recPass').fill('new tangerine cobalt saddle 77');
+    await page.locator('#recPass2').fill('new tangerine cobalt saddle 77');
+    await page.locator('#vRec .tiny', { hasText: 'bits' }).waitFor();
+    await page.locator('#recBtn').click();
+    await expect(page.locator('#dock')).toBeVisible({ timeout: 30_000 });
+    await page.locator('#lockBtn').click();
+    await page.locator('#pass').fill('new tangerine cobalt saddle 77');
+    await page.locator('#unlockBtn').click();
+    await expect(page.locator('#dock')).toBeVisible();
+  });
+
+  test('panic lock: Esc three times', async ({ page }) => {
+    await openApp(page);
+    await page.locator('body').click();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
+    await expect(page.locator('#vPass')).toBeVisible();
+    await expect(page.locator('#lockReason')).toContainText('Panic');
+  });
+
+  test('profile edits sync to a second device and merge', async ({ browser }) => {
+    // Two browser contexts = two devices; the mock keeps saves in each context's storage,
+    // so copy device A's saves into device B to stand in for the cloud.
+    const a = await browser.newPage();
+    await openApp(a);
+    await openTab(a, 'me');
+    await a.locator('#nickInput').fill('Fox A');
+    await a.locator('#nickInput').press('Enter');
+    // The edit is sealed and written once the chip goes from Saving… back to Synced.
+    await expect(a.locator('#syncChip')).toHaveAttribute('title', 'Saving…');
+    await expect(a.locator('#syncChip')).toHaveAttribute('title', 'Synced', { timeout: 15_000 });
+    const saves = await a.evaluate(() => localStorage.getItem('pwmock:saves:pixelfox'));
+
+    const b = await browser.newPage();
+    await b.addInitScript((s) => s && localStorage.setItem('pwmock:saves:pixelfox', s), saves);
+    await openApp(b, '?pw=framed', '', { profile: false });
+    await b.locator('#pass').fill(PASS);
+    await b.locator('#unlockBtn').click();
+    await openTab(b, 'me');
+    await expect(b.locator('#nickInput')).toHaveValue('Fox A');
+  });
+
+  test('guest profile stays on this device', async ({ page }) => {
+    await openApp(page, '?pw=off');
+    await expect(page.locator('#modeChip')).toContainText('This device only');
+    const keys = await page.evaluate(() => Object.keys(localStorage));
+    expect(keys).toContain('paccrypt:guest:keyring');
+  });
+
+  test('quick unlock with a PIN; wrong PINs count down', async ({ page }) => {
+    await openApp(page);
+    await openTab(page, 'me');
+    await page.locator('label:has(#pinSwitch)').click();
+    await page.locator('#pinNew').fill('482913');
+    await page.locator('#pinNew2').fill('482913');
+    await page.locator('#pinSave').click();
+    await expect(page.locator('#securityMsg')).toContainText('Quick unlock is on');
+    await expect(page.locator('#devicesCard')).toContainText('this device');
+
+    await page.locator('#lockBtn').click();
+    await expect(page.locator('#vPin')).toBeVisible();
+    for (const d of '111111')
+      await page.locator('#pad').getByRole('button', { name: d, exact: true }).click();
+    await expect(page.locator('#vPin [role=alert]')).toContainText('4 tries left');
+    await page.keyboard.type('482913');
+    await expect(page.locator('#dock')).toBeVisible();
+    // A PIN unlock has no master key, so key changes ask for the passphrase.
+    await openTab(page, 'me');
+    await expect(page.locator('#devicesCard')).toContainText('needs your passphrase');
+  });
+
+  test('backup exports and imports', async ({ page }) => {
+    await openApp(page);
+    await openTab(page, 'me');
+    await page.locator('#nickInput').fill('Backed Up');
+    await page.locator('#nickInput').press('Enter');
+    await page.locator('#backupExport').click();
+    await page.locator('#backupPw').fill('backup-pass-123');
+    await page.locator('#backupPw2').fill('backup-pass-123');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#backupGo').click()]);
+    expect(dl.suggestedFilename()).toMatch(/^pixelfox-.*\.pacbackup$/);
+    const path = await dl.path();
+
+    await page.locator('#nickInput').fill('Changed');
+    await page.locator('#nickInput').press('Enter');
+    await page.locator('#backupImport').click();
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#backupPick').click(),
+    ]);
+    await chooser.setFiles(path);
+    await page.locator('#backupImportPw').fill('wrong password');
+    await page.locator('#backupImportGo').click();
+    await expect(page.locator('#backupMsg')).toContainText('Wrong password');
+    await page.locator('#backupImportPw').fill('backup-pass-123');
+    await page.locator('#backupImportGo').click();
+    await expect(page.locator('#backupMsg')).toContainText("@pixelfox's backup");
+  });
+
+  test('edits on two devices merge', async ({ browser }) => {
+    const KEY = 'pwmock:saves:pixelfox';
+    const a = await browser.newPage();
+    await openApp(a);
+    const seed = await a.evaluate((k) => localStorage.getItem(k), KEY);
+
+    const b = await browser.newPage();
+    await b.addInitScript(
+      ([k, s]) => s && !localStorage.getItem(k!) && localStorage.setItem(k!, s),
+      [KEY, seed],
+    );
+    await openApp(b, '?pw=framed', '', { profile: false });
+    await b.locator('#pass').fill(PASS);
+    await b.locator('#unlockBtn').click();
+    await b.locator('#dock').waitFor();
+
+    // A changes the nickname, B the accent, at the same time.
+    await openTab(a, 'me');
+    await openTab(b, 'me');
+    await a.locator('#nickInput').fill('Merged Fox');
+    await a.locator('#nickInput').press('Enter');
+    await b.getByRole('radio', { name: 'Accent #39ff88' }).click();
+    for (const p of [a, b])
+      await expect(p.locator('#syncChip')).toHaveAttribute('title', 'Synced', { timeout: 15_000 });
+
+    // "Cloud": B's save reaches A, then A's merged save reaches B.
+    const fromB = await b.evaluate((k) => localStorage.getItem(k), KEY);
+    const fromA = await a.evaluate((k) => localStorage.getItem(k), KEY);
+    const mergeSaves = (x: string | null, y: string | null) => {
+      const X = JSON.parse(x ?? '{}');
+      const Y = JSON.parse(y ?? '{}');
+      return JSON.stringify({ ...X, profile: Y.profile });
+    };
+    await a.evaluate(([k, v]) => localStorage.setItem(k!, v!), [KEY, mergeSaves(fromA, fromB)]);
+    await a.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(a.locator('#nickInput')).toHaveValue('Merged Fox');
+    await expect(a.getByRole('radio', { name: 'Accent #39ff88' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('switching account locks and never shows the old data', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() =>
+      (
+        window as unknown as { Patchwork: { __mock: { switchPlayer(u: string): void } } }
+      ).Patchwork.__mock.switchPlayer('ghostbyte'),
+    );
+    await expect(page.locator('#vCreate')).toBeVisible();
+    await expect(page.locator('#lock .who')).toContainText('@ghostbyte');
+  });
+
+  test('guest data moves into the account', async ({ page }) => {
+    await openApp(page, '?pw=off');
+    await openTab(page, 'me');
+    await page.locator('#nickInput').fill('Guest Fox');
+    await page.locator('#nickInput').press('Enter');
+    await expect(page.locator('#syncChip')).toHaveAttribute('title', /device/, { timeout: 15_000 });
+    await page.waitForTimeout(3000);
+
+    await openApp(page, '?pw=framed', '', { profile: false });
+    await expect(page.locator('#carryBox')).toBeVisible();
+    await page.locator('#guestPass').fill(PASS);
+    await page.getByRole('button', { name: 'Unlock guest profile' }).click();
+    await expect(page.locator('#vCreate')).toContainText('ready to move');
+    await createProfile(page, 'account fennel zephyr marble 9');
+    await openTab(page, 'me');
+    await expect(page.locator('#nickInput')).toHaveValue('Guest Fox');
+  });
+});

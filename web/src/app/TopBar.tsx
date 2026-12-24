@@ -1,6 +1,6 @@
+import { lockNow, useProfile } from '../account/profile';
 import { isMember, usePlatform } from '../patchwork/store';
 import { useNav } from '../state/nav';
-import { useSession } from '../state/session';
 import { PixelText } from '../theme/PixelText';
 import { CloudSyncing, GradientBadge } from '../components/rui/effects';
 import { Icon } from './Sprite';
@@ -11,7 +11,6 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 
 export function TopBar() {
   const setPalette = useNav((s) => s.setPalette);
-  const lock = useSession((s) => s.lock);
   const platform = usePlatform();
   const sync = useSync();
   const member = isMember(platform);
@@ -58,7 +57,7 @@ export function TopBar() {
           id="lockBtn"
           title="Lock now"
           aria-label="Lock now"
-          onClick={() => lock('Locked. Keys were wiped from memory.')}
+          onClick={() => void lockNow()}
         >
           <Icon id="lock" />
         </button>
@@ -85,6 +84,7 @@ export function TopBar() {
 export function Avatar({ size, className }: { size?: 'sm' | 'lg' | 'xl'; className?: string }) {
   const player = usePlatform((s) => s.player);
   const signedIn = usePlatform((s) => isMember(s));
+  const emoji = useProfile((s) => s.fields.avatarEmoji);
   const initials = signedIn
     ? (player.displayName ?? player.username ?? '?')
         .split(/\s+/)
@@ -95,7 +95,9 @@ export function Avatar({ size, className }: { size?: 'sm' | 'lg' | 'xl'; classNa
     : 'G';
   return (
     <span className={`avatar ${size ?? ''} me ${className ?? ''}`} data-av aria-hidden="true">
-      {signedIn && player.avatar ? (
+      {emoji ? (
+        emoji
+      ) : signedIn && player.avatar ? (
         <img src={player.avatar} alt="" width="100%" height="100%" style={{ borderRadius: '50%' }} />
       ) : (
         initials

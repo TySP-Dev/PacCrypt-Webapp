@@ -6,7 +6,7 @@
 import * as wasm from './pkg/paccrypt_wasm';
 import type { Ctx } from './ctx';
 import { decryptFile, encryptFile } from './files';
-import type { AlgId, Decrypted, PasswordOptions, RsaInfo, Strength } from './types';
+import type { AlgId, Decrypted, PasswordOptions, ProfileStatus, RsaInfo, Strength } from './types';
 
 export const handlers = {
   hello: (_: Ctx, name: string) => wasm.hello(name),
@@ -35,6 +35,73 @@ export const handlers = {
 
   encryptFile,
   decryptFile,
+
+  // ---- encrypted profile (PLAN §5). The profile lives in WASM; JS gets envelopes and redacted views.
+  profileCreate: (_: Ctx, u: string, since: string, pass: string, mib: number, dev: string, now: number) =>
+    wasm.profile_create(u, since, pass, mib, dev, now) as { keyring: string; recoveryCode: string },
+  profileUnlock: (_: Ctx, keyring: string, u: string, since: string, pass: string, dev: string) =>
+    wasm.profile_unlock(keyring, u, since, pass, dev),
+  profileUnlockRecovery: (
+    _: Ctx,
+    keyring: string,
+    u: string,
+    since: string,
+    code: string,
+    newPass: string,
+    mib: number,
+    dev: string,
+    now: number,
+  ) => wasm.profile_unlock_recovery(keyring, u, since, code, newPass, mib, dev, now),
+  profileUnlockDevice: (
+    _: Ctx,
+    keyring: string,
+    u: string,
+    since: string,
+    wrap: string,
+    secret: Uint8Array,
+    pin: string,
+    dev: string,
+    now: number,
+  ) => {
+    try {
+      return wasm.profile_unlock_device(keyring, u, since, wrap, secret, pin, dev, now);
+    } finally {
+      secret.fill(0);
+    }
+  },
+  profileLock: (_: Ctx) => wasm.profile_lock(),
+  profileStatus: (_: Ctx) => wasm.profile_status() as ProfileStatus,
+  profileKeyring: (_: Ctx) => wasm.profile_keyring(),
+  profileAdoptKeyring: (_: Ctx, keyring: string) => wasm.profile_adopt_keyring(keyring),
+  profileLoad: (_: Ctx, slot: string, env: string | null) => wasm.profile_load(slot, env ?? undefined),
+  profileMerge: (_: Ctx, slot: string, env: string) => wasm.profile_merge(slot, env),
+  profileSeal: (_: Ctx, slot: string, now: number) => wasm.profile_seal(slot, now),
+  profileDirty: (_: Ctx) => wasm.profile_dirty() as string[],
+  profileView: (_: Ctx, slot: string) => wasm.profile_view(slot) as unknown,
+  profilePut: (_: Ctx, slot: string, item: Record<string, unknown>, now: number) =>
+    wasm.profile_put(slot, item, now),
+  profileDelete: (_: Ctx, slot: string, id: string, now: number) => wasm.profile_delete(slot, id, now),
+  profileSetField: (_: Ctx, key: string, value: unknown, now: number) =>
+    wasm.profile_set_field(key, value, now),
+  profileReveal: (_: Ctx, slot: string, id: string, field: string) => wasm.profile_reveal(slot, id, field),
+  profileSetPassphrase: (_: Ctx, pass: string, mib: number, now: number) =>
+    wasm.profile_set_passphrase(pass, mib, now),
+  profileNewRecovery: (_: Ctx, now: number) =>
+    wasm.profile_new_recovery(now) as { keyring: string; recoveryCode: string },
+  profileRotate: (_: Ctx, now: number) => wasm.profile_rotate(now),
+  profileEnrollDevice: (_: Ctx, name: string, pin: string, mib: number, now: number, days: number) =>
+    wasm.profile_enroll_device(name, pin, mib, now, days) as {
+      secret: string;
+      wrap: string;
+      keyring: string;
+    },
+  profileForgetDevice: (_: Ctx, id: string, now: number) => wasm.profile_forget_device(id, now),
+  profileBackupExport: (_: Ctx, pass: string, mib: number, now: number) =>
+    wasm.profile_backup_export(pass, mib, now),
+  profileBackupImport: (_: Ctx, data: Uint8Array, pass: string) =>
+    wasm.profile_backup_import(data, pass) as { changed: string[]; from: string; created: number },
+  profileCarryOut: (_: Ctx) => wasm.profile_carry_out(),
+  profileTakeCarry: (_: Ctx) => wasm.profile_take_carry() as string[],
 };
 
 export type Handlers = typeof handlers;

@@ -1,4 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
+import { clearDraft, getDraft, saveDraftSoon } from '../../account/drafts';
+import { logActivity } from '../../account/profile';
 import { crypto } from '../../crypto/client';
 import { describeError } from '../../crypto/rpc';
 import { ALGORITHMS, type AlgId, type RsaInfo, type TextAlg } from '../../crypto/types';
@@ -23,7 +25,8 @@ export function EncryptTool({
   const settings = useSettings((s) => s.settings);
   const [mode, setMode] = useState<Mode>('encrypt');
   const [alg, setAlg] = useState<TextAlg | 'auto'>(settings.defaultAlgorithm);
-  const [input, setInput] = useState('');
+  // Resumes an encrypted draft from the profile, if there is one.
+  const [input, setInput] = useState(() => getDraft('encrypt')?.text ?? '');
   const [output, setOutput] = useState<string | null>(null);
   const [status, setStatus] = useState<{ kind: 'idle' | 'busy' | 'ok' | 'error'; text: string }>({
     kind: 'idle',
@@ -64,6 +67,11 @@ export function EncryptTool({
           ? await crypto.rsaEncryptText(rsa!.handle, input, innerAlg)
           : await crypto.encryptText(alg as AlgId, input, password, settings.pbkdf2Iterations);
         setOutput(out);
+        clearDraft('encrypt');
+        logActivity(
+          'encrypt',
+          `Encrypted text · ${isRsa ? 'RSA hybrid' : alg.replace('_', '-').toUpperCase()}`,
+        );
         setStatus({ kind: 'ok', text: 'Encrypted. Share the text and send the password another way.' });
         onEncrypted?.();
       } else {
@@ -142,7 +150,16 @@ export function EncryptTool({
         id="enc-input"
         aria-label={mode === 'encrypt' ? 'Message' : 'Encrypted text'}
         value={input}
-        onChange={(e) => setInput(e.target.value)}
+        onChange={(e) => {
+          setInput(e.target.value);
+          if (mode === 'encrypt')
+            saveDraftSoon('encrypt', {
+              title: 'Text to encrypt',
+              text: e.target.value,
+              tab: 'tools',
+              focus: 't-text',
+            });
+        }}
         onKeyDown={onKey}
         rows={5}
         spellCheck={mode === 'encrypt'}

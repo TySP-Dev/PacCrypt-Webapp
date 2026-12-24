@@ -1,6 +1,6 @@
+import { lockNow, useProfile } from '../account/profile';
 import { isMember, usePlatform } from '../patchwork/store';
 import { useNav } from '../state/nav';
-import { useSession } from '../state/session';
 import { Avatar } from './TopBar';
 
 export function LeftSide() {
@@ -23,13 +23,14 @@ export function LeftSide() {
 export function RightSide() {
   const platform = usePlatform();
   const member = isMember(platform);
-  const lock = useSession((s) => s.lock);
+  const nick = useProfile((s) => s.fields.nickname);
   return (
     <aside className="side" aria-label="Profile and status">
       <div className="glass card y" style={{ textAlign: 'center' }}>
         <Avatar size="lg" className="center" />
         <h3 className="nick" style={{ color: 'var(--yellow)', letterSpacing: '.08em', marginTop: 10 }}>
-          {member ? (platform.player.displayName ?? platform.player.username) : 'Guest'}
+          {(typeof nick === 'string' && nick) ||
+            (member ? (platform.player.displayName ?? platform.player.username) : 'Guest')}
         </h3>
         <div className="small dim" style={{ marginTop: 4 }}>
           {member
@@ -38,7 +39,7 @@ export function RightSide() {
         </div>
         <div className="row wrap" style={{ justifyContent: 'center', marginTop: 12, gap: 8 }}>
           <span className="pill ok">🔓 Unlocked</span>
-          <button className="pill" onClick={() => lock('Locked. Keys were wiped from memory.')}>
+          <button className="pill" onClick={() => void lockNow()}>
             Lock now
           </button>
         </div>

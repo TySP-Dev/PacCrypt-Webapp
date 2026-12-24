@@ -1,4 +1,4 @@
-import { test, expect, openApp, openTab, settledText } from './fixtures';
+import { test, expect, openApp, openTab, settledText, PASS } from './fixtures';
 
 test('framed: shows the signed-in player and switches tabs with keys 1-5', async ({ page, isMobile }) => {
   await openApp(page, '?pw=framed');
@@ -36,18 +36,20 @@ test('command palette: Ctrl+K, filter, Enter runs', async ({ page, isMobile }) =
   await openApp(page);
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
+  await expect(page.locator('#cmdIn')).toBeFocused();
   await page.keyboard.type('password');
   await page.keyboard.press('Enter');
   await expect(page.locator('#t-pass')).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeHidden();
 });
 
-test('lock wipes keys and shows the lock screen; resume returns', async ({ page }) => {
+test('lock wipes keys and shows the lock screen; passphrase returns', async ({ page }) => {
   await openApp(page);
   await page.click('#lockBtn');
   await expect(page.locator('#lock')).toBeVisible();
   await expect(page.locator('#dock')).toBeHidden();
-  await page.getByRole('button', { name: 'Resume' }).click();
+  await page.locator('#pass').fill(PASS);
+  await page.locator('#unlockBtn').click();
   await expect(page.locator('#dock')).toBeVisible();
 });
 

@@ -24,7 +24,7 @@ export function CommandPalette({ commands }: { commands: Command[] }) {
     if (paletteOpen) {
       setQ('');
       setSel(0);
-      setTimeout(() => input.current?.focus(), 0);
+      input.current?.focus();
     }
   }, [paletteOpen]);
 
