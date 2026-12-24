@@ -6,16 +6,16 @@ import { pane, watchErrors } from './helpers';
 const TABS = ['home', 'vault', 'share', 'tools', 'me'] as const;
 
 for (const [mode, chip] of [
-  ['?pw=framed', 'On Patchwork'],
-  ['?pw=direct', 'Direct play'],
-  ['?pw=off', 'This device only'],
-  ['?pw=signedout', 'On Patchwork'],
-  ['?pw=framed&unverified=1', 'On Patchwork'],
+  ['?pw=framed', '@pixelfox'],
+  ['?pw=direct', '@pixelfox'],
+  ['?pw=off', 'Guest'],
+  ['?pw=signedout', 'Guest'],
+  ['?pw=framed&unverified=1', '@pixelfox'],
 ] as const) {
   test(`${mode}: every tab and vault pane opens without errors`, async ({ page }) => {
     const errors = watchErrors(page);
     await openApp(page, mode);
-    await expect(page.locator('#modeChip')).toHaveText(chip);
+    await expect(page.locator('#playerChip')).toContainText(chip);
     for (const t of TABS) {
       await openTab(page, t);
       await expect(page.locator(`#s-${t}`)).not.toBeEmpty();

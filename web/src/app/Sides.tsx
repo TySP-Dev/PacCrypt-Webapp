@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { lockNow, useProfile } from '../account/profile';
 import { deviceId, deviceName } from '../account/device';
 import { totpItems } from '../features/vault/codes';
+import { MAX_QUICK, starred } from '../features/vault/favourites';
 import { CodeRow } from '../features/vault/Authenticator';
 import { presenceText, useChat } from '../features/share/chat/service';
 import { isMember, usePlatform } from '../patchwork/store';
@@ -35,7 +36,6 @@ function Row({
       </span>
       <span className="grow">
         <span className="n">{title}</span>
-        <br />
         <span className="u">{sub}</span>
       </span>
     </>
@@ -74,18 +74,23 @@ function Nothing({
 function QuickCodes() {
   const go = useNav((s) => s.go);
   const codes = totpItems(useProfile((s) => s.items.vault));
+  const stars = starred(
+    useProfile((s) => s.fields),
+    codes,
+  );
+  const show = stars.length ? stars : codes.slice(0, MAX_QUICK);
   const open = () => go('vault', null, 'codes');
   return (
     <div className="glass card y">
       <div className="hdr">
         <h3 style={{ color: 'var(--yellow)' }}>Quick codes</h3>
         <button className="pill" onClick={open}>
-          {codes.length > 4 ? `All ${codes.length} →` : 'Vault →'}
+          {codes.length > show.length ? `All ${codes.length} →` : 'Vault →'}
         </button>
       </div>
       {codes.length ? (
         <div id="quick">
-          {codes.slice(0, 4).map((it) => (
+          {show.map((it) => (
             <CodeRow key={it.id} it={it} mini />
           ))}
         </div>
@@ -194,7 +199,7 @@ function QuickTools() {
         icon="box"
         color="var(--yellow)"
         title="Share a file"
-        sub="With anyone, through a link or file"
+        sub="By link or file, with anyone"
         onClick={() => go('share', 'pacshare')}
       />
     </div>

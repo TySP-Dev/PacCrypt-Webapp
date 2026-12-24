@@ -116,6 +116,8 @@ The phased build checklist for PacCrypt: a React front end over a Rust/WASM core
 - [x] Import from a base32 secret or an `otpauth://` URI, generate a new secret, and draw its QR in-app
 - [x] Account list with live codes, countdown, copy, search and labels
 - [x] Saved logins (the password generator can "Save to vault")
+- [x] Generate a password inside the login form, with the generator settings shared with Tools
+- [x] Starred Quick codes
 - [x] Import logins and 2FA codes from other apps' exports (`crates/paccrypt-core/src/import.rs`, `ImportFile.tsx`)
 - [x] Secure notes and snippets
 - [x] RSA key management in the vault
@@ -193,6 +195,8 @@ The phased build checklist for PacCrypt: a React front end over a Rust/WASM core
 - [ ] Mobile and low-end device pass, especially Argon2id at 64 MiB. The phone layout is covered by every e2e test (Pixel 7). Profile creation (64 MiB Argon2id plus keys) takes 0.4 s on the dev machine; CPU throttling doesn't reach the worker, so it says nothing about slow phones. **You:** time it on a real low-end Android phone and lower `argon2MemoryMiB` if it takes over about 5 s
 - [x] Security review of the key handling, envelopes and the PacShare and chat formats. An independent review found 9 issues; the fixes are listed in [SECURITY.md](SECURITY.md). Re-keying on passphrase change, new code and revoke; previous DKs kept for interrupted re-keys; read-only unreadable slots; permanent vault and contacts tombstones; the transfer race; offer validation; replayed key cards; reveal and put guards; KDF caps. Still open: a per-slot rollback high-water mark
 - [x] Smoke, feature, cyber, security and UI audit suites (`web/e2e/{smoke-all,features,cyber,security,ui-audit}.spec.ts`, `crates/paccrypt-core/tests/attacks.rs`). The bugs they found are fixed; the security ones are listed in [SECURITY.md](SECURITY.md)
+- [x] Polish before 1.0: uniform header buttons, new share icon, generator first in Tools with **Fill**, generator in the login form, starred Quick codes, the skull easter egg (`web/e2e/polish.spec.ts`)
+- [ ] **You:** look through the whole app. If nothing needs changing, go to v1.0.0: set the version in `web/package.json` and `Cargo.toml`, drop the beta note from README, let the workflow accept a version without `-beta`, then tag
 - [x] Reviewer notes for Patchwork: password fields, clipboard use, E2EE chat ([REVIEWER-NOTES.md](REVIEWER-NOTES.md)). The dist guard now fails on `alert`/`confirm`/`prompt`/`window.open`/`eval`/`new Function`/`document.cookie`
 - [x] Final `patchwork.json` with settings, boards, achievements and save schema, validated against the SDK 2.7 rules by `web/scripts/manifest.mjs` on every build
 - [x] **You:** submit to Patchwork (upload `web.zip` in Dev Login, pick the SDK features, attach REVIEWER-NOTES.md), then publish

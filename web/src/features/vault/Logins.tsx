@@ -5,6 +5,9 @@ import { HoldButton } from '../../components/HoldButton';
 import { copyText } from '../../app/clipboard';
 import { describeError } from '../../crypto/rpc';
 import { toast } from '../../state/toasts';
+import { Icon } from '../../app/Sprite';
+import { makePassword } from '../passwords/generator';
+import { GeneratorOptions } from '../passwords/GeneratorOptions';
 import { colorFor } from './codes';
 import { ImportFile } from './ImportFile';
 import { hasPendingPassword, takePendingPassword } from './pending';
@@ -17,10 +20,29 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
   const note = useRef<HTMLTextAreaElement | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [fromGen] = useState(() => (item ? null : takePendingPassword()));
+  /** The last generated password put in the field. */
+  const made = useRef(fromGen);
+  const [visible, setVisible] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const isMade = () => !!made.current && pass.current?.value === made.current;
+  const turn = useRef(0);
+  const generate = async () => {
+    const mine = ++turn.current;
+    try {
+      const pw = await makePassword();
+      if (mine !== turn.current || !pass.current) return;
+      pass.current.value = made.current = pw;
+      setVisible(true);
+      setErr(null);
+    } catch (e) {
+      setErr(describeError(e));
+    }
+  };
   const save = async () => {
     const n = name.current?.value.trim() ?? '';
     if (!n) return setErr('Give the login a name.');
     const pw = pass.current?.value ?? '';
+    const generated = isMade();
     if (pass.current) pass.current.value = '';
     try {
       await putItem('vault', {
@@ -32,7 +54,7 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
         // Leave the stored password alone unless a new one was typed.
         password: pw ? pw : item ? { $keep: true } : null,
         note: (note.current?.value ?? '').slice(0, 10_000),
-        source: fromGen ? 'generator' : (item?.source ?? 'manual'),
+        source: generated ? 'generator' : pw ? 'manual' : (item?.source ?? 'manual'),
       });
       logActivity('vault', item ? `Edited login ${n}` : `Saved a login for ${n}`);
       onDone();
@@ -60,24 +82,49 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
         />
         <input
           ref={user}
-          className="field"
+          className="field wide"
           id="loginUser"
           placeholder="Username or email"
           aria-label="Username"
           autoComplete="off"
           defaultValue={String(item?.username ?? '')}
         />
-        <input
-          ref={pass}
-          className="field"
-          id="loginPass"
-          type="password"
-          placeholder={item?.password ? 'New password (optional)' : 'Password'}
-          aria-label="Password"
-          autoComplete="off"
-          defaultValue={fromGen ?? ''}
-        />
+        <div className="withbtns two wide">
+          <input
+            ref={pass}
+            className="field"
+            id="loginPass"
+            type={visible ? 'text' : 'password'}
+            placeholder={item?.password ? 'New password (optional)' : 'Password'}
+            aria-label="Password"
+            autoComplete="off"
+            spellCheck={false}
+            defaultValue={fromGen ?? ''}
+            onChange={(e) => e.target.value !== made.current && setVisible(false)}
+          />
+          <span className="in">
+            <button className="btn sm" id="loginGen" onClick={() => void generate()}>
+              Generate
+            </button>
+            <button
+              className="btn sm ghost sq"
+              id="loginGenOpts"
+              data-tip="Password settings"
+              aria-label="Password settings"
+              aria-expanded={settings}
+              onClick={() => setSettings(!settings)}
+            >
+              <Icon id="sliders" small />
+            </button>
+          </span>
+        </div>
       </div>
+      {settings && (
+        <div className="sub" style={{ padding: 12, marginTop: 8 }} id="loginGenPanel">
+          {/* Only a generated password is replaced, never one that was typed. */}
+          <GeneratorOptions onChange={() => isMade() && void generate()} />
+        </div>
+      )}
       {fromGen && <p className="tiny dim">Filled in from the password generator.</p>}
       <textarea
         ref={note}
@@ -145,7 +192,9 @@ function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
           {n[0]}
         </span>
         <div className="grow">
-          <div className="n">{n}</div>
+          <div className="n" data-tip={n}>
+            {n}
+          </div>
           {about.length > 0 && <div className="u">{about.join(' · ')}</div>}
         </div>
         <button className="btn sm ghost" onClick={onEdit} aria-label={`Edit ${n}`}>
@@ -155,7 +204,9 @@ function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
       <div className="pair">
         <div className="cred">
           <span className="k">Username</span>
-          <span className="v">{user || <span className="dim">None</span>}</span>
+          <span className="v" data-tip={user || undefined}>
+            {user || <span className="dim">None</span>}
+          </span>
           {user && (
             <button
               className="btn sm"
@@ -168,7 +219,11 @@ function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
         </div>
         <div className="cred">
           <span className="k">Password</span>
-          <span className="v" data-pw>
+          <span
+            className={shown === null ? 'v' : 'v shown'}
+            data-pw
+            tabIndex={shown === null ? undefined : 0}
+          >
             {it.password ? (shown ?? '••••••••') : <span className="dim">None</span>}
           </span>
           {!!it.password && (

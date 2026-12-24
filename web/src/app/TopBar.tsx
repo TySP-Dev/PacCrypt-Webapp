@@ -1,7 +1,7 @@
 import { lockNow, useProfile } from '../account/profile';
 import { isMember, usePlatform } from '../patchwork/store';
 import { useNav } from '../state/nav';
-import { PixelText } from '../theme/PixelText';
+import { Brand } from './Mascot';
 import { CloudSyncing, GradientBadge } from '../components/rui/effects';
 import { Icon } from './Sprite';
 import { reportBug } from './support';
@@ -25,29 +25,20 @@ export function TopBar() {
     <>
       <header className="top">
         <div className="brand">
-          <svg width="34" height="34" aria-hidden="true" style={{ flex: 'none' }}>
-            <use href="#i-logo" />
-          </svg>
-          <div style={{ minWidth: 0 }}>
-            <div id="logo" data-rui="ShinyText">
-              <PixelText text="PACCRYPT" px={4} color="url(#shine)" label={false} />
-              <span className="sr">PacCrypt</span>
-            </div>
-            <div className="row" style={{ gap: 6, marginTop: 5 }}>
-              <GradientBadge className="ver">{VERSION}</GradientBadge>
-              <span className="tiny dim tag">End-to-end encrypted</span>
-            </div>
+          <Brand />
+          <div className="row" style={{ gap: 6 }}>
+            <GradientBadge className="ver">{VERSION}</GradientBadge>
+            <span className="tiny dim tag">End-to-end encrypted</span>
           </div>
         </div>
         <button
-          className="kbd"
+          className="ibtn"
           id="cmdBtn"
-          data-tip="Command palette"
-          aria-label={`${isMac ? 'K' : 'Ctrl K'}: open command palette`}
+          data-tip={`Command palette (${isMac ? 'Cmd' : 'Ctrl'} K)`}
+          aria-label="Open command palette"
           onClick={() => setPalette(true)}
         >
-          <Icon id="cmd" small />
-          <span>{isMac ? 'K' : 'Ctrl K'}</span>
+          <Icon id="cmd" />
         </button>
         <button
           className="ibtn"
@@ -75,13 +66,6 @@ export function TopBar() {
           {member && <span className="pwlogo">PW</span>}
         </span>
         <CloudSyncing text={sync.label} state={member ? sync.state : 'local'} />
-        <span className="chip np" id="modeChip">
-          {platform.mode === 'framed'
-            ? 'On Patchwork'
-            : platform.mode === 'direct'
-              ? 'Direct play'
-              : 'This device only'}
-        </span>
       </div>
     </>
   );

@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect, openApp, openTab, settledText, PASS } from './fixtures';
+import { addLogin } from './helpers';
 
 const known = JSON.parse(
   readFileSync(resolve(process.cwd(), '../crates/paccrypt-core/tests/vectors/known.json'), 'utf8'),
@@ -250,4 +251,40 @@ test('import passwords and 2FA codes from another app', async ({ page, context }
   await choose('export.csv', csv);
   await expect(page.locator('#importer')).toContainText('Nothing new to import');
   await expect(page.locator('#importSave')).toHaveCount(0);
+});
+
+test('every saved login is the same size, however long its details are', async ({ page }) => {
+  await openApp(page);
+  const long = 'a-very-long-password-that-does-not-fit-in-its-box-'.repeat(3);
+  await addLogin(page, 'itch.io', 'fox', 'pw');
+  await addLogin(
+    page,
+    'A site with quite a long name for one login',
+    `${'long.name.'.repeat(8)}@example.test`,
+    long,
+  );
+  const heights = () =>
+    page
+      .locator('#logins .login')
+      .evaluateAll(
+        (l) =>
+          new Set(
+            l.map((e) =>
+              Math.round(
+                e.querySelector('.pair')!.getBoundingClientRect().bottom -
+                  e.querySelector('.top')!.getBoundingClientRect().top,
+              ),
+            ),
+          ).size,
+      );
+  await expect(page.locator('#logins .login')).toHaveCount(2);
+  expect(await heights()).toBe(1);
+  const row = page.locator('#logins li', { hasText: 'A site' });
+  await row.getByRole('button', { name: 'Show password' }).click();
+  await expect(row.locator('[data-pw]')).toHaveText(long);
+  expect(await heights()).toBe(1);
+  // The end of a long password can still be reached.
+  expect(
+    await row.locator('[data-pw]').evaluate((e) => ((e.scrollLeft = 9999), e.scrollLeft)),
+  ).toBeGreaterThan(0);
 });

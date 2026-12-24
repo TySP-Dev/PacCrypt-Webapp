@@ -404,24 +404,6 @@ b {
   border-color: var(--cyan);
   box-shadow: 0 0 12px rgba(34, 243, 255, 0.4);
 }
-.kbd {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: var(--mut);
-  border: 2px solid var(--line);
-  border-radius: 10px;
-  padding: 0 10px;
-  height: 42px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(7, 16, 48, 0.7);
-}
-.kbd:hover {
-  border-color: var(--magenta);
-  color: var(--magenta);
-}
 .pill {
   display: inline-flex;
   align-items: center;
@@ -1121,15 +1103,158 @@ body.locked .dock {
   margin-bottom: 10px;
 }
 .brand {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 5px 10px;
   margin-right: auto;
   min-width: 0;
 }
 .brand .ver {
   font-size: 10px;
   white-space: nowrap;
+}
+.mascot {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  grid-row: 1 / 3;
+}
+.mascot svg {
+  display: block;
+  width: 34px;
+  height: 34px;
+  overflow: visible;
+  fill: var(--yellow);
+  stroke: none;
+  shape-rendering: crispEdges;
+}
+.mascot .eyes {
+  fill: var(--magenta);
+}
+.mascot.hit .eyes {
+  fill: var(--cyan);
+}
+/* Distances are in cells of the skull's own pixel grid. */
+.mascot .chomp .jaw {
+  animation: chomp 0.32s steps(3) 2;
+}
+.mascot .chomp .eyes {
+  animation: look 0.64s steps(1);
+}
+.mascot .shackle {
+  transition: transform 0.2s var(--spring);
+}
+.mascot.open .shackle {
+  transform: translate(3px, -2.5px) rotate(18deg);
+}
+@keyframes chomp {
+  50% {
+    transform: translateY(2px);
+  }
+}
+@keyframes look {
+  0% {
+    transform: translateX(-1px);
+  }
+  40% {
+    transform: translateX(1px);
+  }
+  80% {
+    transform: none;
+  }
+}
+.heist {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  pointer-events: none;
+}
+.heist span {
+  position: absolute;
+  opacity: 0;
+  filter: drop-shadow(0 0 6px currentColor);
+  animation: loot 1.6s cubic-bezier(0.15, 0.7, 0.4, 1) both;
+}
+@keyframes loot {
+  0% {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--spin));
+  }
+}
+/* Buttons inside a field, at its right end. */
+.withbtns {
+  position: relative;
+}
+.withbtns .field {
+  padding-right: 76px;
+}
+.withbtns.two .field {
+  padding-right: 168px;
+}
+.withbtns .in {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 6px;
+}
+.btn.sq {
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+}
+@media (max-width: 560px) {
+  /* Below the field instead, so a generated password can be read in full. */
+  .withbtns.two .field {
+    padding-right: 16px;
+  }
+  .withbtns.two .in {
+    position: static;
+    transform: none;
+    margin-top: 8px;
+  }
+  .withbtns.two .in .btn:first-child {
+    flex: 1;
+  }
+}
+.starred {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.starred .acct {
+  min-width: 0;
+}
+.star {
+  flex: none;
+  width: 40px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: #3a4482;
+}
+.star:hover {
+  color: var(--cyan);
+}
+/* Narrower windows have no Quick codes panel. */
+@media (max-width: 1119px) {
+  .star {
+    display: none;
+  }
+}
+.star[aria-pressed='true'] {
+  color: var(--yellow);
+  filter: drop-shadow(0 0 5px rgba(255, 212, 0, 0.6));
 }
 .pwstrip {
   display: flex;
@@ -1157,6 +1282,10 @@ body.locked .dock {
   font-weight: 700;
   white-space: nowrap;
   flex: none;
+}
+/* Level with the header buttons. */
+.pwstrip .chip {
+  height: 42px;
 }
 .chip.np {
   padding: 6px 12px;
@@ -1312,9 +1441,9 @@ body.guest .csync b {
   }
   .pwstrip {
     justify-content: flex-end;
-    margin: -56px auto 26px;
+    margin: -64px auto 34px;
     max-width: 1312px;
-    padding-right: 240px;
+    padding-right: 156px;
   }
 }
 
@@ -1911,6 +2040,9 @@ body.guest .member-only {
   display: grid;
   gap: 8px;
 }
+.pair .wide {
+  grid-column: 1 / -1;
+}
 @media (min-width: 560px) {
   .pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1936,7 +2068,20 @@ body.guest .member-only {
 .cred .v {
   grid-area: 2 / 1;
   font-size: 13px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A shown password scrolls sideways: every character can be read, and the box keeps its size. */
+.cred .v.shown {
+  overflow-x: auto;
+  text-overflow: clip;
+  scrollbar-width: none;
+}
+.login .n {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cred .linkish {
   grid-area: 1 / 2 / span 2;
@@ -3586,6 +3731,16 @@ table.hs tr.gap td {
   color: #05060f;
   flex: none;
   font-size: 13px;
+}
+.mini .grow {
+  min-width: 0;
+}
+.mini .n,
+.mini .u {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .mini .n {
   font-size: 12.5px;

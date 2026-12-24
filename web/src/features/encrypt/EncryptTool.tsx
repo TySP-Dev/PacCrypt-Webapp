@@ -7,6 +7,7 @@ import { describeError } from '../../crypto/rpc';
 import { ALGORITHMS, type AlgId, type RsaInfo, type TextAlg } from '../../crypto/types';
 import { useSettings } from '../../state/settings';
 import { BarsLoader, RandomSequence, ScrambleText, ShinyButton } from '../../components/rui/effects';
+import { FillButton } from '../passwords/FillButton';
 import { copyText } from '../../app/clipboard';
 
 type Mode = 'encrypt' | 'decrypt';
@@ -243,17 +244,23 @@ export function EncryptTool({
         </div>
       ) : (
         <div className="row wrap" style={{ marginTop: 12 }}>
-          <input
-            className="field"
-            id="enc-password"
-            ref={pwRef}
-            type="password"
-            autoComplete="off"
-            onKeyDown={onKey}
-            aria-label="Password"
-            placeholder="Password"
-            style={{ flex: '1 1 200px', width: 'auto' }}
-          />
+          <div className={mode === 'encrypt' ? 'withbtns' : undefined} style={{ flex: '1 1 260px' }}>
+            <input
+              className="field"
+              id="enc-password"
+              ref={pwRef}
+              type="password"
+              autoComplete="off"
+              onKeyDown={onKey}
+              aria-label="Password"
+              placeholder="Password"
+            />
+            {mode === 'encrypt' && (
+              <span className="in">
+                <FillButton onFill={(p) => pwRef.current && (pwRef.current.value = p)} />
+              </span>
+            )}
+          </div>
           <ShinyButton id="enc-run" disabled={busy} onClick={() => void run()}>
             {busy ? 'Working…' : mode === 'encrypt' ? 'Encrypt' : 'Decrypt'}
           </ShinyButton>

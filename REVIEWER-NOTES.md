@@ -16,7 +16,7 @@ PacCrypt has password inputs in six places:
 | Encrypt / Decrypt and Files | The password that encrypts **this text or file**. |
 | Share → PacShare | The **pickup and encryption passwords** of a share. |
 | Share → Open | The same two passwords, typed by the recipient. |
-| Vault → Logins | An entry in the player's own **password vault**, stored encrypted. |
+| Vault → Logins | An entry in the player's own **password vault**, stored encrypted. **Generate** fills it with a random password and shows it. |
 | Me → Backup | The password of an **encrypted backup file**. |
 
 None of these passwords is sent anywhere. None is a Patchwork password, and nothing asks for one: PacCrypt never shows "log in" or "verify your account" prompts. A password typed into PacCrypt goes straight to the WebAssembly worker, and the input field is cleared.
@@ -70,7 +70,7 @@ The first friends or chat call shows Patchwork's consent prompt. If the player r
 ## How to test (about 10 minutes, as `@patchwork_tester`)
 
 1. **Create a profile:** open the game. Type a passphrase of four or more words, twice, then press **Create**. Note the recovery code, type its last four characters, and press **Done**.
-2. **Encrypt:** on Tools → Encrypt, type some text and a password, then press **Encrypt**. Copy the ciphertext, switch to **Decrypt**, paste it, and decrypt it with the same password.
+2. **Encrypt:** on Tools → Encrypt, type some text and a password (or press **Fill** to use the generated one, after copying it from the generator above), then press **Encrypt**. Copy the ciphertext, switch to **Decrypt**, paste it, and decrypt it with the same password.
 3. **Authenticator:** on Vault → Authenticator → **Add**, paste the secret `JBSWY3DPEHPK3PXP` and press **Add**. A 6-digit code appears and refreshes every 30 s.
 4. **PacShare:** on Share → Send, type some text, set the two passwords, and press **Build**. Copy the link. Open it in a private window, or with Share → Open, and enter the passwords and the release code shown in "My shares".
 5. **Lock:** press the lock button (or press Esc three times quickly). Unlock with the passphrase.

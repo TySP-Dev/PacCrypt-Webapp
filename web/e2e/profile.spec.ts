@@ -121,7 +121,7 @@ test.describe('encrypted profile', () => {
 
   test('guest profile stays on this device', async ({ page }) => {
     await openApp(page, '?pw=off');
-    await expect(page.locator('#modeChip')).toContainText('This device only');
+    await expect(page.locator('#syncChip')).toContainText('this device', { ignoreCase: true });
     const keys = await page.evaluate(() => Object.keys(localStorage));
     expect(keys).toContain('paccrypt:guest:keyring');
   });

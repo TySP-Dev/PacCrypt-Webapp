@@ -39,9 +39,10 @@ export function Sprite() {
         <path d="M12 8.8V7M12 17v-1.8M15.2 12H17M7 12h1.8" />
       </symbol>
       <symbol id="i-share" viewBox="0 0 24 24">
-        <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
-        <rect x="9" y="11" width="6" height="4.5" rx="1" />
-        <path d="M10.2 11V9.6a1.8 1.8 0 0 1 3.6 0V11" />
+        <circle cx="17.5" cy="5.5" r="2.7" />
+        <circle cx="6.5" cy="12" r="2.7" />
+        <circle cx="17.5" cy="18.5" r="2.7" />
+        <path d="m8.9 10.6 6.2-3.7M8.9 13.4l6.2 3.7" />
       </symbol>
       <symbol id="i-tools" viewBox="0 0 24 24">
         <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
@@ -76,6 +77,11 @@ export function Sprite() {
       <symbol id="i-shield" viewBox="0 0 24 24">
         <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6Z" />
         <path d="m8.8 12.2 2.3 2.3 4.3-4.6" />
+      </symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24">
+        <path d="M3.5 7.5h7M16 7.5h4.5M3.5 16.5H8M13.5 16.5h7" />
+        <circle cx="13.2" cy="7.5" r="2.7" />
+        <circle cx="10.8" cy="16.5" r="2.7" />
       </symbol>
       <symbol id="i-cmd" viewBox="0 0 24 24">
         <path d="M9 6.5A2.5 2.5 0 1 0 6.5 9H9V6.5ZM15 6.5A2.5 2.5 0 1 1 17.5 9H15V6.5ZM9 17.5A2.5 2.5 0 1 1 6.5 15H9v2.5ZM15 17.5a2.5 2.5 0 1 0 2.5-2.5H15v2.5Z" />

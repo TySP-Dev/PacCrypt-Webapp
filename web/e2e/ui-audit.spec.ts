@@ -64,20 +64,23 @@ function measure(page: Page) {
       const kids = Array.from(row.children).filter(
         (k) => shown(k) && !skip(k) && getComputedStyle(k).position !== 'absolute',
       );
-      const box = (k: Element) => {
-        const range = document.createRange();
-        range.selectNodeContents(k);
-        const t = range.getBoundingClientRect();
-        const b = k.getBoundingClientRect();
-        const clipped = getComputedStyle(k).overflowX !== 'visible' || !k.childNodes.length;
-        return clipped || !t.width
-          ? b
-          : new DOMRect(
-              Math.min(b.left, t.left),
-              Math.min(b.top, t.top),
-              Math.max(b.right, t.right) - Math.min(b.left, t.left),
-              Math.max(b.bottom, t.bottom) - Math.min(b.top, t.top),
-            );
+      // Everything drawn in `k`, however deep. Text cut off with "…" only counts up to the cut.
+      const box = (k: Element): DOMRect => {
+        let b = k.getBoundingClientRect();
+        if (getComputedStyle(k).overflowX !== 'visible') return b;
+        for (const c of Array.from(k.childNodes)) {
+          let t: DOMRect;
+          if (c instanceof Element) t = box(c);
+          else {
+            const range = document.createRange();
+            range.selectNodeContents(c);
+            t = range.getBoundingClientRect();
+          }
+          if (!t.width) continue;
+          const [x, y] = [Math.min(b.left, t.left), Math.min(b.top, t.top)];
+          b = new DOMRect(x, y, Math.max(b.right, t.right) - x, Math.max(b.bottom, t.bottom) - y);
+        }
+        return b;
       };
       const R = kids.map(box);
       for (let i = 0; i < R.length; i++)

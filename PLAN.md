@@ -28,7 +28,7 @@ These come from [`PatchworkDOCS/api/`](PatchworkDOCS/api/) (SDK 2.7.1). Each one
     - AES-CBC: `salt‖iv‖ct‖hmac(32)`
     - XChaCha: `salt‖nonce(24)‖ct‖tag`
 - **File encryption and decryption** in single and bulk modes, handled in a web worker, with drag & drop.
-- **Password generator** with length, character sets and exclusions.
+- **Password generator** with length and character sets, in Tools and in the vault's login form. It can fill the encrypt fields (§5.6).
 - **RSA key management:** generate, import and export PEM keys, and store them in the vault.
 - **Arcade: Bit Heist**, PacCrypt's own maze-chase game (a key collecting bits, glitches guarding the vault) with a leaderboard. The maze and sprites are original.
 
@@ -186,7 +186,8 @@ Every slot uses the same envelope: `{ v, kind, rev, nonce, ct }`. That lets `pat
 
 - **Personal home:** "Welcome back, *displayName*" with the Patchwork avatar, pinned tools, recent activity, **continue where you left off** (encrypted drafts), and the sync state per device.
 - **Personal look:** PacCrypt ships the **Arcade Pocket** design (mock 7). Accent colour, density and reduced motion are personal settings that sync. The profile already stores a theme id, so alternate themes can come later.
-- **Secure notes and snippets**, plus **saved logins**: the password generator can save straight into the vault.
+- **Secure notes and snippets**, plus **saved logins**: the password generator can save straight into the vault, and the login form can generate a password itself. Tools and the vault share one generator, whose options (never a password) are the profile field `passwordOptions`. **Fill** puts the generated password into the encrypt text and files fields.
+- **Quick codes:** the desktop side panel shows up to 4 starred codes, or the 4 newest when none are starred. The starred ids are the profile field `quickCodes`.
 - **Import** from other password managers and authenticator apps: CSV with a header row, Bitwarden JSON, unencrypted Aegis, 2FAS, andOTP and Raivo exports, or a list of `otpauth://` links. The file is parsed in WASM (`import.rs`), which shows JS names only and saves nothing until the player confirms. Duplicates are skipped, and an import that doesn't fit the slot changes nothing. Zip and 1PUX files, encrypted exports and Google Authenticator transfer codes are refused with advice.
 - **Presets:** encryption presets (for example "Work: XChaCha20 + strong KDF") and password presets.
 - **Private activity and stats:** a personal dashboard that only the user can decrypt, next to the Patchwork achievements.
@@ -404,6 +405,7 @@ PacCrypt/
   - **Phones:** a bottom tab bar.
   - **1120px and up:** a floating dock and three columns: quick codes, contacts and notes on the left, the app in the centre, and profile, auto-lock, sync, waiting shares and achievements on the right.
   - Keyboard: ⌘K / Ctrl+K opens the command palette, and keys 1–5 switch tabs.
+  - **Easter egg:** a click on the skull logo makes it chomp, and five quick clicks break the vault open (`Mascot.tsx`). Reduced motion gets only the message.
 - **Tokens:** these are the `theme/` defaults, copied from the mock's `:root`.
 
   | Token | Value |
@@ -427,7 +429,7 @@ PacCrypt/
   |---|---|
   | Lock screen | GlowingOrb (behind the avatar), MultifactorAuthentication (PIN boxes), FingerprintScan (hold-to-unlock on a trusted device), BarsLoader (Argon2id progress) |
   | Shell | ShinyText (logo), CloudSyncing (sync chip), NavigationIndicator (dock and tab bar), CommandK (palette), SMSAlert (toasts), GradientBadge |
-  | Tools | ShinyButton, RandomSequence (cipher stream behind Encrypt), TextScrambleEffect (encrypt and decrypt output, password generator) |
+  | Tools (password generator first) | ShinyButton, RandomSequence (cipher stream behind Encrypt), TextScrambleEffect (encrypt and decrypt output, password generator) |
   | Vault | StackedCards (swipeable TOTP cards) |
   | Share | Radar (friends online), LinkPreview (`#ps1` link), RainbowShineButton (create link or package), TimelineProgress and InteractiveEnvelope (recipient pickup) |
   | Me and achievements | OrbitRings (key hierarchy and save slots), LogsExplorer (private activity log), AwardBadge, CoolBadge |

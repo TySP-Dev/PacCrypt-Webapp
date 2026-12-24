@@ -244,14 +244,6 @@ input[type='range'] {
 
 /* ---- phones ---- */
 @media (max-width: 560px) {
-  .kbd {
-    width: 42px;
-    padding: 0;
-    justify-content: center;
-  }
-  .kbd span {
-    display: none;
-  }
   .brand .tag {
     display: none;
   }

@@ -9,6 +9,7 @@ import { PixelText } from '../../theme/PixelText';
 import { colorFor, copyCode, spaced, totpItems, useCodes } from './codes';
 import { EmptyState } from '../../components/EmptyState';
 import { ImportFile } from './ImportFile';
+import { starred, toggleStar } from './favourites';
 import { Qr } from './Qr';
 import { Pix } from '../../components/Pix';
 
@@ -172,7 +173,6 @@ export function CodeRow({ it, mini }: { it: Item; mini?: boolean }) {
         </span>
         <span className="grow">
           <span className="n">{name(it)}</span>
-          <br />
           <span className="u">{String(it.label ?? '')}</span>
         </span>
         <span className="c">
@@ -390,6 +390,8 @@ export function Authenticator({ q }: { q: string }) {
   const items = all.filter((i) => !q || `${name(i)} ${String(i.label ?? '')}`.toLowerCase().includes(q));
   const [shown, setShown] = useState<(TotpShown & { title: string }) | null>(null);
   const [edit, setEdit] = useState(false);
+  const fields = useProfile((s) => s.fields);
+  const stars = starred(fields, all);
 
   const show = async (it: Item) => setShown({ ...(await crypto.vaultTotpShow(it.id)), title: name(it) });
   const rename = (it: Item, label: string) =>
@@ -435,7 +437,18 @@ export function Authenticator({ q }: { q: string }) {
               </HoldButton>
             </div>
           ) : (
-            <CodeRow key={it.id} it={it} />
+            <div className="starred" key={it.id}>
+              <CodeRow it={it} />
+              <button
+                className="star"
+                aria-pressed={stars.includes(it)}
+                aria-label={`Show ${name(it)} in Quick codes`}
+                data-tip={stars.includes(it) ? 'Remove from Quick codes' : 'Show in Quick codes'}
+                onClick={() => void toggleStar(it, all)}
+              >
+                <Pix id="star" size={24} />
+              </button>
+            </div>
           ),
         )}
       </div>

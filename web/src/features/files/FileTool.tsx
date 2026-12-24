@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { FillButton } from '../passwords/FillButton';
 import { withProgress } from '../../crypto/client';
 import { describeError } from '../../crypto/rpc';
 import type { AlgId, FileResult } from '../../crypto/types';
@@ -186,7 +187,7 @@ export function FileTool() {
           ))}
         </ul>
       )}
-      <div className="pwrow" style={{ marginTop: 12 }}>
+      <div className={mode === 'encrypt' ? 'withbtns' : undefined} style={{ marginTop: 12 }}>
         <input
           ref={pw}
           className="field"
@@ -197,6 +198,11 @@ export function FileTool() {
           autoComplete="off"
           onKeyDown={(e) => e.key === 'Enter' && void run()}
         />
+        {mode === 'encrypt' && (
+          <span className="in">
+            <FillButton onFill={(p) => pw.current && (pw.current.value = p)} />
+          </span>
+        )}
       </div>
       <div className="row wrap" style={{ marginTop: 10 }}>
         <button className="btn pri" id="fileRun" disabled={busy} onClick={() => void run()}>

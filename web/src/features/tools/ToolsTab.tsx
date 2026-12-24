@@ -24,6 +24,16 @@ export default function ToolsTab() {
       <div className="toolpick">
         <button
           className="tile"
+          style={{ '--c': 'var(--magenta)' } as React.CSSProperties}
+          onClick={() => go('tools', 't-pass')}
+        >
+          <span className="ti">
+            <Pix id="spark" size={24} />
+          </span>
+          Passwords
+        </button>
+        <button
+          className="tile"
           style={{ '--c': 'var(--cyan)' } as React.CSSProperties}
           onClick={() => go('tools', 't-text')}
         >
@@ -44,16 +54,6 @@ export default function ToolsTab() {
         </button>
         <button
           className="tile"
-          style={{ '--c': 'var(--magenta)' } as React.CSSProperties}
-          onClick={() => go('tools', 't-pass')}
-        >
-          <span className="ti">
-            <Pix id="spark" size={24} />
-          </span>
-          Passwords
-        </button>
-        <button
-          className="tile"
           style={{ '--c': 'var(--yellow)' } as React.CSSProperties}
           onClick={() => go('tools', 't-arcade')}
         >
@@ -63,13 +63,6 @@ export default function ToolsTab() {
           Arcade
         </button>
       </div>
-      <EncryptTool
-        onEncrypted={recordEncrypt}
-        extraKeyActions={(current, use) =>
-          unlocked ? <EncryptKeyActions current={current} use={use} /> : null
-        }
-      />
-      <FileTool />
       <PasswordTool
         onSave={
           unlocked
@@ -80,6 +73,13 @@ export default function ToolsTab() {
             : undefined
         }
       />
+      <EncryptTool
+        onEncrypted={recordEncrypt}
+        extraKeyActions={(current, use) =>
+          unlocked ? <EncryptKeyActions current={current} use={use} /> : null
+        }
+      />
+      <FileTool />
       <ArcadeCard />
     </section>
   );

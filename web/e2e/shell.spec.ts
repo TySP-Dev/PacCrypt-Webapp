@@ -3,7 +3,7 @@ import { test, expect, openApp, openTab, settledText, PASS } from './fixtures';
 test('framed: shows the signed-in player and switches tabs with keys 1-5', async ({ page, isMobile }) => {
   await openApp(page, '?pw=framed');
   await expect(page.locator('#playerChip')).toContainText('@pixelfox');
-  await expect(page.locator('#modeChip')).toHaveText('On Patchwork');
+  await expect(page.locator('#syncChip')).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/guest/);
   if (!isMobile) {
     for (const [k, id] of [
@@ -23,12 +23,12 @@ test('unframed: guest mode, nothing online', async ({ page }) => {
   await openApp(page, '?pw=off');
   await expect(page.locator('body')).toHaveClass(/guest/);
   await expect(page.locator('#playerChip')).toContainText('Guest');
-  await expect(page.locator('#modeChip')).toHaveText('This device only');
+  await expect(page.locator('#syncChip')).toContainText('this device', { ignoreCase: true });
 });
 
 test('direct play, signed in', async ({ page }) => {
   await openApp(page, '?pw=direct');
-  await expect(page.locator('#modeChip')).toHaveText('Direct play');
+  await expect(page.locator('#playerChip')).toContainText('@pixelfox');
 });
 
 test('command palette: Ctrl+K, filter, Enter runs', async ({ page, isMobile }) => {
