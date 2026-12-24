@@ -2100,13 +2100,11 @@ body.guest .member-only {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  display: grid;
-  justify-items: center;
-  font-size: 10px;
-  line-height: 12px;
-  font-weight: 900;
-  color: var(--yellow);
+  line-height: 0;
   filter: drop-shadow(0 0 6px rgba(255, 212, 0, 0.45));
+}
+.radar .eyes {
+  transition: transform 0.12s ease-out;
 }
 .friends {
   display: grid;

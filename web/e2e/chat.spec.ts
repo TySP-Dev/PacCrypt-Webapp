@@ -133,6 +133,14 @@ test.describe('Secure Chat Share', () => {
     // The beam comes round and decrypts the name.
     await expect(dot.locator('b')).toHaveText('@ghostbyte', { timeout: 15_000 });
 
+    // The skull's eyes follow the pointer.
+    const eyes = () => page.locator('.radar .eyes').evaluate((e) => (e as SVGElement).style.transform);
+    const box = (await page.locator('.radar .me').boundingBox())!;
+    await page.mouse.move(box.x - 90, box.y - 90);
+    await expect.poll(eyes).toBe('translate(-1px, 0px)');
+    await page.mouse.move(box.x + 140, box.y + 140);
+    await expect.poll(eyes).toBe('translate(1px, 1px)');
+
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(dot.locator('b')).toBeVisible();
     const held = await spot();

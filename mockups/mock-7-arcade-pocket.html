@@ -365,7 +365,7 @@
   .blip.away{--c:var(--dim) !important}
   .blip.on .keyed{background:var(--c);color:#05060f}
   .blip b{position:absolute;padding:0 3px;border-radius:4px;background:rgba(5,6,15,0.8);font-size:10px;line-height:14px;font-weight:800;color:var(--c);white-space:nowrap}
-  .radar .me{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;font-size:10px;line-height:12px;font-weight:900;color:var(--yellow);filter:drop-shadow(0 0 6px rgba(255,212,0,0.45))}
+  .radar .me{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);line-height:0;filter:drop-shadow(0 0 6px rgba(255,212,0,.45))}.radar .eyes{transition:transform .12s ease-out}
     .friends{display:grid;gap:8px;flex:1;min-width:220px}
   .friend{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:2px solid var(--line);background:#070a22;font-size:12.5px;font-weight:700;text-align:left;transition:.15s}
   .friend.on{border-color:var(--magenta);box-shadow:0 0 12px rgba(255,62,165,.3)}
@@ -973,7 +973,7 @@
               <div class="radar" data-rui="Radar" role="img" aria-label="Radar: @nullbyte and @salted_hash online, @ciphermonk away">
                 <svg class="dial" viewBox="-120 -120 240 240"><text y="-104" transform="rotate(0)">P</text><text y="-104" transform="rotate(15)">A</text><text y="-104" transform="rotate(30)">C</text><text y="-104" transform="rotate(45)">C</text><text y="-104" transform="rotate(60)">R</text><text y="-104" transform="rotate(75)">Y</text><text y="-104" transform="rotate(90)">P</text><text y="-104" transform="rotate(105)">T</text><text y="-104" transform="rotate(120)">0</text><text y="-104" transform="rotate(135)">1</text><text y="-104" transform="rotate(150)">2</text><text y="-104" transform="rotate(165)">3</text><text y="-104" transform="rotate(180)">4</text><text y="-104" transform="rotate(195)">5</text><text y="-104" transform="rotate(210)">6</text><text y="-104" transform="rotate(225)">7</text><text y="-104" transform="rotate(240)">8</text><text y="-104" transform="rotate(255)">9</text><text y="-104" transform="rotate(270)">A</text><text y="-104" transform="rotate(285)">B</text><text y="-104" transform="rotate(300)">C</text><text y="-104" transform="rotate(315)">D</text><text y="-104" transform="rotate(330)">E</text><text y="-104" transform="rotate(345)">F</text></svg>
                 <div class="scope"><div class="sweep"></div></div>
-                <span class="me"><svg width="34" height="34"><use href="#i-logo"/></svg>YOU</span>
+                <span class="me"><svg viewBox="-1 0 17 17" width="51" height="51" shape-rendering="crispEdges"><path fill="#ffd400" d="M4 0h7v1h-7zM3 1h9v1h-9zM2 2h3v1h-3zM10 2h3v1h-3zM2 3h2v1h-2zM11 3h2v1h-2zM2 4h2v1h-2zM11 4h2v1h-2zM1 5h13v1h-13zM0 6h15v1h-15zM0 7h15v1h-15zM0 8h3v1h-3zM6 8h3v1h-3zM12 8h3v1h-3zM0 9h3v1h-3zM6 9h3v1h-3zM12 9h3v1h-3zM0 10h4v1h-4zM5 10h5v1h-5zM11 10h4v1h-4zM0 11h3v1h-3zM6 11h3v1h-3zM12 11h3v1h-3zM0 12h7v1h-7zM8 12h7v1h-7zM1 13h13v1h-13zM2 14h11v1h-11zM2 15h2v1h-2zM5 15h2v1h-2zM8 15h2v1h-2zM11 15h2v1h-2zM2 16h2v1h-2zM5 16h2v1h-2zM8 16h2v1h-2zM11 16h2v1h-2z"/><path class="eyes" fill="#ff3ea5" d="M4 8h1v1h-1zM10 8h1v1h-1z"/></svg></span>
                 <span class="echo" style="--c:#ff9a3c"></span><span class="blip on" style="--c:#ff9a3c"><i></i><span class="keyed">🔐</span><b>@nullbyte</b></span>
                 <span class="echo" style="--c:#22f3ff"></span><span class="blip" style="--c:#22f3ff"><i></i><span class="keyed">🔒</span><b>@salted_hash</b></span>
                 <span class="echo" style="--c:#ff3ea5"></span><span class="blip away" style="--c:#ff3ea5"><i></i><span class="keyed">🔑</span><b>@ciphermonk</b></span>
@@ -2005,6 +2005,7 @@ setInterval(ruiQ,700);
     turn=next%1;R.querySelector('.sweep').style.transform=`rotate(${turn*360}deg)`;if(!still)requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+  if(!still)addEventListener('pointermove',e=>{const r=R.getBoundingClientRect(),n=d=>Math.max(-1,Math.min(1,d/60));R.querySelector('.eyes').style.transform=`translate(${n(e.clientX-r.left-r.width/2)}px,${(n(e.clientY-r.top-r.height/2)+1)/2}px)`});
 }
 
 /* ===== Pixel icons: every pictograph in the mock is drawn with PacCrypt's own art (web/src/components/pix-art.ts) ===== */

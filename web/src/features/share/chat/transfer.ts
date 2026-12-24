@@ -120,10 +120,8 @@ export async function sendLive(
     ],
   }));
   await sendLines(offer.lines);
-  // A nudge outside chat; ignored if invites are refused.
-  void pw((s) => s.invites.send(peer, { app: 'paccrypt', t: 'pcf1', name: file.name.slice(0, 80) })).catch(
-    () => {},
-  );
+  // A nudge outside chat; ignored if invites are refused. Patchwork can read it, so no file name.
+  void pw((s) => s.invites.send(peer, { app: 'paccrypt', t: 'pcf1' })).catch(() => {});
 
   let next = 0;
   let acked = -1;

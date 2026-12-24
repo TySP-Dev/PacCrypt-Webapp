@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Pix } from '../../../components/Pix';
 import type { PixName } from '../../../components/pix-art';
+import { SKULL } from '../../../app/Sprite';
 import { useReducedMotion } from '../../../theme/motion';
 import { drift, place, swept, TURN, type Body } from './radar';
 
@@ -45,6 +46,7 @@ function decrypting(name: string, since: number) {
 export function Radar({ friends }: { friends: RadarFriend[] }) {
   const reduce = useReducedMotion();
   const root = useRef<HTMLDivElement>(null);
+  const eyes = useRef<SVGPathElement>(null);
   const bodies = useRef(new Map<string, Body>());
   const shown = [...friends].sort((a, b) => Number(b.on) - Number(a.on)).slice(0, MAX);
   const crew = shown
@@ -82,7 +84,7 @@ export function Radar({ friends }: { friends: RadarFriend[] }) {
 
     const paint = () => {
       // Names keep clear of each other and the logo, and of the other friends when there is room.
-      const taken: Box[] = [{ x: 0, y: 0, w: 17, h: 24 }];
+      const taken: Box[] = [{ x: 0, y: 0, w: 24, h: 26 }];
       const tags: Box[] = dots.map((d) => ({ x: d.body.x, y: d.body.y, w: 11, h: 11 }));
       // The latest name found gets its space first; one that would cover it waits.
       for (const d of [...dots].sort((a, b) => a.body.since - b.body.since)) {
@@ -154,6 +156,26 @@ export function Radar({ friends }: { friends: RadarFriend[] }) {
     return () => cancelAnimationFrame(frame);
   }, [crew, reduce]);
 
+  // The skull watches the pointer: its pupils slide one pixel either way inside the sockets.
+  useEffect(() => {
+    const el = eyes.current;
+    if (!el || reduce) return;
+    const look = (e: PointerEvent) => {
+      const r = el.ownerSVGElement!.getBoundingClientRect();
+      const near = (d: number) => Math.max(-1, Math.min(1, d / 60));
+      const x = near(e.clientX - r.left - r.width / 2);
+      const y = (near(e.clientY - r.top - r.height / 2) + 1) / 2;
+      el.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
+    };
+    window.addEventListener('pointermove', look);
+    window.addEventListener('pointerdown', look);
+    return () => {
+      window.removeEventListener('pointermove', look);
+      window.removeEventListener('pointerdown', look);
+      el.style.transform = '';
+    };
+  }, [reduce]);
+
   const label = friends.length
     ? `Radar: ${friends.map((f) => `@${f.u} ${f.on ? 'online' : 'away'}`).join(', ')}`
     : 'Radar: no friends to show';
@@ -170,10 +192,10 @@ export function Radar({ friends }: { friends: RadarFriend[] }) {
         <div className="sweep" />
       </div>
       <span className="me">
-        <svg width="34" height="34">
-          <use href="#i-logo" />
+        <svg viewBox="-1 0 17 17" width="51" height="51" shapeRendering="crispEdges">
+          <path d={SKULL} fill="var(--yellow)" />
+          <path className="eyes" ref={eyes} d="M4 8h1v1h-1zM10 8h1v1h-1z" fill="var(--magenta)" />
         </svg>
-        YOU
       </span>
       {shown.map((f) => (
         <span key={`echo-${f.u}`} className="echo" data-u={f.u} style={{ ['--c' as string]: f.color }} />
