@@ -10,7 +10,7 @@ import { FACES } from '../components/pix-art';
 import { useSync } from '../state/sync';
 import { version } from '../../package.json';
 
-/** The release version, e.g. "v1.0.0 beta". */
+/** The release version, e.g. "v1.0.0", or "v1.1.0 beta" for a test build. */
 const VERSION = `v${version.replace('-', ' ')}`;
 
 /** The skull, the name and the version, on every screen with a header. */

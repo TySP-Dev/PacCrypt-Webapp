@@ -13,6 +13,7 @@ import { GeneratorOptions } from '../passwords/GeneratorOptions';
 import { PasswordField, usePasswordField } from '../passwords/PasswordField';
 import { PixelText } from '../../theme/PixelText';
 import { spaced, useCodes } from '../vault/codes';
+import { revokeShare } from './ended';
 import { isExpired, statusOf, useShares } from './active';
 import { attach, codeOnly, minutesText, useAttached, useCodeRelease, type Attached } from './attached';
 import { fmtExpiry, shareBase } from './fragment';
@@ -142,7 +143,8 @@ function PacShareSettings({ entry, onGenerator }: { entry: Attached | null; onGe
         <div className="grow">
           <b>Save passwords to your vault</b>
           <span>
-            Both, in one entry under Logins. &quot;If generated&quot; means when Generate made one of them
+            Both, in one entry under Logins, deleted when the share expires or you revoke it. &quot;If
+            generated&quot; means when Generate made one of them
           </span>
         </div>
         <div className="seg" role="radiogroup" aria-label="Save passwords to your vault">
@@ -536,7 +538,7 @@ function ShareRow({ it, now }: { it: Item; now: number }) {
               className="btn sm danger"
               onHeld={() => {
                 setCode(null);
-                update({ status: 'revoked', releaseCode: null, otpSecret: null });
+                void revokeShare(it);
                 logActivity('share', `Revoked share ${String(it.shareId)}`);
               }}
             >
@@ -591,9 +593,10 @@ export function MyShares() {
         </>
       )}
       <div className="tiny dim" style={{ marginTop: 8 }}>
-        Release or revoke from any of your devices. Revoke only works before you hand the code out. An expiry
-        date can't be changed once a share is sent, so make a new share to give someone more time. If you lose
-        both your passphrase and your recovery code, shares that are still waiting can never be opened.
+        Release or revoke from any of your devices. Revoke only works before you hand the code out. Passwords
+        saved in your vault are deleted when their share expires or is revoked. An expiry date can't be
+        changed once a share is sent, so make a new share to give someone more time. If you lose both your
+        passphrase and your recovery code, shares that are still waiting can never be opened.
       </div>
     </>
   );

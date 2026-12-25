@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, openApp, openTab, settledText, PASS } from './fixtures';
 
 test('framed: shows the signed-in player and switches tabs with keys 1-5', async ({ page, isMobile }) => {
@@ -89,4 +90,10 @@ test('hover tips are themed, reachable by keyboard and never the browser’s own
     await openTab(page, t);
     await expect(page.locator('#root [title]')).toHaveCount(0);
   }
+});
+
+test('the version beside the logo is the one being released', async ({ page }) => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+  await openApp(page);
+  await expect(page.locator('.brand .ver')).toHaveText(`v${version.replace('-', ' ')}`);
 });

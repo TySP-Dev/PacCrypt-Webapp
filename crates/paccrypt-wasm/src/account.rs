@@ -266,6 +266,12 @@ pub fn profile_delete(slot: &str, id: &str, now: f64) -> JsResult<()> {
     with_profile(|p| p.delete_item(slot, id, now as u64))
 }
 
+/// Deletes the saved passwords of PacShares that expired or were revoked. Returns how many.
+#[wasm_bindgen]
+pub fn profile_drop_ended(now: f64) -> JsResult<usize> {
+    with_profile(|p| p.drop_ended_passwords(now as u64))
+}
+
 #[wasm_bindgen]
 pub fn profile_set_field(key: &str, value: JsValue, now: f64) -> JsResult<()> {
     let v: Value = from_js(value)?;

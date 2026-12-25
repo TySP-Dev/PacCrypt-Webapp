@@ -11,8 +11,8 @@ Share secrets that stay locked until **you** say so. Then go raid a vault in **B
 
 </div>
 
-> [!NOTE]
-> **PacCrypt is in beta.** Keep your recovery code and a backup file somewhere safe. New builds and what changed in each are on the [releases page](https://git.tysstech.com/Patchwork_Labs/PacCrypt-Webapp/releases).
+> [!TIP]
+> Keep your recovery code and a backup file somewhere safe: nobody can reset your passphrase for you. What changed in each version is on the [releases page](https://git.tysstech.com/Patchwork_Labs/PacCrypt-Webapp/releases).
 
 ## <img src="art/icons/lock.svg" width="24" alt=""> Why you'll want it
 
@@ -57,7 +57,7 @@ Just need a sign-in code once? Paste the secret into **Quick 2FA code**. It's ne
 
 **PacShare** sends files or a message to anyone, with no account needed to open it. It takes two passwords and a **release code** that only you hold. Changed your mind before handing the code out? Revoke it, and the share stays shut.
 
-Everything about a share is behind one **Settings** button. When it's ready, you see what to send, in order: the link or QR code, the passwords, then the release code. Generated passwords are saved in your vault, so you can look them up later.
+Everything about a share is behind one **Settings** button. When it's ready, you see what to send, in order: the link or QR code, the passwords, then the release code. Generated passwords are saved in your vault while the share lasts, and deleted when it expires or you revoke it.
 
 ![A finished PacShare: the link with its QR code, the two passwords, and the release code to hand out last](art/screenshots/pacshare.webp)
 
@@ -183,7 +183,7 @@ pnpm build && pnpm guard && pnpm zip    # dist/ → guards → ../web.zip for Pa
 pnpm e2e                                # Playwright, phone and desktop, including accessibility
 ```
 
-The Gitea workflow `.gitea/workflows/build-web-zip.yml` runs the same steps, then publishes a `v1.0.0-beta.N` release with `web.zip` and a dev log.
+The Gitea workflow `.gitea/workflows/build-web-zip.yml` runs the same steps, then publishes a release with `web.zip` and a dev log. The version comes from `web/package.json` (keep `Cargo.toml` the same). Raise it to make a new release, or add `-beta` for a test build.
 
 ## Repository layout
 

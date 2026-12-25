@@ -318,7 +318,7 @@ Secure Chat Share (§6) only works between Patchwork players. **PacShare** cover
 3. Output, chosen by size:
    - **PacShare link** for text and small files (≤ ~6 KB after compression and encryption): `https://<slug>.<games domain>/#ps1.<base64url envelope>`. The payload lives in the URL **fragment**, which browsers never send to the server, so Patchwork never sees it. A QR code is offered when the link is short enough.
    - **`.pacshare` file** for anything larger. The sender sends it any way they like: email, a USB stick, cloud storage.
-4. **Saved passwords:** both passwords can be saved as one entry under Logins (`type: 'login'`, `source: 'pacshare'`, with `shareId`, `pickupPassword` and `password`). The setting is *If generated* (the default: when at least one came from **Generate**), *Always* or *Never*. Rust writes the entry together with the share record, so one never exists without the other. The entry can be renamed and deleted, but its passwords can't be edited and it can't be shared. Revoking a share leaves it.
+4. **Saved passwords:** both passwords can be saved as one entry under Logins (`type: 'login'`, `source: 'pacshare'`, with `shareId`, `pickupPassword` and `password`). The setting is *If generated* (the default: when at least one came from **Generate**), *Always* or *Never*. Rust writes the entry together with the share record, so one never exists without the other. The entry can be renamed and deleted, but its passwords can't be edited and it can't be shared. It ends with the share: `drop_ended_passwords` in `account/profile.rs` deletes it once the share has expired (it carries the same `expires`) or was revoked. A revoke does both in one step. An entry that runs out while PacCrypt is closed or locked goes at the next unlock (`web/src/features/share/ended.ts`). Entries of shares that never expire stay until the player deletes them.
    - This means the vault can hold everything but the link or file itself. The vault is encrypted like every slot, and *Never* keeps the old behaviour: the passwords stay in memory until a new share, leaving the tab or a lock.
 5. The finished share takes the form's place and lists what to hand over, in order: the link, QR code or file, then the passwords, then the release code. The passwords should go **over a different channel** than the link.
 
@@ -519,7 +519,7 @@ Candidate crates (RustCrypto first):
      - validate `patchwork.json` as JSON
      - report the bundle size and fail above a budget, starting at 3 MB gzipped
   8. Run `cd web/dist && zip -r ../../web.zip .`. `index.html` must sit at the root of the zip.
-  9. Upload `web.zip` as a workflow artifact. On `main`, publish it as a pre-release `v1.0.0-beta.N`, where N is the run number and the rest is the version in `web/package.json`. On tags such as `v1.0.0`, attach it to a full Gitea release. Release notes are a dev log made from the commit messages by `web/scripts/release-notes.mjs`, so write those for readers.
+  9. Upload `web.zip` as a workflow artifact. On `main`, publish it as a release named after the version in `web/package.json`: `1.0.0` becomes the full release `v1.0.0`, once, and `1.1.0-beta` becomes a pre-release `v1.1.0-beta.N` for every push, where N is the run number. Without a new version, nothing is published. Release notes are a dev log made from the commit messages by `web/scripts/release-notes.mjs`, so write those for readers.
 - **Upload:** upload `web.zip` manually through Patchwork Dev Login.
 
 ## 11. Risks and open questions
@@ -531,7 +531,7 @@ Candidate crates (RustCrypto first):
   - a hand-off through a `pw.saves` slot
 - **Clipboard access is flagged:** it is needed for copying codes and passwords. Explain it in the review note.
 - **Save limits:** the default is 3 slots × 1 MB and 30 writes per minute. Ask a dev for **8 slots × 2 MB** (§5.4). Use compact serialisation (CBOR + compression before encryption).
-- **Profile key strength:** the account fields are public, so the passphrase or PIN is the real secret against a Patchwork-side leak. Enforce a strength meter, Argon2id with 64 MiB (test it on low-end phones in WASM), and a PIN attempt limit.
+- **Profile key strength:** the account fields are public, so the passphrase or PIN is the real secret against a Patchwork-side leak. Enforce a strength meter, Argon2id with 64 MiB (a browser slowed down about 15 times unlocks in 3.4 s), and a PIN attempt limit.
 - **Account deletion and transfer:** if the Patchwork account is deleted, its saves go with it. The encrypted `.pacbackup` and the recovery code are the only way out, so onboarding must push users to make them.
 - **E2EE in Patchwork chat:**
   - Confirm with Patchwork that encrypted payloads in DMs are allowed, since moderators can't read them, and that the social features (`friends`, `dm`, `invites`, `multiplayer`) will be turned on for PacCrypt.

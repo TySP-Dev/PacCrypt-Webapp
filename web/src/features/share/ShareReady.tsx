@@ -1,5 +1,5 @@
 import type { QrMatrix, ShareCreated } from '../../crypto/types';
-import { reveal } from '../../account/profile';
+import { reveal, useProfile } from '../../account/profile';
 import { fmtBytes, saveBlob } from '../../app/download';
 import { Pix } from '../../components/Pix';
 import { SecretRow, ValueRow } from '../../components/SecretRow';
@@ -31,6 +31,9 @@ export const untilText = (expires: number, soon: boolean) =>
 export function ShareReady({ made, onDone }: { made: MadeShare; onDone: () => void }) {
   const go = useNav((s) => s.go);
   const file = `${made.shareId}.pacshare`;
+  // The entry goes when the share expires or is revoked, or the player deletes it.
+  const entry = useProfile((s) => s.items.vault.find((i) => i.id === made.savedId));
+  const ends = Number(entry?.expires ?? 0);
   return (
     <div id="psMade" className="ready">
       <ReadyHead title="Your share is ready">
@@ -91,10 +94,11 @@ export function ShareReady({ made, onDone }: { made: MadeShare; onDone: () => vo
             ))}
           </div>
         )}
-        {made.savedId ? (
+        {entry ? (
           <div className="row between wrap savednote" id="psSaved">
             <span className="small">
               <Pix id="check" /> Saved in your vault, under Logins
+              {ends > 0 && ` until ${fmtExpiry(ends)}`}
             </span>
             <button className="btn sm ghost" onClick={() => go('vault', made.savedId, 'logins')}>
               View in vault
@@ -102,9 +106,11 @@ export function ShareReady({ made, onDone }: { made: MadeShare; onDone: () => vo
           </div>
         ) : (
           <p className="tiny dim">
-            {made.kept.length > 0
-              ? "Copy the generated passwords now. They aren't saved, and the share can't be opened without them."
-              : "The share can't be opened without the two passwords you typed, and they aren't saved."}
+            {made.savedId
+              ? 'The passwords saved for this share were deleted from your vault.'
+              : made.kept.length > 0
+                ? "Copy the generated passwords now. They aren't saved, and the share can't be opened without them."
+                : "The share can't be opened without the two passwords you typed, and they aren't saved."}
           </p>
         )}
       </section>

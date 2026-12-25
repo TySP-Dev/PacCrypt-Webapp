@@ -7,13 +7,12 @@ import { describeError } from '../../crypto/rpc';
 import { PasswordField, usePasswordField } from '../passwords/PasswordField';
 import { GeneratorOptions } from '../passwords/GeneratorOptions';
 import { colorFor } from './codes';
+import { isSharePair, pairEnds } from '../share/ended';
+import { fmtExpiry } from '../share/fragment';
 import { ImportFile } from './ImportFile';
 import { clearOpen, peekOpen } from './open';
 import { ShareItem } from './ShareItem';
 import { hasPendingPassword, takePendingPassword } from './pending';
-
-/** An entry PacShare made: the pickup and encryption passwords of one share. */
-const isSharePair = (i: Item | null) => !!i?.pickupPassword;
 
 function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) {
   const name = useRef<HTMLInputElement | null>(null);
@@ -35,7 +34,7 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
         ...(item ? { id: item.id, created: item.created } : {}),
         type: 'login',
         name: n.slice(0, 80),
-        ...(pair ? { shareId: item!.shareId, pickupPassword: { $keep: true } } : {}),
+        ...(pair ? { shareId: item!.shareId, expires: item!.expires, pickupPassword: { $keep: true } } : {}),
         username: (user.current?.value ?? '').slice(0, 200),
         url: (url.current?.value ?? '').slice(0, 300),
         // Leave the stored password alone unless a new one was typed.
@@ -138,11 +137,17 @@ export const LoginRow = memo(function LoginRow({ it, onEdit }: { it: Item; onEdi
   const [sharing, setSharing] = useState(false);
   const n = String(it.name ?? 'Login');
   const pair = isSharePair(it);
+  const ends = useProfile((s) => (pair ? pairEnds(it, s.items.vault) : 0));
   const about = [
     String(it.url ?? '')
       .replace(/^https?:\/\/(www\.)?/, '')
       .split(/[/?#]/)[0],
-    pair ? 'the two passwords of a share' : it.source === 'generator' && 'from the password generator',
+    pair
+      ? // The date comes first: a phone cuts off the end of this line.
+        ends
+        ? `deleted on ${fmtExpiry(ends)} · passwords of a share`
+        : 'passwords of a share · never expires'
+      : it.source === 'generator' && 'from the password generator',
     it.note && 'note attached',
   ].filter((x) => x && x !== n);
   return (

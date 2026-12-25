@@ -105,6 +105,7 @@ export const handlers = {
   profilePut: (_: Ctx, slot: string, item: Record<string, unknown>, now: number) =>
     wasm.profile_put(slot, item, now),
   profileDelete: (_: Ctx, slot: string, id: string, now: number) => wasm.profile_delete(slot, id, now),
+  profileDropEnded: (_: Ctx, now: number) => wasm.profile_drop_ended(now),
   profileSetField: (_: Ctx, key: string, value: unknown, now: number) =>
     wasm.profile_set_field(key, value, now),
   profileReveal: (_: Ctx, slot: string, id: string, field: string) => wasm.profile_reveal(slot, id, field),

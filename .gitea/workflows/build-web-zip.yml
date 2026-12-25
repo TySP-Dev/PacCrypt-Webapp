@@ -1,13 +1,12 @@
 # Builds web.zip for Patchwork Dev Login (PLAN §10).
-# Pushes to main publish a pre-release, v<version>.<run number> (v1.0.0-beta.7), with web.zip. The
-# version comes from web/package.json. Tags such as v1.0.0 publish a full release. Manual runs only
-# upload the artifact, and pull requests run the checks only.
+# Pushes to main publish a release with web.zip. The version comes from web/package.json: 1.0.0 becomes
+# the full release v1.0.0, once; 1.1.0-beta becomes a pre-release for every push, v1.1.0-beta.<run>.
+# Manual runs only upload the artifact, and pull requests run the checks only.
 name: build-web-zip
 
 on:
   push:
     branches: [main]
-    tags: ['v*', '!v*-beta.*'] # beta tags are made by this workflow
   pull_request:
   workflow_dispatch:
 
@@ -147,34 +146,36 @@ jobs:
           name: web
           path: web/dist/
 
-      - name: Work out the beta version
+      - name: Work out the version
         id: version
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           version=$(node -p "require('./web/package.json').version")
-          case "$version" in *-beta) ;; *) echo "web/package.json must be x.y.z-beta on main, not $version"; exit 1 ;; esac
-          echo "tag=v$version.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          case "$version" in
+            *-beta) tag="v$version.${{ github.run_number }}" prerelease=true ;;
+            *-*) echo "web/package.json must be x.y.z or x.y.z-beta, not $version"; exit 1 ;;
+            *) tag="v$version" prerelease=false ;;
+          esac
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            echo "::warning::$tag is already released, so nothing was published. Raise the version in web/package.json and Cargo.toml to release this build."
+            exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
       - name: Write the dev log
-        if: github.event_name == 'push'
+        if: steps.version.outputs.tag != ''
         run: |
-          node web/scripts/release-notes.mjs "${{ steps.version.outputs.tag || github.ref_name }}" "${{ github.server_url }}/${{ github.repository }}" > release-notes.md
+          node web/scripts/release-notes.mjs "${{ steps.version.outputs.tag }}" "${{ github.server_url }}/${{ github.repository }}" > release-notes.md
           cat release-notes.md
 
-      - name: Publish build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Publish release
+        if: steps.version.outputs.tag != ''
         uses: akkuman/gitea-release-action@v1
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: PacCrypt ${{ steps.version.outputs.tag }}
           body_path: release-notes.md
           target_commitish: ${{ github.sha }}
-          prerelease: true
-          files: web.zip
-
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: akkuman/gitea-release-action@v1
-        with:
-          body_path: release-notes.md
+          prerelease: ${{ steps.version.outputs.prerelease }}
           files: web.zip

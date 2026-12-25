@@ -1,7 +1,7 @@
 {
   "name": "paccrypt-web",
   "private": true,
-  "version": "1.0.0-beta",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "wasm": "wasm-pack build ../crates/paccrypt-wasm --release --target web --out-dir ../../web/src/crypto/pkg",

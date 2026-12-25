@@ -14,7 +14,7 @@ PacCrypt has password and secret inputs in eight places:
 |---|---|
 | Lock screen (create, unlock, recovery) | The player's **PacCrypt passphrase**. It derives the key (Argon2id) that encrypts their profile. |
 | Encrypt / Decrypt and Files | The password that encrypts **this text or file**. |
-| Share → PacShare | The **pickup and encryption passwords** of a share. **Generate** fills them with random ones and shows them. Generated ones are also saved in the player's own encrypted vault, unless they turn that off in Settings. |
+| Share → PacShare | The **pickup and encryption passwords** of a share. **Generate** fills them with random ones and shows them. Generated ones are also saved in the player's own encrypted vault, unless they turn that off in Settings, and deleted again when the share expires or is revoked. |
 | Share → Open | The same two passwords, typed by the recipient. |
 | Vault → Logins | An entry in the player's own **password vault**, stored encrypted. **Generate** fills it with a random password and shows it. |
 | Vault → Wi-Fi | The password of a **Wi-Fi network** the player saves, stored encrypted. PacCrypt never connects to a network. It only shows a QR code that a phone can scan. |

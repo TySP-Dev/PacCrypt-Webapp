@@ -1,6 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { expect, openApp, openTab, PASS, test } from './fixtures';
-import { chooseFiles, dumpStorage, lock, pane, shareSettings, synced, unlock, watchErrors } from './helpers';
+import {
+  addLogin,
+  chooseFiles,
+  dumpStorage,
+  hold,
+  lock,
+  pane,
+  shareSettings,
+  synced,
+  unlock,
+  watchErrors,
+} from './helpers';
 import type { Page } from '@playwright/test';
 
 const file = (name: string, text: string) => ({ name, mimeType: '', buffer: Buffer.from(text) });
@@ -175,6 +186,59 @@ test('generated passwords are saved as one login, and they open the share', asyn
   await page.locator('#pkEnc').fill('encrypt-pass-22');
   await page.locator('#pkDecrypt').click();
   await expect(page.locator('#pkText')).toHaveText('from the vault');
+});
+
+test('saved passwords are deleted when the share is revoked, and nothing else is', async ({ page }) => {
+  await openApp(page);
+  await addLogin(page, 'itch.io', 'fox', 'pw-pw-pw-1');
+  await openTab(page, 'share');
+  await shareSettings(page, { kind: 'Text', release: true });
+  await keep(page, 'Always');
+  await page.locator('#psText').fill('one');
+  await typed(page);
+  await build(page);
+  await expect(page.locator('#psSaved')).toContainText(/until \d{4}-\d\d-\d\d/);
+  await pane(page, 'logins');
+  const pairs = page.locator('#logins li', { hasText: 'PacShare' });
+  await expect(pairs).toContainText(/deleted on \d{4}-\d\d-\d\d/);
+  await openTab(page, 'share');
+  await hold(page, page.locator('#shares').getByRole('button', { name: 'Revoke' }));
+  await expect(page.locator('#pastBtn')).toBeVisible();
+  await pane(page, 'logins');
+  await expect(page.locator('#logins li')).toHaveCount(1);
+  await expect(page.locator('#logins li')).toContainText('itch.io');
+  // Gone for good, not just from this screen.
+  await synced(page);
+  await lock(page);
+  await unlock(page, PASS);
+  await pane(page, 'logins');
+  await expect(page.locator('#logins li')).toHaveCount(1);
+});
+
+test('saved passwords are deleted once the share expires, also after a rename', async ({ page }) => {
+  await page.clock.install();
+  await openApp(page);
+  await openTab(page, 'share');
+  await shareSettings(page, { kind: 'Text', release: false });
+  await keep(page, 'Always');
+  await page.locator('#psText').fill('one');
+  await typed(page);
+  await build(page);
+  await pane(page, 'logins');
+  await page.getByRole('button', { name: /^Edit PacShare/ }).click();
+  await page.locator('#loginName').fill('For Ghost Byte');
+  await page.locator('#loginSave').click();
+  await expect(page.locator('#logins li')).toContainText('For Ghost Byte');
+  await synced(page);
+  await page.clock.fastForward(6 * 86_400_000);
+  await unlock(page, PASS);
+  await pane(page, 'logins');
+  await expect(page.locator('#logins li')).toHaveCount(1);
+  await synced(page);
+  await page.clock.fastForward(2 * 86_400_000);
+  await unlock(page, PASS);
+  await pane(page, 'logins');
+  await expect(page.locator('#s-vault')).toContainText('No logins yet');
 });
 
 test('the setting decides whether passwords are saved, and is remembered', async ({ page }) => {

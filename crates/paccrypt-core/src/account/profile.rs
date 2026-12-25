@@ -289,6 +289,33 @@ impl Profile {
         Ok(())
     }
 
+    /// Deletes the saved passwords of every PacShare that has ended: past its expiry date, or
+    /// revoked. They open nothing any more. Returns how many entries went.
+    pub fn drop_ended_passwords(&mut self, now: u64) -> Result<usize> {
+        let items = self.docs["vault"]["items"].as_object().unwrap();
+        let live = |v: &Value| !v.get("deleted").and_then(Value::as_bool).unwrap_or(false);
+        let past = |v: &Value| (1..=now).contains(&v["expires"].as_u64().unwrap_or(0));
+        let ended: Vec<String> = items
+            .iter()
+            .filter(|(_, v)| live(v) && v["type"] == "login" && v["pickupPassword"].is_string())
+            .filter(|(_, v)| {
+                // The share decides too: it is what gets revoked, and entries made before 1.0
+                // have no date of their own.
+                let share = v["shareId"].as_str().and_then(|id| {
+                    items
+                        .values()
+                        .find(|s| live(s) && s["type"] == "share" && s["shareId"] == id)
+                });
+                past(v) || share.is_some_and(|s| s["status"] == "revoked" || past(s))
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in &ended {
+            self.delete_item("vault", id, now)?;
+        }
+        Ok(ended.len())
+    }
+
     pub fn set_field(&mut self, key: &str, value: Value, now: u64) -> Result<()> {
         if key.is_empty() || key.len() > 64 {
             return Err(Error::invalid("bad field name"));
@@ -420,6 +447,37 @@ mod tests {
             p.reveal("vault", &id, "pickupPassword").unwrap().as_str(),
             "pick-pw"
         );
+    }
+
+    #[test]
+    fn a_shares_passwords_go_when_it_ends_and_nothing_else_does() {
+        let (mut p, _) = new_profile("A");
+        let mut put = |v: Value| p.put_item("vault", v, 10).unwrap();
+        let share = |id: &str, status: &str, expires: u64| json!({"type": "share", "shareId": id, "status": status, "expires": expires});
+        let pair = |id: &str, expires: Value| json!({"type": "login", "shareId": id, "expires": expires, "password": "enc-pw", "pickupPassword": "pick-pw"});
+        put(share("PS-LIVE", "waiting", 100));
+        put(share("PS-GONE", "revoked", 0));
+        put(share("PS-OLD", "released", 50));
+        let live = put(pair("PS-LIVE", json!(100)));
+        let forever = put(pair("PS-NONE", json!(0)));
+        let revoked = put(pair("PS-GONE", json!(0)));
+        // Saved before entries had a date: the share's own date counts.
+        let undated = put(pair("PS-OLD", Value::Null));
+        // An ordinary login is never touched, whatever its fields say.
+        let login = put(json!({"type": "login", "shareId": "PS-GONE", "expires": 1, "password": "mine"}));
+
+        assert_eq!(p.drop_ended_passwords(49).unwrap(), 1);
+        assert!(p.item("vault", &revoked).is_err());
+        assert_eq!(p.drop_ended_passwords(50).unwrap(), 1);
+        assert!(p.item("vault", &undated).is_err());
+        assert_eq!(p.drop_ended_passwords(99).unwrap(), 0);
+        assert!(p.item("vault", &live).is_ok());
+        assert_eq!(p.drop_ended_passwords(100).unwrap(), 1);
+        for id in [&forever, &login] {
+            assert!(p.item("vault", id).is_ok());
+        }
+        let left = p.export_docs().to_string();
+        assert_eq!(left.matches("pick-pw").count(), 1);
     }
 
     #[test]

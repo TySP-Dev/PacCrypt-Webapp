@@ -1,6 +1,6 @@
 // Prints a release's dev log in Markdown, built from the commit messages. Needs the full history.
-//   node web/scripts/release-notes.mjs v1.0.0-beta.8 https://git.example/owner/repo
-// A beta lists what changed since the release before it; a full release, since the last full one.
+//   node web/scripts/release-notes.mjs v1.0.1 https://git.example/owner/repo
+// It lists what changed since the release before it.
 import { execFileSync } from 'node:child_process';
 
 const [tag, repo] = process.argv.slice(2);
@@ -8,14 +8,9 @@ if (!tag || !repo) throw new Error('usage: release-notes.mjs <tag> <repo url>');
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 
 const head = git('rev-parse', 'HEAD');
-const beta = (t) => /-beta\.\d+$/.test(t);
-const releases = git('tag', '--merged', 'HEAD', '--sort=-creatordate', '--list', 'v[0-9]*')
+const previous = git('tag', '--merged', 'HEAD', '--sort=-creatordate', '--list', 'v[0-9]*')
   .split('\n')
-  .filter((t) => t && t !== tag);
-const lastFull = releases.find((t) => !beta(t));
-const previous = beta(tag) ? releases[0] : lastFull;
-// Before the first full release, the log starts where the rewrite did: the commit that added PLAN.md.
-const start = lastFull ?? git('log', '--diff-filter=A', '--format=%H', '--', 'PLAN.md').split('\n').at(-1);
+  .find((t) => t && t !== tag);
 
 /** Joins wrapped lines, so a paragraph or bullet is one line, and drops trailers. */
 function tidy(body) {
@@ -46,7 +41,7 @@ function log(from) {
     );
 }
 
-const changes = log(previous ?? start);
+const changes = log(previous);
 const parts = [
   `## What's new${previous ? ` since ${previous}` : ''}`,
   changes.length ? changes.join('\n\n') : 'No changes to the app.',

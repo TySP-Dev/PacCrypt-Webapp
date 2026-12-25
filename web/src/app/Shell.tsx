@@ -1,3 +1,4 @@
+import { startTidy } from '../features/share/ended';
 import { startCodes } from '../features/vault/codes';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo } from 'react';
 import { useNav, type Tab } from '../state/nav';
@@ -41,6 +42,7 @@ export function Shell() {
   const focus = useNav((s) => s.focus);
   useShortcuts();
   useEffect(startCodes, []);
+  useEffect(startTidy, []);
   useEffect(preload, []);
 
   // A new tab starts at the top, at once. A requested card is scrolled to when it has rendered.

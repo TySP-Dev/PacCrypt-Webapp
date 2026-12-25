@@ -160,6 +160,8 @@ fn create(data: &[u8], o: &CreateOpts, mem_mib: u32, link_max: u32, now: f64) ->
             "username": "",
             "url": "",
             "note": "",
+            // The entry ends with the share (Profile::drop_ended_passwords).
+            "expires": o.expires as u64,
             "pickupPassword": o.pickup_password,
             "password": o.encryption_password,
         })
