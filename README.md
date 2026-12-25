@@ -55,11 +55,15 @@ Just need a sign-in code once? Paste the secret into **Quick 2FA code**. It's ne
 
 ### Share it, and keep the last key
 
-**PacShare** sends a file or message to anyone, with no account needed to open it. It takes two passwords and a **release code** that only you hold. Changed your mind before handing the code out? Revoke it, and the share stays shut.
+**PacShare** sends files or a message to anyone, with no account needed to open it. It takes two passwords and a **release code** that only you hold. Changed your mind before handing the code out? Revoke it, and the share stays shut.
 
-Everything about a share is behind one **Settings** button. When it's ready, you see what to send, in order: the link or QR code, the passwords, then the release code.
+Everything about a share is behind one **Settings** button. When it's ready, you see what to send, in order: the link or QR code, the passwords, then the release code. Generated passwords are saved in your vault, so you can look them up later.
 
 ![A finished PacShare: the link with its QR code, the two passwords, and the release code to hand out last](art/screenshots/pacshare.webp)
+
+Whoever you send it to opens it in their browser, step by step. Several files arrive as a list, ready to save.
+
+![The pickup page, with three opened files ready to save](art/screenshots/pickup.webp)
 
 ### Lend a login, not your notebook
 
@@ -124,7 +128,7 @@ Psst: try poking the skull. Five times.
 | **Encrypt** | Text and files with AES-GCM, XChaCha20-Poly1305, AES-CBC + HMAC or RSA-4096 hybrid. |
 | **Vault** | Authenticator codes (TOTP, with QR codes) with starred favourites, logins, Wi-Fi networks with a QR code to join, secure notes, RSA keys, one search for all of them, and import from other password managers |
 | **Sharing from the vault** | Logins, Wi-Fi networks and time-limited 2FA codes, through encrypted chat or PacShare |
-| **PacShare** | A link, a QR code or a `.pacshare` file, two passwords, a release code, and an optional authenticator code |
+| **PacShare** | One or many files, or a message, as a link, a QR code or a `.pacshare` file, with two passwords, a release code, and an optional authenticator code |
 | **Secure Chat Share** | Encrypted messages, small files in chat, live transfers for big ones, and `.pacmsg` packages for later |
 | **Passwords** | A generator with a strength estimate and synced settings, in Tools, in the login and Wi-Fi forms and in a share's password boxes |
 | **Quick 2FA code** | A code from a pasted secret or `otpauth://` link, without saving it |

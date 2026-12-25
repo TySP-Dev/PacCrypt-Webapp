@@ -88,6 +88,9 @@ fn text(m: &Map<String, Value>, k: &str) -> String {
 impl Shared {
     /// Copies a saved login or Wi-Fi network. IDs, dates and anything else stay behind.
     pub fn from_vault(m: &Map<String, Value>) -> Result<Self> {
+        if !text(m, "pickupPassword").is_empty() {
+            return Err(Error::invalid("a share's passwords can't be shared this way"));
+        }
         let s = match text(m, "type").as_str() {
             "login" => Shared::Login {
                 name: text(m, "name"),
@@ -411,6 +414,8 @@ mod tests {
 
     #[test]
     fn other_entries_stay_home() {
+        let pair = map(json!({"type": "login", "name": "x", "password": "a", "pickupPassword": "b"}));
+        assert!(Shared::from_vault(&pair).is_err());
         for t in ["totp", "note", "rsa", "identity", "share", ""] {
             assert!(Shared::from_vault(&map(json!({"type": t, "name": "x"}))).is_err());
         }

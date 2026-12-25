@@ -3,12 +3,13 @@ import { FillButton } from '../passwords/FillButton';
 import { withProgress } from '../../crypto/client';
 import { describeError } from '../../crypto/rpc';
 import type { AlgId, FileResult } from '../../crypto/types';
-import { fmtBytes, pickFiles, saveBlob } from '../../app/download';
+import { saveBlob } from '../../app/download';
 import { recordEncrypt } from '../../app/rewards';
 import { logActivity } from '../../account/profile';
 import { useSettings } from '../../state/settings';
 import { Pix } from '../../components/Pix';
-import type { IconName } from '../../components/Pix';
+import { FileDrop } from '../../components/FileDrop';
+import { FileRow } from '../../components/FileRow';
 
 interface Job {
   id: number;
@@ -18,15 +19,6 @@ interface Job {
   result?: FileResult;
   error?: string;
 }
-
-const ICON = (n: string): IconName =>
-  /\.(png|jpe?g|gif|webp)$/i.test(n)
-    ? 'image'
-    : /\.(ogg|mp3|wav|flac)$/i.test(n)
-      ? 'music'
-      : /\.(zip|7z|tar|gz)$/i.test(n)
-        ? 'zip'
-        : 'doc';
 
 let nextId = 1;
 
@@ -127,46 +119,42 @@ export function FileTool() {
           </div>
         </div>
       )}
-      <button
-        className="drop"
+      <FileDrop
         id="fileDrop"
-        style={{ width: '100%' }}
-        onClick={() => void pickFiles().then(add)}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          add(Array.from(e.dataTransfer.files));
-        }}
-      >
-        <div className="e">
-          <Pix id="files" size={24} />
-        </div>
-        <b>Drop files here or choose them</b>
-        <div className="tiny">Encrypted on this device. Nothing is uploaded.</div>
-      </button>
+        icon="files"
+        title={jobs.length ? 'Add more files' : 'Drop files here or choose them'}
+        hint="Encrypted on this device. Nothing is uploaded."
+        slim={jobs.length > 0}
+        onFiles={add}
+      />
       {jobs.length > 0 && (
-        <ul className="list files" id="fileJobs" style={{ marginTop: 10 }}>
+        <ul className="list files" id="fileJobs">
           {jobs.map((j) => (
-            <li key={j.id} data-file={j.file.name}>
-              <span className="ic">
-                <Pix id={ICON(j.file.name)} size={24} />
-              </span>
-              <div className="grow">
-                <div className="n">
-                  {j.result ? j.result.name : j.file.name}{' '}
-                  <span className="tiny dim">· {fmtBytes(j.result?.blob.size ?? j.file.size)}</span>
-                </div>
-                <div className="prog">
-                  <i style={{ width: `${Math.round(j.progress * 100)}%` }} />
-                </div>
-                {j.error && (
-                  <div className="tiny" style={{ color: 'var(--red)' }} role="alert">
-                    {j.error}
+            <FileRow
+              key={j.id}
+              file={j.file.name}
+              name={j.result ? j.result.name : j.file.name}
+              size={j.result?.blob.size ?? j.file.size}
+              onRemove={busy ? undefined : () => setJobs((js) => js.filter((x) => x.id !== j.id))}
+              below={
+                <>
+                  <div className="prog">
+                    <i style={{ width: `${Math.round(j.progress * 100)}%` }} />
                   </div>
-                )}
-              </div>
+                  {j.error && (
+                    <div className="tiny" style={{ color: 'var(--red)' }} role="alert">
+                      {j.error}
+                    </div>
+                  )}
+                </>
+              }
+            >
               {j.state === 'done' && j.result ? (
-                <button className="btn sm" onClick={() => saveBlob(j.result!.blob, j.result!.name)}>
+                <button
+                  className="btn sm"
+                  aria-label={`Save ${j.result.name}`}
+                  onClick={() => saveBlob(j.result!.blob, j.result!.name)}
+                >
                   Save
                 </button>
               ) : (
@@ -174,16 +162,7 @@ export function FileTool() {
                   {j.state === 'working' ? `${Math.round(j.progress * 100)}%` : j.state}
                 </span>
               )}
-              {!busy && (
-                <button
-                  className="btn sm ghost"
-                  aria-label={`Remove ${j.file.name}`}
-                  onClick={() => setJobs((js) => js.filter((x) => x.id !== j.id))}
-                >
-                  <Pix id="cross" />
-                </button>
-              )}
-            </li>
+            </FileRow>
           ))}
         </ul>
       )}

@@ -25,7 +25,9 @@ These are checked in code review, and in tests where they can be:
 - The chat identity's private keys can't be read through `reveal`, and can't be set from JavaScript.
 - Every save slot is an AEAD envelope whose additional data binds the slot, username, member-since date, schema and revision.
 - An imported password export is parsed in WebAssembly. JavaScript gets names and usernames for the preview, never passwords or 2FA secrets, and the staged data is wiped on cancel and on lock.
-- The password generator runs in WebAssembly. Its settings are saved in the encrypted profile, but a generated password is only saved when the player saves a login, and the one on screen is dropped on lock. Passwords generated for a PacShare stay in memory so they can be copied, until a new share, leaving the tab or a lock.
+- The password generator runs in WebAssembly. Its settings are saved in the encrypted profile, but a generated password is only saved when the player saves a login, and the one on screen is dropped on lock. The finished PacShare screen keeps generated passwords in memory so they can be copied, until a new share, leaving the tab or a lock.
+- By default, a PacShare's two passwords are also saved in the encrypted vault when one of them was generated. A setting makes that always or never. The vault then holds the passwords and the release code, but not the link or file itself. JavaScript gets the saved passwords only on Show or Copy.
+- Several files in one PacShare are listed in a bundle that is checked in WebAssembly: count, name lengths and sizes must add up exactly, and folder parts are removed from names.
 - A secret pasted into **Quick 2FA code** goes straight to a WebAssembly handle and is never saved. The handle is dropped on Clear, on leaving Tools and on lock.
 - Vault search looks at names, usernames, websites, notes and tags. It never sees passwords or 2FA secrets.
 - A shared login or Wi-Fi network is built, encrypted and opened in WebAssembly. JavaScript gets a redacted view, and a password only when the player presses Show or Copy. Received entries are checked for type, fields and length, and shown as text.

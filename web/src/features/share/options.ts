@@ -9,10 +9,14 @@ export interface PacShareOptions {
   totp: boolean;
   /** days, 0 = never */
   expiry: number;
+  /** Whether a share's two passwords are also saved under Logins. */
+  keep: Keep;
 }
+export type Keep = 'generated' | 'always' | 'never';
+const KEEPS: Keep[] = ['generated', 'always', 'never'];
 
 export const EXPIRIES = [1, 7, 30, 0];
-const DEFAULTS: PacShareOptions = { kind: 'file', release: true, totp: false, expiry: 7 };
+const DEFAULTS: PacShareOptions = { kind: 'file', release: true, totp: false, expiry: 7, keep: 'generated' };
 
 /** Saved options as far as they make sense; anything odd falls back to the default. */
 export function cleanShareOptions(saved: unknown): PacShareOptions {
@@ -23,6 +27,7 @@ export function cleanShareOptions(saved: unknown): PacShareOptions {
   if (typeof s.release === 'boolean') o.release = s.release;
   if (typeof s.totp === 'boolean') o.totp = s.totp;
   if (EXPIRIES.includes(s.expiry as number)) o.expiry = s.expiry as number;
+  if (KEEPS.includes(s.keep as Keep)) o.keep = s.keep as Keep;
   return o;
 }
 

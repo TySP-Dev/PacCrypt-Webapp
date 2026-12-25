@@ -17,6 +17,7 @@ use zeroize::Zeroizing;
 pub const SECRET_FIELDS: &[&str] = &[
     "secret",
     "password",
+    "pickupPassword",
     "privatePem",
     "seed",
     "releaseCode",
@@ -405,6 +406,20 @@ mod tests {
         let b = Binding::new("pixelfox", "2025-06-02");
         let (kr, keys, code) = Keyring::create(&b, "pass", P, 1).unwrap();
         (Profile::new(b, kr, keys, dev), code.to_string())
+    }
+
+    #[test]
+    fn both_share_passwords_are_secret() {
+        let (mut p, _) = new_profile("A");
+        let e =
+            json!({"type": "login", "name": "PacShare", "password": "enc-pw", "pickupPassword": "pick-pw"});
+        let id = p.put_item("vault", e, 10).unwrap();
+        let v = p.view("vault").unwrap().to_string();
+        assert!(!v.contains("enc-pw") && !v.contains("pick-pw"));
+        assert_eq!(
+            p.reveal("vault", &id, "pickupPassword").unwrap().as_str(),
+            "pick-pw"
+        );
     }
 
     #[test]

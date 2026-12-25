@@ -42,12 +42,13 @@ export function ago(t: number): string {
   return `${Math.round(s / 86400)} days ago`;
 }
 
-/** Several files at once (bulk). */
-export function pickFiles(): Promise<File[]> {
+/** Several files at once, or one. */
+export function pickFiles(accept = '', multiple = true): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.multiple = true;
+    input.accept = accept;
+    input.multiple = multiple;
     input.onchange = () => resolve(Array.from(input.files ?? []));
     input.addEventListener('cancel', () => resolve([]));
     input.click();

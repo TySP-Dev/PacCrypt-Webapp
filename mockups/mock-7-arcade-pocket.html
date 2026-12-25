@@ -443,7 +443,7 @@
   .ready section{padding-top:14px;margin-top:14px;border-top:1px dashed var(--line)}
   .ready .stackrows,.stackrows{display:grid;gap:8px}
   .ready .tick{display:grid;place-items:center;width:38px;height:38px;border:2px solid var(--green);border-radius:10px;background:#070a22;color:var(--green);font-weight:900}
-  @media(min-width:560px){.sendthis{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:start}.ready .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+  @media(min-width:560px){.sendthis{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:start}.ready .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(256px,1fr));gap:8px}}
   @media(max-width:559px){.sendthis .qr{margin-top:14px}.ready .pair{display:grid;gap:8px}}
   .sharepanel{padding:14px;margin-top:10px;display:grid;gap:10px}
   .padlock{position:absolute;top:14px;right:14px;color:var(--green)}.padlock .i{grid-area:1/1}.padlock .i+.i,.padlock:focus-visible .i:first-child{opacity:0}
@@ -464,13 +464,9 @@
   .share.show .relcode{display:block}
   .sotp{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11.5px;color:var(--dim)}
   .sotp .code{font-weight:900;font-size:16px;color:var(--yellow);letter-spacing:.1em}
-  .pickup{border-radius:var(--r2);overflow:hidden;background:#070a1f;border:2px solid var(--cyan);box-shadow:0 0 0 2px #05060f,0 0 24px rgba(34,243,255,.2)}
-  .urlbar{display:flex;gap:8px;align-items:center;padding:9px 14px;background:#0d1238;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;border-bottom:2px solid var(--line)}
-  .urlbar svg{color:var(--green)}
-  .urlbar .dots{display:flex;gap:5px;margin-right:4px}
-  .urlbar .dots i{width:8px;height:8px;border-radius:50%;background:var(--red)}
-  .urlbar .dots i:nth-child(2){background:var(--yellow)}.urlbar .dots i:nth-child(3){background:var(--green)}
-  .pkbody{padding:18px}
+  /* The pickup page: the app's header (skull with its easter egg, version badge), a pixel title and one normal card */
+  .pickhead{margin:4px 2px 10px}
+  .pickhead p{margin:8px 0 0;color:var(--mut);font-size:12.5px}
   /* Reverse UI: TimelineProgress (re-implemented) */
   .steps{position:relative;margin-top:12px}
   .tl-line,.tl-fill{position:absolute;left:13px;width:2px;top:26px;border-radius:2px}
@@ -515,6 +511,10 @@
   .drop{padding:24px 16px;text-align:center;border-radius:var(--r2);border:2px dashed var(--cyan);color:var(--dim);background:rgba(6,16,42,.7)}
   .drop b{color:var(--cyan)}
   .drop .e{font-size:30px}
+  .drop.slim{display:flex;justify-content:center;align-items:center;gap:8px;padding:11px 14px;font-size:13px;width:100%}
+  .drop.slim .e{font-size:14px}
+  .files .ic{position:relative}
+  .files .ic::after{content:"✓";position:absolute;right:-6px;bottom:-6px;width:16px;height:16px;display:grid;place-items:center;border-radius:6px;background:#070a22;border:2px solid var(--green);color:var(--green);font-size:10px}
   .files li .prog{margin-top:6px}
   .pw{font-size:19px;font-weight:700;word-break:break-all;padding:16px;border-radius:var(--r2);background:rgba(4,6,22,.85);border:2px solid var(--line);text-align:center;letter-spacing:.05em;color:var(--yellow);text-shadow:0 0 8px rgba(255,212,0,.45);min-height:62px}
   input[type=range]{width:100%;accent-color:#ffd400}
@@ -1059,14 +1059,17 @@
             <div id="psForm">
             <!-- Everything about how a share is made, in one panel -->
             <div class="sub settings" id="psSettings" hidden>
-              <div class="set"><span class="e">📦</span><div class="grow"><b>What to share</b><span>A file of up to 256 MB, or a message you write here</span></div><div class="seg" id="psKind"><button class="on">File</button><button>Text</button></div></div>
+              <div class="set"><span class="e">📦</span><div class="grow"><b>What to share</b><span>Files of up to 256 MB in all, or a message you write here</span></div><div class="seg" id="psKind"><button class="on">File</button><button>Text</button></div></div>
               <div class="set"><span class="e">🔑</span><div class="grow"><b>Release code</b><span>Kept only in your encrypted vault and needed to decrypt. Read it to them when they ask, or revoke the share first</span></div><label class="sw"><input type="checkbox" checked id="relSw" aria-label="Release code"/><span></span></label></div>
               <div class="tiny guest-only" style="color:var(--orange);margin:0 2px 8px">Guest mode: release codes are kept in this browser only.</div>
               <div class="set"><span class="e">⏱</span><div class="grow"><b>Authenticator code</b><span>Changes every 30 s. Only their browser checks it, so someone with a modified browser could skip it</span></div><label class="sw"><input type="checkbox" id="otpSw" aria-label="Authenticator code"/><span></span></label></div>
               <div class="set"><span class="e">📅</span><div class="grow"><b>Expires</b><span>PacCrypt won't open the share after this</span></div><div class="seg" id="psExp"><button>1d</button><button class="on">7d</button><button>30d</button><button>never</button></div></div>
+              <div class="set" style="flex-wrap:wrap"><span class="e">🗄️</span><div class="grow"><b>Save passwords to your vault</b><span>Both, in one entry under Logins. "If generated" means when Generate made one of them</span></div><div class="seg" id="psKeep" style="flex:1 0 100%"><button class="on">If generated</button><button>Always</button><button>Never</button></div></div>
               <div class="set"><span class="e">🎲</span><div class="grow"><b>Password generator</b><span>For both passwords. The same settings as in Tools and the vault</span></div><div class="genopts"><div class="row between small"><span class="dim">Length</span><b>20</b></div><input type="range" min="8" max="64" value="20" aria-label="Length"/><div class="chk"><button class="on">a-z</button><button class="on">A-Z</button><button class="on">0-9</button><button class="on">!@#</button><button>No look-alikes</button></div></div></div>
             </div>
-            <div class="drop" style="padding:18px"><div class="e">📦</div><b>Drop a file or choose one</b><div class="tiny">contract-final.pdf · 812 KB selected</div></div>
+            <div class="row between"><b class="small"><span style="color:var(--green)">✓</span> <span id="psCount">3 files ready</span> <span class="dim" style="font-weight:400">· 4.2 MB of 256 MB</span></b><button class="linkish tiny" id="psClear" style="flex:none">Remove all</button></div>
+            <ul class="list files" id="psFiles" style="margin:8px 0"><li><span class="ic">📄</span><div class="grow"><b>contract-final.pdf</b><div class="tiny dim">812 KB</div></div><button class="btn sm ghost">Remove</button></li><li><span class="ic">🖼️</span><div class="grow"><b>map.png</b><div class="tiny dim">2.9 MB</div></div><button class="btn sm ghost">Remove</button></li><li><span class="ic">📄</span><div class="grow"><b>notes.txt</b><div class="tiny dim">4 KB</div></div><button class="btn sm ghost">Remove</button></li></ul>
+            <button class="drop slim"><span class="e">📦</span><b>Add more files</b></button>
             <button class="linkish tiny" id="psSummary" style="margin:10px 2px 0;text-align:left"></button>
             <div class="twocol" style="margin-top:12px">
               <div><span class="label">Pickup password</span><div class="withbtns"><input class="field" type="password" value="pickup-demo-1" aria-label="Pickup password" style="padding-right:104px"/><span class="in"><button class="btn sm" data-gen>Generate</button></span></div></div>
@@ -1086,7 +1089,7 @@
                 <div class="stackrows"><div class="cred"><span class="k">Link</span><span class="v">paccrypt.&lt;games-domain&gt;/#ps1.eyJ2IjoxLCJrIjoi…Q2xBZ</span><button class="btn sm" data-sdk="copy link · passwords and release code not included">Copy</button></div><button class="btn sm ghost" data-sdk="save .pacshare">Save .pacshare</button><div class="tiny dim">Everything is inside the link, encrypted. It never reaches a server, and the passwords and release code are not in it.</div></div>
                 <div class="qr"><button data-qr aria-pressed="false" aria-label="QR code for the link. Press to swap its colors"></button><span>Scan to open</span></div>
               </div></section>
-              <section><span class="label">2 · Send the passwords another way</span><div class="pair"><div class="cred"><span class="k">Pickup password</span><span class="v">••••••••</span><button class="linkish">Show</button><button class="btn sm" data-sdk="copy · clipboard clears in 30 s">Copy</button></div><div class="cred"><span class="k">Encryption password</span><span class="v">••••••••</span><button class="linkish">Show</button><button class="btn sm" data-sdk="copy · clipboard clears in 30 s">Copy</button></div></div><div class="tiny dim" style="margin-top:8px">Copy the generated passwords now. They aren't saved, and the share can't be opened without them.</div></section>
+              <section><span class="label">2 · Send the passwords another way</span><div class="pair"><div class="cred"><span class="k">Pickup password</span><span class="v">••••••••</span><button class="linkish">Show</button><button class="btn sm" data-sdk="copy · clipboard clears in 30 s">Copy</button></div><div class="cred"><span class="k">Encryption password</span><span class="v">••••••••</span><button class="linkish">Show</button><button class="btn sm" data-sdk="copy · clipboard clears in 30 s">Copy</button></div></div><div class="tiny dim" style="margin-top:8px"><div class="row between wrap"><span><span style="color:var(--green)">✓</span> Saved in your vault, under Logins</span><button class="btn sm ghost" data-jump="logins">View in vault</button></div></div></section>
               <section id="psRelRow"><span class="label">3 · Hand this out last</span><div class="cred"><span class="k">Release code</span><span class="v" id="psCode">••••••••</span><button class="btn sm" data-sdk="copy release code">Copy</button></div><div class="tiny dim" style="margin-top:8px">Give it to them when they ask for it. It stays in your vault, under My shares.</div></section>
               <button class="btn sm y" id="psAgain" style="margin-top:16px">Make another share</button>
             </div>
@@ -1097,39 +1100,40 @@
           </div>
 
           <div id="ps-recv" hidden>
-            <div class="pickup">
-              <div class="urlbar"><span class="dots"><i></i><i></i><i></i></span><svg class="i s"><use href="#i-lock"/></svg><span>paccrypt.&lt;games-domain&gt;/#ps1.eyJ2Ijox…</span></div>
-              <div class="pkbody">
-                <div class="row" style="gap:12px;margin-bottom:6px"><svg width="34" height="34" aria-hidden="true" style="flex:none"><use href="#i-logo"/></svg><div><b style="font-size:15px;color:var(--yellow)">Someone sent you something private</b><div class="tiny dim">Decrypted here, in your browser. Nothing is uploaded or saved.</div></div></div>
+            <!-- A page of its own for recipients, under the app's header. The Open pane uses the same card -->
+            <div class="pickhead"><h2 data-px="PICKUP"></h2><p>Someone sent you something private. It opens here, in your browser, and nothing is uploaded or saved.</p></div>
                 <!-- Reverse UI: TimelineProgress (re-implemented) -->
                 <div class="steps" id="steps" data-rui="TimelineProgress">
                   <span class="tl-line" aria-hidden="true"></span><span class="tl-fill" id="tlFill" aria-hidden="true"></span>
                   <div class="step on"><span class="num">1</span><div class="grow"><b>Link or file</b>
-                    <div class="act"><input class="field" value="paccrypt.&lt;games-domain&gt;/#ps1.eyJ2Ijox…" aria-label="PacShare link"/><div class="row between" style="margin-top:8px"><span class="tiny dim">or drop a .pacshare file</span><button class="btn sm y" data-next>Continue</button></div></div></div></div>
+                    <div class="act"><div class="withbtns"><input class="field" value="paccrypt.&lt;games-domain&gt;/#ps1.eyJ2Ijox…" aria-label="PacShare link" style="padding-right:110px"/><span class="in"><button class="btn sm y" data-next>Continue</button></span></div><button class="drop slim" style="margin-top:10px"><span class="e">📦</span><b>Or choose a .pacshare file</b></button></div></div></div>
                   <div class="step"><span class="num">2</span><div class="grow"><b>Pickup password</b>
-                    <div class="act"><input class="field" type="password" placeholder="From the sender" aria-label="Pickup password"/><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn sm y" data-next>Show details</button></div></div>
+                    <div class="act"><div class="withbtns"><input class="field" type="password" placeholder="Password" aria-label="Pickup password" style="padding-right:110px"/><span class="in"><button class="btn sm y" data-next>Open</button></span></div></div>
                     <div class="meta-box">
                       <!-- Reverse UI: InteractiveEnvelope (re-implemented) — opens when the pickup password is accepted -->
                       <div class="env" id="env" data-rui="InteractiveEnvelope">
                         <div class="env-back"></div>
-                        <div class="env-letter"><span class="tiny dim">share PS-4F2A</span><b>📄 contract-final.pdf</b>812 KB · from Pixel Fox<br><span style="color:var(--yellow)">“Signed copy for your records.”</span></div>
+                        <div class="env-letter"><span class="tiny dim">share PS-4F2A</span><b>🗂️ 3 files</b>4.2 MB · from Pixel Fox<br><span style="color:var(--yellow)">“Signed copy for your records.”</span></div>
                         <svg class="env-front" viewBox="0 0 230 132" preserveAspectRatio="none" aria-hidden="true"><path d="M1 46 L115 96 L229 46 V131 H1 Z" fill="#111845" stroke="#22f3ff" stroke-width="2" stroke-linejoin="round"/><path d="M1 131 L92 84 M229 131 L138 84" stroke="#1d2a6b" stroke-width="2"/></svg>
                         <svg class="env-flap" viewBox="0 0 230 78" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1 H229 L115 76 Z" fill="#18225e" stroke="#22f3ff" stroke-width="2" stroke-linejoin="round"/><circle cx="115" cy="62" r="10" fill="#ff3ea5"/><path d="M115 62 L124 56 A10 10 0 0 1 124 68 Z" fill="#18225e"/></svg>
                       </div>
-                      <div class="row wrap" style="gap:12px"><span style="font-size:24px">📄</span><div class="grow" style="min-width:150px"><b>contract-final.pdf</b><div class="tiny dim">812 KB · from Pixel Fox · share PS-4F2A</div></div><span class="pill warn">expires 2026-12-28</span></div><div class="small" style="margin-top:8px">“Signed copy for your records.”</div><div class="ask">🔑 Ask <b>Pixel Fox</b> for the release code for share <b>PS-4F2A</b>.</div></div>
+                      <div class="row wrap" style="gap:12px"><span style="font-size:24px">🗂️</span><div class="grow" style="min-width:150px"><b>3 files</b><div class="tiny dim">4.2 MB · from Pixel Fox · share PS-4F2A</div></div><span class="pill warn">expires 2026-12-28</span></div><div class="small" style="margin-top:8px">“Signed copy for your records.”</div><div class="ask">🔑 Ask <b>Pixel Fox</b> for the release code for share <b>PS-4F2A</b>.</div></div>
                   </div></div>
                   <div class="step"><span class="num">3</span><div class="grow"><b>Release code</b> <span class="tiny dim">from the sender</span>
                     <div class="act"><input class="field" maxlength="11" placeholder="XXXXX-XXXXX" aria-label="Release code" style="letter-spacing:.18em;text-align:center;text-transform:uppercase"/>
                       <div id="recvOtp" style="display:none;margin-top:8px"><span class="tiny dim">Authenticator code (the sender also turned this on)</span><input class="field" inputmode="numeric" maxlength="6" placeholder="••• •••" aria-label="Authenticator code" style="letter-spacing:.3em;text-align:center;margin-top:4px"/></div>
                       <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn sm y" data-next>Continue</button></div></div></div></div>
                   <div class="step"><span class="num">4</span><div class="grow"><b>Encryption password</b>
-                    <div class="act"><input class="field" type="password" placeholder="Sent separately" aria-label="Encryption password"/><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn sm y" data-next>Decrypt &amp; download</button></div></div>
-                    <div class="meta-box">✅ <b>contract-final.pdf</b> decrypted and downloaded. Close this tab to clear everything.</div>
+                    <div class="act"><div class="withbtns"><input class="field" type="password" placeholder="Password" aria-label="Encryption password" style="padding-right:110px"/><span class="in"><button class="btn sm y" data-next>Decrypt</button></span></div></div>
                   </div></div>
                 </div>
-                <div class="row between wrap" style="margin-top:10px"><button class="linkish" id="psReset">Start over</button><button class="cta" data-sdk='open PacCrypt on Patchwork · pw.player.signIn()'>Get PacCrypt on Patchwork →</button></div>
-              </div>
-            </div>
+                <!-- The opened share takes the steps' place -->
+                <div class="ready" id="pkDone" hidden>
+                  <div class="row"><span class="tick" aria-hidden="true">✓</span><div class="grow"><b>3 files opened</b><div class="row wrap" style="gap:6px;margin-top:6px"><span class="pill" style="color:var(--yellow)">PS-4F2A</span><span class="pill">from Pixel Fox</span></div></div></div>
+                  <section><div class="row between"><span class="small dim">4.2 MB in all</span><button class="btn sm y" data-sdk="save each file · a download">Save all</button></div>
+                    <ul class="list files"><li><span class="ic">📄</span><div class="grow"><b>contract-final.pdf</b><div class="tiny dim">812 KB</div></div><button class="btn sm" data-sdk="save contract-final.pdf">Save</button></li><li><span class="ic">🖼️</span><div class="grow"><b>map.png</b><div class="tiny dim">2.9 MB</div></div><button class="btn sm" data-sdk="save map.png">Save</button></li><li><span class="ic">📄</span><div class="grow"><b>notes.txt</b><div class="tiny dim">4 KB</div></div><button class="btn sm" data-sdk="save notes.txt">Save</button></li></ul></section>
+                </div>
+                <div class="row between wrap" style="margin-top:14px"><button class="linkish" id="psReset">Start over</button><button class="btn sm y" data-sdk='pw.player.signIn()'>Sign in to Patchwork</button></div>
           </div>
         </div>
       </section>
@@ -1852,6 +1856,10 @@ $('#psSeg').addEventListener('click',e=>{
 });
 /* one settings panel, summed up in a line under the file */
 function paintSummary(){$('#psSummary').textContent=[$('#psKind .on').textContent,'Release code '+($('#relSw').checked?'on':'off'),$('#otpSw').checked&&'Authenticator code on',expText()].filter(Boolean).join(' · ')}
+$('#psKeep').addEventListener('click',e=>{const b=e.target.closest('button');if(b)$$('#psKeep button').forEach(x=>x.classList.toggle('on',x===b))});
+const filesLeft=()=>{const n=$$('#psFiles li').length;$('#psCount').textContent=n+(n===1?' file':' files')+' ready'};
+$('#psFiles').addEventListener('click',e=>{const b=e.target.closest('button');if(b){b.closest('li').remove();filesLeft()}});
+$('#psClear').onclick=()=>{$('#psFiles').replaceChildren();filesLeft()};
 function expText(){const e=$('#psExp .on').textContent;return e==='never'?'Never expires':'Expires in '+parseInt(e)+(e==='1d'?' day':' days')}
 const psSettings=()=>{const p=$('#psSettings');p.hidden=!p.hidden;$('#psSettingsBtn').setAttribute('aria-expanded',!p.hidden)};
 $('#psSettingsBtn').onclick=$('#psSummary').onclick=psSettings;
@@ -1908,17 +1916,18 @@ function paintTimeline(){
   $('.tl-line').style.bottom='auto';
   $('.tl-line').style.height=Math.max(0,steps[steps.length-1].querySelector('.num').offsetTop-first.offsetTop)+'px';
 }
-const STEP_SDK=['parse #ps1 fragment locally · nothing sent anywhere','Argon2id(pickup password) → metadata · share PS-4F2A','Argon2id(release code) → second key half','HKDF(enc ‖ release) → XChaCha20 decrypt → download'];
+const STEP_SDK=['parse #ps1 fragment locally · nothing sent anywhere','Argon2id(pickup password) → metadata · share PS-4F2A','Argon2id(release code) → second key half','HKDF(enc ‖ release) → XChaCha20 decrypt → 3 files'];
 $('#steps').addEventListener('click',e=>{
   const b=e.target.closest('[data-next]');if(!b)return;
   const steps=$$('#steps .step'),i=steps.indexOf(b.closest('.step'));
   steps[i].classList.remove('on');steps[i].classList.add('done');
   if(steps[i+1])steps[i+1].classList.add('on');
   if(i===1)setTimeout(()=>$('#env').classList.add('open'),60);  /* InteractiveEnvelope opens on pickup password */
+  if(i===3){$('#steps').hidden=true;$('#pkDone').hidden=false}
   toast(STEP_SDK[i]);
   requestAnimationFrame(paintTimeline);setTimeout(paintTimeline,520);
 });
-$('#psReset').onclick=()=>{$$('#steps .step').forEach((s,i)=>{s.classList.remove('done');s.classList.toggle('on',i===0)});$('#env').classList.remove('open');paintTimeline()};
+$('#psReset').onclick=()=>{$('#steps').hidden=false;$('#pkDone').hidden=true;$$('#steps .step').forEach((s,i)=>{s.classList.remove('done');s.classList.toggle('on',i===0)});$('#env').classList.remove('open');paintTimeline()};
 let lastRpx=innerWidth<480?3:4;addEventListener('resize',()=>{paintTimeline();const r=innerWidth<480?3:4;if(r!==lastRpx){lastRpx=r;renderShares()}});
 
 /* ===== LogsExplorer ===== */

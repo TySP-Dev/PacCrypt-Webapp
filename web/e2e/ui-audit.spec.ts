@@ -1,6 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, openApp, openTab } from './fixtures';
-import { addLogin, addNote, addTotp, addWifi, lock, pane, textShare } from './helpers';
+import {
+  addLogin,
+  addNote,
+  addTotp,
+  addWifi,
+  chooseFiles,
+  lock,
+  pane,
+  shareSettings,
+  textShare,
+} from './helpers';
 import type { Page } from '@playwright/test';
 
 /**
@@ -187,7 +197,7 @@ function measure(page: Page) {
     for (const kind of ['.btn:not(.sm)', '.btn.sm', '.ibtn']) {
       const looks = new Set(
         all
-          .filter((e) => e.matches(kind) && !e.closest('.pickup'))
+          .filter((e) => e.matches(kind))
           .map((e) => {
             const s = getComputedStyle(e);
             return [s.borderRadius, s.fontSize, s.borderTopWidth, s.textTransform].join(' ');
@@ -208,8 +218,8 @@ async function wording(page: Page) {
 }
 
 for (const [width, height] of WIDTHS) {
-  test(`layout, uniformity and wording at ${width}×${height}`, async ({ page }) => {
-    test.setTimeout(120_000);
+  test(`layout, uniformity and wording at ${width}×${height}`, async ({ page, browser }) => {
+    test.setTimeout(150_000);
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const issues: string[] = [];
@@ -259,7 +269,57 @@ for (const [width, height] of WIDTHS) {
     await page.locator('#psAgain').click();
     await page.locator('#psSettingsBtn').click();
     await check('share settings');
-    await page.locator('#shares').getByRole('button', { name: 'Show release code' }).click();
+    await page.locator('#psSettingsBtn').click();
+    await shareSettings(page, { kind: 'File', release: true, totp: true });
+    await check('share, no files yet');
+    await chooseFiles(page, '#psPick', [
+      { name: `${'a very long file name '.repeat(6)}.txt`, mimeType: '', buffer: Buffer.from('one') },
+      { name: 'map.png', mimeType: '', buffer: Buffer.from('two') },
+    ]);
+    await check('share, files chosen');
+    await page.locator('#psPickupGen').click();
+    await expect(page.locator('#psPickup')).toHaveValue(/^.{20}$/);
+    const pickup = await page.locator('#psPickup').inputValue();
+    await page.locator('#psEnc').fill('encrypt-pass-22');
+    await page.locator('#psBuild').click();
+    const link = (await page.locator('#psLink').textContent())!;
+    await check('files share ready, saved to the vault');
+    await page.locator('#shares').getByRole('button', { name: 'Show release code' }).first().click();
+    const code = (await page.locator('[data-release-code]').first().textContent())!;
+    const otp = (await page.locator('[data-share-otp]').first().textContent())!;
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    const guest = await ctx.newPage();
+    await guest.emulateMedia({ reducedMotion: 'reduce' });
+    const look = async (where: string) => {
+      await guest.waitForTimeout(150);
+      for (const i of [...(await measure(guest)), ...(await wording(guest))]) issues.push(`${where}: ${i}`);
+      const r = await new AxeBuilder({ page: guest })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      for (const v of r.violations) issues.push(`${where}: ${v.id} ${v.nodes[0]!.target.join(' ')}`);
+    };
+    await openApp(guest, '?pw=direct-signedout', '', { profile: false });
+    await look('pickup, link');
+    await guest.locator('#pkLink').fill(link);
+    await guest.locator('#pkLinkGo').click();
+    await guest.locator('#pkOpen').click();
+    await guest.locator('#pkErr').waitFor();
+    await look('pickup, wrong password');
+    await guest.locator('#pkPickup').fill(pickup);
+    await guest.locator('#pkOpen').click();
+    await guest.locator('#pkCode').waitFor();
+    await look('pickup, codes');
+    await guest.locator('#pkCode').fill(code);
+    await guest.locator('#pkOtp').fill(otp.replace(/\s/g, ''));
+    await guest.locator('#pkCodeGo').click();
+    await guest.locator('#pkEnc').waitFor();
+    await look('pickup, encryption password');
+    await guest.locator('#pkEnc').fill('encrypt-pass-22');
+    await guest.locator('#pkDecrypt').click();
+    await guest.locator('#pkDone').waitFor();
+    await look('pickup, opened');
+    await ctx.close();
+    await page.locator('#shares').getByRole('button', { name: 'Show release code' }).first().click();
     await page.locator('[data-friend="ghostbyte"]').click();
     await page.locator('#compose').waitFor();
     await check('share made');
@@ -271,8 +331,6 @@ for (const [width, height] of WIDTHS) {
       .getByRole('button', { name: /Recovery code/ })
       .click();
     await check('recovery');
-    await openApp(page, '?pw=direct-signedout', '', { profile: false });
-    await check('pickup');
     expect(issues, issues.join('\n')).toEqual([]);
   });
 }

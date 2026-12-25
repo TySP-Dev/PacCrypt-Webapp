@@ -13,6 +13,19 @@ import { version } from '../../package.json';
 /** The release version, e.g. "v1.0.0 beta". */
 const VERSION = `v${version.replace('-', ' ')}`;
 
+/** The skull, the name and the version, on every screen with a header. */
+export function AppBrand() {
+  return (
+    <div className="brand">
+      <Brand />
+      <div className="row" style={{ gap: 6 }}>
+        <GradientBadge className="ver">{VERSION}</GradientBadge>
+        <span className="tiny dim tag">End-to-end encrypted</span>
+      </div>
+    </div>
+  );
+}
+
 export function TopBar() {
   // The profile card is on screen then, with the lock and the sync status in it.
   const wide = useWide();
@@ -23,13 +36,7 @@ export function TopBar() {
   return (
     <>
       <header className="top">
-        <div className="brand">
-          <Brand />
-          <div className="row" style={{ gap: 6 }}>
-            <GradientBadge className="ver">{VERSION}</GradientBadge>
-            <span className="tiny dim tag">End-to-end encrypted</span>
-          </div>
-        </div>
+        <AppBrand />
         <button
           className="ibtn"
           id="bugBtn"

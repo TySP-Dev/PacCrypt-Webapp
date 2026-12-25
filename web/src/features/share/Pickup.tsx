@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { crypto } from '../../crypto/client';
 import { CryptoError, describeError } from '../../crypto/rpc';
-import type { SharedItem, ShareMeta } from '../../crypto/types';
-import { fmtBytes, pickFile, saveBlob } from '../../app/download';
-import { Icon } from '../../app/Sprite';
+import type { SharedFile, SharedItem, ShareMeta } from '../../crypto/types';
+import { copyText } from '../../app/clipboard';
+import { fmtBytes, saveBlob } from '../../app/download';
+import { FileDrop } from '../../components/FileDrop';
+import { FileRow } from '../../components/FileRow';
+import { ReadyHead } from '../../components/ReadyHead';
+import { countText, totalOf } from './files';
 import { fmtExpiry } from './fragment';
 import { ItemCard } from './ItemCard';
 import { Pix } from '../../components/Pix';
@@ -22,7 +26,15 @@ const about = (m: ShareMeta) =>
     ? { icon: 'mail' as const, title: 'A private message' }
     : m.kind === 'item' || m.kind === 'code'
       ? { icon: 'key' as const, title: m.name }
-      : { icon: 'doc' as const, title: m.name };
+      : { icon: m.kind === 'files' ? ('files' as const) : ('doc' as const), title: m.name };
+
+/** One after the other: a browser drops downloads that all start at once. */
+async function saveAll(files: SharedFile[]) {
+  for (const f of files) {
+    saveBlob(f.blob, f.name);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
 
 function Envelope({ meta }: { meta: ShareMeta }) {
   const [open, setOpen] = useState(false);
@@ -77,7 +89,9 @@ export function Pickup({ initial }: { initial?: string | null }) {
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState<string | null>(null);
   const [item, setItem] = useState<SharedItem | null>(null);
-  const [doneMsg, setDoneMsg] = useState<string | null>(null);
+  const [files, setFiles] = useState<SharedFile[]>([]);
+  const root = useRef<HTMLDivElement | null>(null);
+  const lastStep = useRef(step);
   const link = useRef<HTMLInputElement | null>(null);
   const pickupPw = useRef<HTMLInputElement | null>(null);
   const code = useRef<HTMLInputElement | null>(null);
@@ -90,6 +104,13 @@ export function Pickup({ initial }: { initial?: string | null }) {
 
   useEffect(() => () => void (item && crypto.keyDrop(item.handle).catch(() => undefined)), [item]);
 
+  // The next field is ready to type in. Not on arrival: that would open a phone's keyboard.
+  useEffect(() => {
+    if (lastStep.current === step) return;
+    lastStep.current = step;
+    root.current?.querySelector<HTMLInputElement>('.step.on input')?.focus();
+  }, [step]);
+
   const reset = () => {
     if (meta) void crypto.keyDrop(meta.handle).catch(() => undefined);
     setSource(null);
@@ -98,7 +119,7 @@ export function Pickup({ initial }: { initial?: string | null }) {
     setErr(null);
     setText(null);
     setItem(null);
-    setDoneMsg(null);
+    setFiles([]);
     releaseCode.current = '';
   };
 
@@ -164,251 +185,263 @@ export function Pickup({ initial }: { initial?: string | null }) {
       if (meta!.kind === 'item' || meta!.kind === 'code') {
         setItem(await crypto.pacshareOpenItem(meta!.handle, take(encPw), releaseCode.current));
         releaseCode.current = '';
-        setDoneMsg('Decrypted. Close this tab to clear it.');
         setStep(4);
         return;
       }
-      const blob = await crypto.pacshareDecrypt(meta!.handle, take(encPw), releaseCode.current, meta!.mime);
-      releaseCode.current = '';
-      if (code.current) code.current.value = '';
-      if (meta!.kind === 'text') {
-        setText(await blob.text());
-        setDoneMsg('Decrypted. Close this tab to clear it.');
+      if (meta!.kind === 'files') {
+        setFiles(await crypto.pacshareDecryptFiles(meta!.handle, take(encPw), releaseCode.current));
       } else {
-        saveBlob(blob, meta!.name || 'pacshare-file');
-        setDoneMsg(`${meta!.name} decrypted and downloaded. Close this tab to clear everything.`);
+        const blob = await crypto.pacshareDecrypt(meta!.handle, take(encPw), releaseCode.current, meta!.mime);
+        if (meta!.kind === 'text') setText(await blob.text());
+        else {
+          const name = meta!.name || 'pacshare-file';
+          setFiles([{ name, blob }]);
+          saveBlob(blob, name);
+        }
       }
+      releaseCode.current = '';
       setStep(4);
     });
 
-  const cls = (i: number) => `step${step === i ? ' on' : step > i ? ' done' : ''}`;
-  const pct = Math.min(step, 3) / 3;
-  return (
-    <div className="pickup" id="pickupFlow">
-      <div className="urlbar">
-        <span className="dots">
-          <i />
-          <i />
-          <i />
-        </span>
-        <Icon id="lock" small />
-        <span>
-          {source?.kind === 'link'
-            ? `${location.host}/#ps1.${source.fragment.slice(4, 14)}…`
-            : source?.kind === 'file'
-              ? source.file.name
-              : location.host}
-        </span>
+  const fromFile = (f: File) => {
+    setErr(null);
+    setSource({ kind: 'file', file: f });
+    setStep(1);
+  };
+
+  const enter = (fn: () => void) => (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !busy) fn();
+  };
+
+  if (step === 4 && meta) {
+    const title =
+      text !== null ? 'Message opened' : item ? `${meta.name} opened` : `${countText(files.length)} opened`;
+    return (
+      <div className="ready" id="pickupFlow">
+        <ReadyHead title={title}>
+          <span className="pill sid">{meta.shareId}</span>
+          <span className="pill">from {meta.sender || 'someone'}</span>
+        </ReadyHead>
+        <section id="pkDone">
+          {item && <ItemCard item={item} canSave />}
+          {text !== null && (
+            <>
+              <pre className="out" id="pkText">
+                {text}
+              </pre>
+              <button
+                className="btn sm"
+                id="pkCopy"
+                onClick={() => void copyText(text, { label: 'Message copied' })}
+              >
+                Copy
+              </button>
+            </>
+          )}
+          {files.length > 0 && (
+            <>
+              {files.length > 1 && (
+                <div className="row between">
+                  <span className="small dim">{fmtBytes(totalOf(files.map((f) => f.blob)))} in all</span>
+                  <button className="btn sm y" id="pkSaveAll" onClick={() => void saveAll(files)}>
+                    Save all
+                  </button>
+                </div>
+              )}
+              <ul className="list files scrolls" tabIndex={0} aria-label="Files in this share">
+                {files.map((f) => (
+                  <FileRow key={f.name} name={f.name} size={f.blob.size} ready>
+                    <button
+                      className="btn sm"
+                      aria-label={`Save ${f.name}${files.length > 1 ? '' : ' again'}`}
+                      onClick={() => saveBlob(f.blob, f.name)}
+                    >
+                      {files.length > 1 ? 'Save' : 'Save again'}
+                    </button>
+                  </FileRow>
+                ))}
+              </ul>
+              <p className="tiny dim">
+                {files.length > 1
+                  ? 'If your browser asks, allow it to save several files.'
+                  : 'It was saved to your downloads. If nothing appeared, press Save again.'}
+              </p>
+            </>
+          )}
+        </section>
+        <button className="linkish" onClick={reset}>
+          Start over
+        </button>
       </div>
-      <div className="pkbody">
-        <div className="row" style={{ gap: 12, marginBottom: 6 }}>
-          <svg width="34" height="34" aria-hidden="true" style={{ flex: 'none' }}>
-            <use href="#i-logo" />
-          </svg>
-          <div>
-            <b style={{ fontSize: 15, color: 'var(--yellow)' }}>Someone sent you something private</b>
-            <div className="tiny dim">Decrypted here, in your browser. Nothing is uploaded or stored.</div>
+    );
+  }
+
+  const go = (id: string, label: string, fn: () => void) => (
+    <span className="in">
+      <button className="btn sm y" id={id} disabled={busy} onClick={fn}>
+        {busy ? 'Wait…' : label}
+      </button>
+    </span>
+  );
+  const stepRow = (i: number, title: string, hint: string, body: ReactNode, after?: ReactNode) => (
+    <div className={`step${step === i ? ' on' : step > i ? ' done' : ''}`}>
+      <span className="num">{step > i ? <Pix id="check" /> : i + 1}</span>
+      <div className="grow">
+        <b>{title}</b> <span className="tiny dim">{hint}</span>
+        {step === i && (
+          <div className="act">
+            {body}
+            {err && (
+              <p className="status error small" role="alert" id="pkErr">
+                {err}
+              </p>
+            )}
           </div>
-        </div>
-        <div className="steps" data-rui="TimelineProgress" style={{ '--p': pct } as React.CSSProperties}>
-          <span className="tl-line" aria-hidden="true" />
-          <span
-            className="tl-fill"
-            aria-hidden="true"
-            style={{ height: `calc(${pct * 100}% - ${pct * 40}px)` }}
-          />
-          <div className={cls(0)}>
-            <span className="num">1</span>
-            <div className="grow">
-              <b>Link or file</b>
-              {step === 0 && (
-                <div className="act">
-                  <input
-                    ref={link}
-                    className="field"
-                    id="pkLink"
-                    placeholder="Paste the link"
-                    aria-label="PacShare link"
-                    onKeyDown={(e) => e.key === 'Enter' && fromLink()}
-                  />
-                  <div className="row between" style={{ marginTop: 8 }}>
-                    <button
-                      className="linkish tiny"
-                      id="pkFile"
-                      onClick={() =>
-                        void pickFile('.pacshare,application/octet-stream').then((f) => {
-                          if (!f) return;
-                          setSource({ kind: 'file', file: f });
-                          setStep(1);
-                        })
-                      }
-                    >
-                      or choose a .pacshare file
-                    </button>
-                    <button className="btn sm y" onClick={fromLink}>
-                      Continue
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-          <div className={cls(1)}>
-            <span className="num">2</span>
-            <div className="grow">
-              <b>Pickup password</b>
-              {step === 1 && (
-                <div className="act">
-                  <input
-                    ref={pickupPw}
-                    className="field"
-                    id="pkPickup"
-                    type="password"
-                    placeholder="From the sender"
-                    aria-label="Pickup password"
-                    autoComplete="off"
-                    onKeyDown={(e) => e.key === 'Enter' && void openMeta()}
-                  />
-                  <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
-                    <button className="btn sm y" id="pkOpen" disabled={busy} onClick={() => void openMeta()}>
-                      {busy ? 'Opening…' : 'Show details'}
-                    </button>
-                  </div>
-                </div>
-              )}
-              {meta && (
-                <div className="meta-box" style={{ display: 'block' }} id="pkMeta">
-                  <Envelope meta={meta} />
-                  <div className="row wrap" style={{ gap: 12 }}>
-                    <span style={{ color: 'var(--yellow)' }}>
-                      <Pix id={about(meta).icon} size={36} />
-                    </span>
-                    <div className="grow" style={{ minWidth: 150 }}>
-                      <b>{about(meta).title}</b>
-                      <div className="tiny dim">
-                        {fmtBytes(meta.size)} · from {meta.sender || 'someone'} · share {meta.shareId}
-                      </div>
-                    </div>
-                    {meta.expires > 0 && <span className="pill warn">expires {fmtExpiry(meta.expires)}</span>}
-                  </div>
-                  {meta.note && (
-                    <p className="small" style={{ marginTop: 8, color: 'var(--yellow)' }}>
-                      “{meta.note}”
-                    </p>
-                  )}
-                  {meta.release && step === 2 && (
-                    <p className="small" style={{ marginTop: 8 }}>
-                      Ask {meta.sender || 'the sender'} for the <b>release code</b> for share{' '}
-                      <b>{meta.shareId}</b>.
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-          <div className={cls(2)}>
-            <span className="num">3</span>
-            <div className="grow">
-              <b>Release code</b> <span className="tiny dim">from the sender</span>
-              {step === 2 && meta && (
-                <div className="act">
-                  {meta.release ? (
-                    <input
-                      ref={code}
-                      className="field"
-                      id="pkCode"
-                      maxLength={11}
-                      placeholder="XXXXX-XXXXX"
-                      aria-label="Release code"
-                      autoComplete="off"
-                      style={{ letterSpacing: '.18em', textAlign: 'center', textTransform: 'uppercase' }}
-                    />
-                  ) : (
-                    <p className="tiny dim">This share has no release code.</p>
-                  )}
-                  {meta.totp && (
-                    <div style={{ marginTop: 8 }}>
-                      <span className="tiny dim">Authenticator code · checked in this browser only</span>
-                      <input
-                        ref={otp}
-                        className="field"
-                        id="pkOtp"
-                        inputMode="numeric"
-                        maxLength={7}
-                        placeholder="••• •••"
-                        aria-label="Authenticator code"
-                        autoComplete="off"
-                        style={{ letterSpacing: '.3em', textAlign: 'center' }}
-                      />
-                    </div>
-                  )}
-                  <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
-                    <button
-                      className="btn sm y"
-                      id="pkCodeGo"
-                      disabled={busy}
-                      onClick={() => void checkCode()}
-                    >
-                      Continue
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-          <div className={cls(3)}>
-            <span className="num">4</span>
-            <div className="grow">
-              <b>Encryption password</b>
-              {step === 3 && (
-                <div className="act">
-                  <input
-                    ref={encPw}
-                    className="field"
-                    id="pkEnc"
-                    type="password"
-                    placeholder="Sent separately"
-                    aria-label="Encryption password"
-                    autoComplete="off"
-                    onKeyDown={(e) => e.key === 'Enter' && void decrypt()}
-                  />
-                  <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
-                    <button
-                      className="btn sm y"
-                      id="pkDecrypt"
-                      disabled={busy}
-                      onClick={() => void decrypt()}
-                    >
-                      {busy ? 'Decrypting…' : meta?.kind === 'file' ? 'Decrypt & download' : 'Decrypt'}
-                    </button>
-                  </div>
-                </div>
-              )}
-              {step === 4 && (
-                <div className="meta-box" style={{ display: 'block' }} id="pkDone">
-                  <Pix id="check" /> {doneMsg}
-                  {item && <ItemCard item={item} canSave />}
-                  {text !== null && (
-                    <pre className="out" id="pkText" style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>
-                      {text}
-                    </pre>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-        {err && (
-          <p className="status error small" role="alert" id="pkErr">
-            {err}
-          </p>
         )}
-        <div className="row between wrap" style={{ marginTop: 10 }}>
-          <button className="linkish" onClick={reset}>
-            Start over
-          </button>
-        </div>
+        {after}
       </div>
+    </div>
+  );
+  return (
+    <div id="pickupFlow" ref={root}>
+      <div className="steps" data-rui="TimelineProgress">
+        {stepRow(
+          0,
+          'Link or file',
+          source?.kind === 'file' ? source.file.name : '',
+          <>
+            <div className="withbtns wideb">
+              <input
+                ref={link}
+                className="field"
+                id="pkLink"
+                placeholder="Paste the link"
+                aria-label="PacShare link"
+                autoComplete="off"
+                onKeyDown={enter(fromLink)}
+              />
+              {go('pkLinkGo', 'Continue', fromLink)}
+            </div>
+            <FileDrop
+              id="pkFile"
+              icon="box"
+              title="Or choose a .pacshare file"
+              slim
+              single
+              accept=".pacshare,application/octet-stream"
+              onFiles={([f]) => f && fromFile(f)}
+            />
+          </>,
+        )}
+        {stepRow(
+          1,
+          'Pickup password',
+          'from the sender',
+          <div className="withbtns wideb">
+            <input
+              ref={pickupPw}
+              className="field"
+              id="pkPickup"
+              type="password"
+              placeholder="Password"
+              aria-label="Pickup password"
+              autoComplete="off"
+              onKeyDown={enter(() => void openMeta())}
+            />
+            {go('pkOpen', 'Open', () => void openMeta())}
+          </div>,
+          meta && (
+            <div className="meta-box" id="pkMeta">
+              <Envelope meta={meta} />
+              <div className="row wrap">
+                <span className="metaic">
+                  <Pix id={about(meta).icon} size={24} />
+                </span>
+                <div className="grow">
+                  <b>{about(meta).title}</b>
+                  <div className="tiny dim">
+                    {fmtBytes(meta.size)} · from {meta.sender || 'someone'} · share {meta.shareId}
+                  </div>
+                </div>
+                {meta.expires > 0 && <span className="pill warn">expires {fmtExpiry(meta.expires)}</span>}
+              </div>
+              {meta.note && <p className="small metanote">“{meta.note}”</p>}
+              {meta.release && step === 2 && (
+                <p className="small">
+                  Ask {meta.sender || 'the sender'} for the <b>release code</b> for share{' '}
+                  <b>{meta.shareId}</b>.
+                </p>
+              )}
+            </div>
+          ),
+        )}
+        {stepRow(
+          2,
+          meta?.totp && !meta.release ? 'Authenticator code' : 'Release code',
+          meta && !meta.release && !meta.totp ? 'not needed' : 'from the sender',
+          meta && (
+            <>
+              {meta.release && (
+                <div className="withbtns wideb">
+                  <input
+                    ref={code}
+                    className="field codein"
+                    id="pkCode"
+                    maxLength={11}
+                    placeholder="XXXXX-XXXXX"
+                    aria-label="Release code"
+                    autoComplete="off"
+                    onKeyDown={enter(() => (meta.totp ? otp.current?.focus() : void checkCode()))}
+                  />
+                  {!meta.totp && go('pkCodeGo', 'Continue', () => void checkCode())}
+                </div>
+              )}
+              {meta.totp && (
+                <>
+                  <span className="label">Authenticator code · checked in this browser only</span>
+                  <div className="withbtns wideb">
+                    <input
+                      ref={otp}
+                      className="field codein"
+                      id="pkOtp"
+                      inputMode="numeric"
+                      maxLength={7}
+                      placeholder="••• •••"
+                      aria-label="Authenticator code"
+                      autoComplete="off"
+                      onKeyDown={enter(() => void checkCode())}
+                    />
+                    {go('pkCodeGo', 'Continue', () => void checkCode())}
+                  </div>
+                </>
+              )}
+            </>
+          ),
+        )}
+        {stepRow(
+          3,
+          'Encryption password',
+          'sent separately',
+          <div className="withbtns wideb">
+            <input
+              ref={encPw}
+              className="field"
+              id="pkEnc"
+              type="password"
+              placeholder="Password"
+              aria-label="Encryption password"
+              autoComplete="off"
+              onKeyDown={enter(() => void decrypt())}
+            />
+            {go('pkDecrypt', 'Decrypt', () => void decrypt())}
+          </div>,
+        )}
+      </div>
+      {step > 0 && (
+        <button className="linkish" onClick={reset}>
+          Start over
+        </button>
+      )}
     </div>
   );
 }

@@ -14,7 +14,7 @@ PacCrypt has password and secret inputs in eight places:
 |---|---|
 | Lock screen (create, unlock, recovery) | The player's **PacCrypt passphrase**. It derives the key (Argon2id) that encrypts their profile. |
 | Encrypt / Decrypt and Files | The password that encrypts **this text or file**. |
-| Share → PacShare | The **pickup and encryption passwords** of a share. **Generate** fills them with random ones and shows them. |
+| Share → PacShare | The **pickup and encryption passwords** of a share. **Generate** fills them with random ones and shows them. Generated ones are also saved in the player's own encrypted vault, unless they turn that off in Settings. |
 | Share → Open | The same two passwords, typed by the recipient. |
 | Vault → Logins | An entry in the player's own **password vault**, stored encrypted. **Generate** fills it with a random password and shows it. |
 | Vault → Wi-Fi | The password of a **Wi-Fi network** the player saves, stored encrypted. PacCrypt never connects to a network. It only shows a QR code that a phone can scan. |
@@ -41,7 +41,7 @@ Vault → Logins → **Import** reads a file the player exported from their old 
 
 ### File downloads
 
-Encrypted files, decrypted files, PacShare packages and backups are saved with a normal `<a download>` link. Downloads are always served as `application/octet-stream`, so a decrypted file is never shown inside the page.
+Encrypted files, decrypted files, PacShare packages and backups are saved with a normal `<a download>` link. A share with several files has **Save all**, which starts one download per file. Downloads are always served as `application/octet-stream`, so a decrypted file is never shown inside the page.
 
 There is no `window.open`, no popup and no external URL.
 
@@ -81,7 +81,7 @@ The first friends or chat call shows Patchwork's consent prompt. If the player r
 2. **Encrypt:** on Tools → Encrypt, type some text and a password (or press **Fill** to use the generated one, after copying it from the generator above), then press **Encrypt**. Copy the ciphertext, switch to **Decrypt**, paste it, and decrypt it with the same password.
 3. **Authenticator:** on Vault → Codes, press **Enter secret**, paste `JBSWY3DPEHPK3PXP` and press **Add**. A 6-digit code appears and refreshes every 30 s.
 4. **Quick 2FA code:** on Tools, paste the same secret into **Quick 2FA code** and press **Get code**. It shows the same code as the vault.
-5. **PacShare:** on Share → Send, open **Settings** and choose **Text**. Type some text, press **Generate** in both password fields, then **Create share**. Copy the link, the passwords and the release code from the finished screen. Open it in a private window, or with Share → Open, and enter them. "My shares" also shows the release code.
+5. **PacShare:** on Share → Send, open **Settings** and choose **Text**. Type some text, press **Generate** in both password fields, then **Create share**. Copy the link, the passwords and the release code from the finished screen. Open it in a private window, or with Share → Open, and enter them. "My shares" also shows the release code, and Vault → Logins has the two passwords.
 6. **Lock:** press the padlock in the profile card (on small screens, at the top), or press Esc three times quickly. Unlock with the passphrase.
 7. **Arcade:** on Tools → Arcade, press **Play**. Use the arrow keys, swipe, or the on-screen pad. Press **End run** to post a score.
 8. **Chat Share** needs two accounts that are friends. It can be skipped in a single-account review.

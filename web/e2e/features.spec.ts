@@ -227,11 +227,14 @@ test('files: empty, unicode-named and AES-CBC files round-trip', async ({ page }
     await page.locator('#filePw').fill('pw-1');
     await page.locator('#fileRun').click();
     const rows = page.locator('#fileJobs li');
-    await expect(rows.getByRole('button', { name: 'Save', exact: true })).toHaveCount(2, { timeout: 30_000 });
+    await expect(rows.getByRole('button', { name: /^Save / })).toHaveCount(2, { timeout: 30_000 });
     const enc: string[] = [];
     for (let i = 0; i < 2; i++) {
       const dl = page.waitForEvent('download');
-      await rows.nth(i).getByRole('button', { name: 'Save', exact: true }).click();
+      await rows
+        .nth(i)
+        .getByRole('button', { name: /^Save / })
+        .click();
       const d = await dl;
       const p = info.outputPath(`${alg[0]}-${d.suggestedFilename()}`);
       await d.saveAs(p);
@@ -248,7 +251,7 @@ test('files: empty, unicode-named and AES-CBC files round-trip', async ({ page }
     await (await again).setFiles(enc);
     await page.locator('#filePw').fill('pw-1');
     await page.locator('#fileRun').click();
-    await expect(rows.getByRole('button', { name: 'Save', exact: true })).toHaveCount(2, { timeout: 30_000 });
+    await expect(rows.getByRole('button', { name: /^Save / })).toHaveCount(2, { timeout: 30_000 });
     for (let i = 0; i < 2; i++)
       await rows
         .first()

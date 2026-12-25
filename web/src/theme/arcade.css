@@ -2076,17 +2076,14 @@ body.guest .member-only {
 .login .pair {
   margin-top: 10px;
 }
+/* Two side by side where the longest label fits next to its buttons, else one above the other. */
 .pair {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(256px, 100%), 1fr));
   gap: 8px;
 }
 .pair .wide {
   grid-column: 1 / -1;
-}
-@media (min-width: 560px) {
-  .pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 .cred {
   display: grid;
@@ -2102,6 +2099,9 @@ body.guest .member-only {
 }
 .cred .k {
   grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 10.5px;
   color: var(--dim);
 }
@@ -2863,75 +2863,32 @@ body.guest .gate {
   color: var(--yellow);
   letter-spacing: 0.1em;
 }
-.pickup {
-  border-radius: var(--r2);
-  overflow: hidden;
-  background: #070a1f;
-  border: 2px solid var(--cyan);
-  box-shadow:
-    0 0 0 2px #05060f,
-    0 0 24px rgba(34, 243, 255, 0.2);
+/* The pickup page: the app's header and one card. It shows without a profile, so also when locked. */
+.shell.pickuppage,
+body.locked .shell.pickuppage {
+  display: block;
+  max-width: 760px;
 }
-.urlbar {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 9px 14px;
-  background: #0d1238;
-  font-size: 11px;
-  color: var(--dim);
-  white-space: nowrap;
-  overflow: hidden;
-  border-bottom: 2px solid var(--line);
-}
-.urlbar svg {
-  color: var(--green);
-}
-.urlbar .dots {
-  display: flex;
-  gap: 5px;
-  margin-right: 4px;
-}
-.urlbar .dots i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--red);
-}
-.urlbar .dots i:nth-child(2) {
-  background: var(--yellow);
-}
-.urlbar .dots i:nth-child(3) {
-  background: var(--green);
-}
-.pkbody {
-  padding: 18px;
+.pickfoot {
+  margin: 14px 4px 0;
 }
 /* Reverse UI: TimelineProgress (re-implemented) */
-.steps {
-  position: relative;
-  margin-top: 12px;
-}
-.tl-line,
-.tl-fill {
+/* Each step draws the line to the next one, so it always meets the numbers. */
+.step:not(:last-child)::before {
+  content: '';
   position: absolute;
   left: 13px;
+  top: 40px;
+  bottom: -12px;
   width: 2px;
-  top: 26px;
-  border-radius: 2px;
-}
-.tl-line {
-  bottom: 26px;
   background: var(--line);
 }
-.tl-fill {
-  height: 0;
+.step.done:not(:last-child)::before {
   background: linear-gradient(var(--yellow), var(--magenta));
   box-shadow: 0 0 8px var(--yellow);
-  transition: height 0.6s var(--io);
 }
 .step {
-  position: static;
+  position: relative;
   display: flex;
   gap: 14px;
   padding: 12px 0;
@@ -2967,11 +2924,6 @@ body.guest .gate {
   background: var(--green);
   border-color: var(--green);
   color: #05060f;
-  font-size: 0;
-}
-.step.done .num::after {
-  content: '✓';
-  font-size: 13px;
 }
 @keyframes breathe {
   to {
@@ -2979,14 +2931,9 @@ body.guest .gate {
   }
 }
 .step .act {
-  display: none;
   margin-top: 8px;
 }
-.step.on .act {
-  display: block;
-}
 .meta-box {
-  display: none;
   margin-top: 10px;
   padding: 12px;
   border-radius: 12px;
@@ -2994,8 +2941,30 @@ body.guest .gate {
   border: 2px solid var(--line);
   font-size: 13px;
 }
-.step.done .meta-box {
-  display: block;
+.meta-box .grow {
+  min-width: 150px;
+}
+.ready > .linkish {
+  margin-top: 14px;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.meta-box p {
+  margin: 8px 0 0;
+}
+.meta-box .env,
+.metaic,
+.metanote {
+  color: var(--yellow);
+}
+.field.codein {
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+.step .act .drop,
+.step .act .withbtns + .label {
+  margin-top: 10px;
 }
 .ask {
   margin-top: 10px;
@@ -3168,6 +3137,74 @@ body.guest .gate {
 }
 .drop b {
   color: var(--cyan);
+}
+.drop.over {
+  border-style: solid;
+  border-color: var(--yellow);
+  box-shadow: 0 0 16px rgba(255, 212, 0, 0.35);
+}
+.drop.over b {
+  color: var(--yellow);
+}
+button.drop {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+}
+#psFiles .linkish {
+  flex: none;
+}
+.drop.slim {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 14px;
+  font-size: 13px;
+}
+.drop.slim .e {
+  display: flex;
+  font-size: 12px;
+}
+/* A file that is in: a green frame and a check on its icon. */
+.files .ic {
+  position: relative;
+}
+.files .ic.ready {
+  color: var(--green);
+}
+.files .okmark {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border-radius: 6px;
+  background: #070a22;
+  border: 2px solid var(--green);
+  color: var(--green);
+}
+.files.scrolls {
+  max-height: 330px;
+  overflow-y: auto;
+  padding: 2px 6px 2px 0;
+  margin: 10px 0;
+}
+.okline > svg {
+  color: var(--green);
+}
+/* Three choices need a line of their own. */
+.settings .set.below .seg {
+  flex: 1 0 100%;
+  justify-content: flex-start;
+}
+.savednote {
+  margin-top: 10px;
+}
+.savednote svg {
+  color: var(--green);
 }
 .drop .e {
   font-size: 30px;
@@ -4261,9 +4298,13 @@ body.locked .ruipanel {
   box-shadow: 0 0 14px rgba(255, 212, 0, 0.4);
 }
 
+#pkText {
+  white-space: pre-wrap;
+  margin: 0 0 10px;
+}
+
 /* ---- PacShare: the settings panel and the finished share ---- */
-#ps-send .drop {
-  width: 100%;
+#ps-send .drop:not(.slim) {
   padding: 18px;
 }
 #psSummary {

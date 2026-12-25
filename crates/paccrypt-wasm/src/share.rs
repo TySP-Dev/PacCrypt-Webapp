@@ -8,7 +8,7 @@ use crate::{js_err, to_js, JsResult};
 use paccrypt_core::item::Shared;
 use paccrypt_core::kdf::Argon2Params;
 use paccrypt_core::pacshare::{self, Options};
-use paccrypt_core::{Algorithm, Error};
+use paccrypt_core::{bundle, Algorithm, Error};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use wasm_bindgen::prelude::*;
@@ -29,6 +29,9 @@ struct CreateOpts {
     totp: bool,
     expires: f64,
     alg: String,
+    /// Also keep both passwords, as an entry under Logins.
+    #[serde(default)]
+    save_passwords: bool,
 }
 
 impl Drop for CreateOpts {
@@ -43,6 +46,8 @@ impl Drop for CreateOpts {
 struct CreatedOut {
     share_id: String,
     item_id: String,
+    /// The vault entry with both passwords, when it was asked for.
+    saved_id: Option<String>,
     /// `ps1.…` when the share is small enough for a link, else empty.
     fragment: String,
     size: usize,
@@ -145,11 +150,31 @@ fn create(data: &[u8], o: &CreateOpts, mem_mib: u32, link_max: u32, now: f64) ->
         "releaseCode": c.release_code.as_deref().map(|s| s.as_str()),
         "otpSecret": c.totp_secret.as_deref().map(|s| s.as_str()),
     });
-    let item_id = with_profile(|p| p.put_item("vault", item, now as u64))?;
+    let saved = o.save_passwords.then(|| {
+        let name = format!("PacShare {} · {}", c.share_id, o.label);
+        json!({
+            "type": "login",
+            "source": "pacshare",
+            "shareId": c.share_id,
+            "name": name.chars().take(80).collect::<String>(),
+            "username": "",
+            "url": "",
+            "note": "",
+            "pickupPassword": o.pickup_password,
+            "password": o.encryption_password,
+        })
+    });
+    // Both or neither: nothing can fail between the two.
+    let (item_id, saved_id) = with_profile(|p| {
+        let item_id = p.put_item("vault", item, now as u64)?;
+        let saved_id = saved.map(|s| p.put_item("vault", s, now as u64)).transpose()?;
+        Ok((item_id, saved_id))
+    })?;
     LAST.with(|l| *l.borrow_mut() = Some(c.bytes.clone()));
     to_js(&CreatedOut {
         share_id: c.share_id,
         item_id,
+        saved_id,
         fragment: if delivery == "link" {
             fragment
         } else {
@@ -255,4 +280,46 @@ pub fn pacshare_open_item(handle: u32, encryption_password: &str, release_code: 
         _ => Err(Error::invalid("not an open share")),
     })?;
     to_js(&receive(&r.0, &r.1).map_err(js_err)?)
+}
+
+/// What goes in front of several files' contents: `files` is `[{ name, mime, size }]`.
+#[wasm_bindgen]
+pub fn bundle_head(files: JsValue) -> JsResult<Vec<u8>> {
+    let files: Vec<FileEntry> =
+        serde_wasm_bindgen::from_value(files).map_err(|e| JsError::new(&format!("invalid: {e}")))?;
+    let files = files.into_iter().map(|f| bundle::Entry {
+        name: f.name,
+        mime: f.mime,
+        size: f.size as u64,
+    });
+    bundle::head(files.collect()).map_err(js_err)
+}
+
+#[derive(Serialize, Deserialize)]
+struct FileEntry {
+    name: String,
+    mime: String,
+    size: f64,
+}
+
+#[derive(Serialize)]
+struct BundleIndex {
+    /// Where the first file starts.
+    from: usize,
+    files: Vec<FileEntry>,
+}
+
+/// The files in a decrypted bundle, from its first bytes and its whole length.
+#[wasm_bindgen]
+pub fn bundle_index(start: &[u8], len: f64) -> JsResult<JsValue> {
+    let (from, files) = bundle::index(start, len as u64).map_err(js_err)?;
+    let files = files.into_iter().map(|f| FileEntry {
+        name: f.name,
+        mime: f.mime,
+        size: f.size as f64,
+    });
+    to_js(&BundleIndex {
+        from,
+        files: files.collect(),
+    })
 }

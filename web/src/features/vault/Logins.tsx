@@ -12,6 +12,9 @@ import { clearOpen, peekOpen } from './open';
 import { ShareItem } from './ShareItem';
 import { hasPendingPassword, takePendingPassword } from './pending';
 
+/** An entry PacShare made: the pickup and encryption passwords of one share. */
+const isSharePair = (i: Item | null) => !!i?.pickupPassword;
+
 function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) {
   const name = useRef<HTMLInputElement | null>(null);
   const user = useRef<HTMLInputElement | null>(null);
@@ -21,6 +24,8 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
   const [fromGen] = useState(() => (item ? null : takePendingPassword()));
   const password = usePasswordField(fromGen);
   const [settings, setSettings] = useState(false);
+  // A share's two passwords: changing them here would not change the share.
+  const pair = isSharePair(item);
   const save = async () => {
     const n = name.current?.value.trim() ?? '';
     if (!n) return setErr('Give the login a name.');
@@ -30,6 +35,7 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
         ...(item ? { id: item.id, created: item.created } : {}),
         type: 'login',
         name: n.slice(0, 80),
+        ...(pair ? { shareId: item!.shareId, pickupPassword: { $keep: true } } : {}),
         username: (user.current?.value ?? '').slice(0, 200),
         url: (url.current?.value ?? '').slice(0, 300),
         // Leave the stored password alone unless a new one was typed.
@@ -48,38 +54,42 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
       <div className="pair">
         <input
           ref={name}
-          className="field"
+          className={pair ? 'field wide' : 'field'}
           id="loginName"
           placeholder="Name, e.g. itch.io"
           aria-label="Name"
           defaultValue={String(item?.name ?? '')}
         />
-        <input
-          ref={url}
-          className="field"
-          placeholder="Website (optional)"
-          aria-label="Website"
-          defaultValue={String(item?.url ?? '')}
-        />
-        <input
-          ref={user}
-          className="field wide"
-          id="loginUser"
-          placeholder="Username or email"
-          aria-label="Username"
-          autoComplete="off"
-          defaultValue={String(item?.username ?? '')}
-        />
-        <div className="wide">
-          <PasswordField
-            field={password}
-            id="loginPass"
-            label="Password"
-            placeholder={item?.password ? 'New password (optional)' : 'Password'}
-            settings={settings}
-            onSettings={() => setSettings(!settings)}
-          />
-        </div>
+        {!pair && (
+          <>
+            <input
+              ref={url}
+              className="field"
+              placeholder="Website (optional)"
+              aria-label="Website"
+              defaultValue={String(item?.url ?? '')}
+            />
+            <input
+              ref={user}
+              className="field wide"
+              id="loginUser"
+              placeholder="Username or email"
+              aria-label="Username"
+              autoComplete="off"
+              defaultValue={String(item?.username ?? '')}
+            />
+            <div className="wide">
+              <PasswordField
+                field={password}
+                id="loginPass"
+                label="Password"
+                placeholder={item?.password ? 'New password (optional)' : 'Password'}
+                settings={settings}
+                onSettings={() => setSettings(!settings)}
+              />
+            </div>
+          </>
+        )}
       </div>
       {settings && (
         <div className="sub genpanel" id="loginGenPanel">
@@ -127,15 +137,16 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
 export function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
   const [sharing, setSharing] = useState(false);
   const n = String(it.name ?? 'Login');
+  const pair = isSharePair(it);
   const about = [
     String(it.url ?? '')
       .replace(/^https?:\/\/(www\.)?/, '')
       .split(/[/?#]/)[0],
-    it.source === 'generator' && 'from the password generator',
+    pair ? 'the two passwords of a share' : it.source === 'generator' && 'from the password generator',
     it.note && 'note attached',
   ].filter((x) => x && x !== n);
   return (
-    <li data-login={it.id} className="login">
+    <li data-login={it.id} id={it.id} className="login">
       <div className="top">
         <span className="ic" style={{ color: colorFor(it.id) }}>
           {n[0]}
@@ -146,25 +157,35 @@ export function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
           </div>
           {about.length > 0 && <div className="u">{about.join(' · ')}</div>}
         </div>
-        <button
-          className="btn sm ghost"
-          aria-expanded={sharing}
-          onClick={() => setSharing(!sharing)}
-          aria-label={`Share ${n}`}
-        >
-          Share
-        </button>
+        {!pair && (
+          <button
+            className="btn sm ghost"
+            aria-expanded={sharing}
+            onClick={() => setSharing(!sharing)}
+            aria-label={`Share ${n}`}
+          >
+            Share
+          </button>
+        )}
         <button className="btn sm ghost" onClick={onEdit} aria-label={`Edit ${n}`}>
           Edit
         </button>
       </div>
       <div className="pair">
-        <ValueRow label="Username" value={String(it.username ?? '')} copied={`Copied the ${n} username`} />
+        {pair ? (
+          <SecretRow
+            label="Pickup password"
+            load={() => reveal('vault', it.id, 'pickupPassword')}
+            copied="Copied the pickup password"
+          />
+        ) : (
+          <ValueRow label="Username" value={String(it.username ?? '')} copied={`Copied the ${n} username`} />
+        )}
         <SecretRow
-          label="Password"
+          label={pair ? 'Encryption password' : 'Password'}
           has={!!it.password}
           load={() => reveal('vault', it.id, 'password')}
-          copied={`Copied the ${n} password`}
+          copied={pair ? 'Copied the encryption password' : `Copied the ${n} password`}
         />
       </div>
       {sharing && <ShareItem it={it} title={n} onDone={() => setSharing(false)} />}

@@ -110,6 +110,16 @@ export async function addWifi(page: Page, name: string, password: string) {
   await expect(page.locator('#wifi li', { hasText: name })).toBeVisible();
 }
 
+/** Chooses files through the system picker that `target` opens. */
+export async function chooseFiles(
+  page: Page,
+  target: string,
+  files: { name: string; mimeType: string; buffer: Buffer }[],
+) {
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator(target).click()]);
+  await chooser.setFiles(files);
+}
+
 /** Makes a text share and returns its link fragment (`#ps1.…`). */
 export async function textShare(page: Page, text: string, opts: { release?: boolean; note?: string } = {}) {
   await openTab(page, 'share');

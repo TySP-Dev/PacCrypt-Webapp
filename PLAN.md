@@ -187,7 +187,7 @@ Every slot uses the same envelope: `{ v, kind, rev, nonce, ct }`. That lets `pat
 
 - **Personal home:** "Welcome back, *displayName*" with the Patchwork avatar, pinned tools, recent activity, **continue where you left off** (encrypted drafts), and the sync state per device.
 - **Personal look:** PacCrypt ships the **Arcade Pocket** design (mock 7). Accent colour, density and reduced motion are personal settings that sync. The profile already stores a theme id, so alternate themes can come later.
-- **Secure notes and snippets**, plus **saved logins**: the password generator can save straight into the vault, and the login form can generate a password itself. The Wi-Fi form and PacShare's pickup and encryption passwords have it too: a finished share offers to show and copy the generated ones, which are kept in memory only, until a new share, leaving the tab or a lock. They all share one generator, whose options (never a password) are the profile field `passwordOptions`. **Fill** puts the generated password into the encrypt text and files fields.
+- **Secure notes and snippets**, plus **saved logins**: the password generator can save straight into the vault, and the login form can generate a password itself. The Wi-Fi form and PacShare's pickup and encryption passwords have it too: a finished share offers to show and copy the generated ones, and saves both in the vault (§7.3). They all share one generator, whose options (never a password) are the profile field `passwordOptions`. **Fill** puts the generated password into the encrypt text and files fields.
 - **Wi-Fi networks** (`vault` items of `type: 'wifi'`): name, security, password, hidden and a note. **QR code** shows the standard `WIFI:` text, built and escaped in Rust (`wifi.rs`). The code contains the password, so it is only drawn when asked for.
 - **Sharing a vault entry:** **Share** on a login, a Wi-Fi network or a 2FA code asks how: encrypted chat (§6.6) or PacShare (§7.7).
 - **Vault search** covers codes, logins, Wi-Fi networks, notes and keys at once, from any vault tab (`features/vault/search.ts`). It looks at names, usernames, websites, notes and tags, never at passwords or secrets, which stay in WASM.
@@ -310,7 +310,7 @@ Secure Chat Share (§6) only works between Patchwork players. **PacShare** cover
 
 ### 7.3 Sender flow (signed-in PacCrypt user)
 
-1. Choose a file, write a text, or press **Share** on a vault entry. Set a **pickup password** and an **encryption password**, or press **Generate** in the field. One **Settings** panel holds the rest: file or text, the release code (on by default), the authenticator code, the expiry and the password generator. These choices are the profile field `pacshareOptions`, which never holds a password.
+1. Choose files (up to 100, 256 MB together), write a text, or press **Share** on a vault entry. Chosen files are listed at once, with **Remove** on each. Set a **pickup password** and an **encryption password**, or press **Generate** in the field. One **Settings** panel holds the rest: file or text, the release code (on by default), the authenticator code, the expiry, saving the passwords and the password generator. These choices are the profile field `pacshareOptions`, which never holds a password.
 2. PacCrypt builds the `.pacshare` envelope:
    - **Metadata** (file name, size, algorithm, note, expiry, share ID, sender display name, which gates are on, and the TOTP secret if the authenticator code is used) is encrypted under the **pickup password** (Argon2id).
    - The **payload** is encrypted with the chosen algorithm under the payload key from 7.2.
@@ -318,7 +318,11 @@ Secure Chat Share (§6) only works between Patchwork players. **PacShare** cover
 3. Output, chosen by size:
    - **PacShare link** for text and small files (≤ ~6 KB after compression and encryption): `https://<slug>.<games domain>/#ps1.<base64url envelope>`. The payload lives in the URL **fragment**, which browsers never send to the server, so Patchwork never sees it. A QR code is offered when the link is short enough.
    - **`.pacshare` file** for anything larger. The sender sends it any way they like: email, a USB stick, cloud storage.
-4. The finished share takes the form's place and lists what to hand over, in order: the link, QR code or file, then the passwords, then the release code. The passwords should go **over a different channel** than the link.
+4. **Saved passwords:** both passwords can be saved as one entry under Logins (`type: 'login'`, `source: 'pacshare'`, with `shareId`, `pickupPassword` and `password`). The setting is *If generated* (the default: when at least one came from **Generate**), *Always* or *Never*. Rust writes the entry together with the share record, so one never exists without the other. The entry can be renamed and deleted, but its passwords can't be edited and it can't be shared. Revoking a share leaves it.
+   - This means the vault can hold everything but the link or file itself. The vault is encrypted like every slot, and *Never* keeps the old behaviour: the passwords stay in memory until a new share, leaving the tab or a lock.
+5. The finished share takes the form's place and lists what to hand over, in order: the link, QR code or file, then the passwords, then the release code. The passwords should go **over a different channel** than the link.
+
+**Several files** use the kind `files`. The payload is one bundle (`bundle.rs`): `PCB1`, a length, a JSON list of names, types and sizes, then the contents, encrypted as one. The metadata only says "3 files", so the names stay hidden until everything is decrypted. On opening, the sizes must add up exactly, folder parts are removed from names, and duplicate names get a number. A single file is still sent as kind `file`, which older versions open too.
 
 ### 7.4 Recipient flow (no account, direct play)
 
@@ -328,8 +332,10 @@ The recipient never needs the sender's saves. Everything they need is in the lin
 2. Enter the **pickup password**. The metadata shows the file name, size, note, expiry, and *"Ask Pixel Fox for the release code for share **PS-4F2A**."*
 3. The recipient asks the sender by any channel: message, call, in person.
 4. Enter the **release code**, plus the **authenticator code** if the sender turned it on. The authenticator code is checked with ±1 window.
-5. Enter the **encryption password**, then decrypt and **download**.
+5. Enter the **encryption password**, then decrypt. A single file **downloads** by itself, several files come as a list with **Save** and **Save all**, and a message can be copied.
 6. Nothing is saved. Closing the tab clears everything.
+
+The pickup page (`PickupScreen.tsx`) has the app's header, with the skull and its easter egg, and one card. The Share tab's **Open** pane uses the same steps.
 
 ### 7.5 "My shares" (sender, synced through saves)
 

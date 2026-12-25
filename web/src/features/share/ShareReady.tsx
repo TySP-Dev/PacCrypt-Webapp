@@ -3,6 +3,8 @@ import { reveal } from '../../account/profile';
 import { fmtBytes, saveBlob } from '../../app/download';
 import { Pix } from '../../components/Pix';
 import { SecretRow, ValueRow } from '../../components/SecretRow';
+import { ReadyHead } from '../../components/ReadyHead';
+import { useNav } from '../../state/nav';
 import { Qr } from '../vault/Qr';
 import { fmtExpiry } from './fragment';
 
@@ -27,23 +29,16 @@ export const untilText = (expires: number, soon: boolean) =>
 
 /** The finished share: what to send, and what to hand over some other way. */
 export function ShareReady({ made, onDone }: { made: MadeShare; onDone: () => void }) {
+  const go = useNav((s) => s.go);
   const file = `${made.shareId}.pacshare`;
   return (
     <div id="psMade" className="ready">
-      <div className="row">
-        <span className="tick" aria-hidden="true">
-          <Pix id="check" size={24} />
-        </span>
-        <div className="grow state">
-          <b role="status">Your share is ready</b>
-          <div className="row wrap">
-            <span className="pill sid">{made.shareId}</span>
-            <span className="pill">{made.until}</span>
-            {made.codeUntil && <span className="pill">2FA code: {made.codeUntil.toLowerCase()}</span>}
-            {made.release && <span className="pill warn">needs a release code</span>}
-          </div>
-        </div>
-      </div>
+      <ReadyHead title="Your share is ready">
+        <span className="pill sid">{made.shareId}</span>
+        <span className="pill">{made.until}</span>
+        {made.codeUntil && <span className="pill">2FA code: {made.codeUntil.toLowerCase()}</span>}
+        {made.release && <span className="pill warn">needs a release code</span>}
+      </ReadyHead>
 
       <section>
         <span className="label">1 · Send this</span>
@@ -96,11 +91,22 @@ export function ShareReady({ made, onDone }: { made: MadeShare; onDone: () => vo
             ))}
           </div>
         )}
-        <p className="tiny dim">
-          {made.kept.length > 0
-            ? "Copy the generated passwords now. They aren't saved, and the share can't be opened without them."
-            : "The share can't be opened without the two passwords you typed, and they aren't saved."}
-        </p>
+        {made.savedId ? (
+          <div className="row between wrap savednote" id="psSaved">
+            <span className="small">
+              <Pix id="check" /> Saved in your vault, under Logins
+            </span>
+            <button className="btn sm ghost" onClick={() => go('vault', made.savedId, 'logins')}>
+              View in vault
+            </button>
+          </div>
+        ) : (
+          <p className="tiny dim">
+            {made.kept.length > 0
+              ? "Copy the generated passwords now. They aren't saved, and the share can't be opened without them."
+              : "The share can't be opened without the two passwords you typed, and they aren't saved."}
+          </p>
+        )}
       </section>
 
       {made.release && (

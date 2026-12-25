@@ -76,7 +76,7 @@ test('tools: Fill for files, and the file opens with that password', async ({ pa
     await page.locator('#fileDrop').click();
     await (await chooser).setFiles(path);
   };
-  const save = page.locator('#fileJobs li').getByRole('button', { name: 'Save', exact: true });
+  const save = page.locator('#fileJobs li').getByRole('button', { name: /^Save / });
   const plain = info.outputPath('a.txt');
   writeFileSync(plain, 'hello');
   await pick(plain);

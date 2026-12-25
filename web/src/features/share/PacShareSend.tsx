@@ -5,7 +5,7 @@ import { describeError } from '../../crypto/rpc';
 import type { ShareCreateOptions } from '../../crypto/types';
 import { logActivity, mutate, putItem, reveal, useProfile, type Item } from '../../account/profile';
 import { copyText } from '../../app/clipboard';
-import { fmtBytes, pickFile, saveBlob } from '../../app/download';
+import { fmtBytes, saveBlob } from '../../app/download';
 import { unlock as unlockAchievement } from '../../app/rewards';
 import { isMember, usePlatform } from '../../patchwork/store';
 import { useSettings } from '../../state/settings';
@@ -17,7 +17,10 @@ import { attach, codeOnly, minutesText, useAttached, useCodeRelease, type Attach
 import { fmtExpiry, shareBase } from './fragment';
 import { EXPIRIES, setShareOptions, useShareOptions } from './options';
 import { ShareReady, untilText, type MadeShare } from './ShareReady';
+import { FileDrop } from '../../components/FileDrop';
+import { FileRow } from '../../components/FileRow';
 import { Pix } from '../../components/Pix';
+import { addFiles, countText, totalOf } from './files';
 import { ValueRow } from '../../components/SecretRow';
 import { SettingsButton } from '../../components/SettingsButton';
 
@@ -41,7 +44,7 @@ function PacShareSettings({ entry, onGenerator }: { entry: Attached | null; onGe
           </span>
           <div className="grow">
             <b>What to share</b>
-            <span>A file of up to 256 MB, or a message you write here</span>
+            <span>Files of up to 256 MB in all, or a message you write here</span>
           </div>
           <div className="seg" role="radiogroup" aria-label="What to share">
             {(['file', 'text'] as const).map((k) => (
@@ -131,6 +134,36 @@ function PacShareSettings({ entry, onGenerator }: { entry: Attached | null; onGe
           </div>
         )}
       </div>
+      <div className="set below">
+        <span className="e">
+          <Pix id="vault" size={24} />
+        </span>
+        <div className="grow">
+          <b>Save passwords to your vault</b>
+          <span>
+            Both, in one entry under Logins. &quot;If generated&quot; means when Generate made one of them
+          </span>
+        </div>
+        <div className="seg" role="radiogroup" aria-label="Save passwords to your vault">
+          {(
+            [
+              ['generated', 'If generated'],
+              ['always', 'Always'],
+              ['never', 'Never'],
+            ] as const
+          ).map(([k, text]) => (
+            <button
+              key={k}
+              role="radio"
+              aria-checked={o.keep === k}
+              className={o.keep === k ? 'on' : ''}
+              onClick={() => setShareOptions({ keep: k })}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="set" id="psGenPanel">
         <span className="e">
           <Pix id="digits" size={24} />
@@ -154,7 +187,7 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
   const o = useShareOptions();
   const entry = useAttached((s) => s.entry);
   const [codeRelease] = useCodeRelease();
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [made, setMade] = useState<MadeShare | null>(null);
@@ -174,10 +207,15 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
     if (entry) setMade(null);
   }
 
+  const pick = (f: File[]) => {
+    setFiles(f);
+    setErr(null);
+  };
+
   const build = async () => {
     setErr(null);
     const body = !entry && kind === 'text' ? (text.current?.value ?? '') : null;
-    if (!entry && kind === 'file' && !file) return setErr('Choose a file to share.');
+    if (!entry && kind === 'file' && !files.length) return setErr('Choose a file to share.');
     if (!entry && kind === 'text' && !body) return setErr('Write the message to share.');
     const pickup = p1.input.current?.value ?? '';
     const enc = p2.input.current?.value ?? '';
@@ -194,12 +232,18 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
       const now = Date.now();
       const minutes = entry?.minutes ?? 0;
       const expires = codeOnly(entry) ? now + minutes * 60_000 : o.expiry ? now + o.expiry * DAY : 0;
-      const name = entry ? entry.title : kind === 'text' ? 'message.txt' : file!.name;
+      const one = files.length === 1 ? files[0]! : null;
+      const name = entry
+        ? entry.title
+        : kind === 'text'
+          ? 'message.txt'
+          : (one?.name ?? countText(files.length));
       const opts: ShareCreateOptions = {
         // The core sets the kind, name and type of a vault entry itself.
-        kind: entry ? 'item' : kind,
+        // One file is sent as it always was, so older versions open it too.
+        kind: entry ? 'item' : kind === 'file' && !one ? 'files' : kind,
         name: entry ? '' : name,
-        mime: entry ? '' : kind === 'text' ? 'text/plain' : file!.type,
+        mime: entry ? '' : kind === 'text' ? 'text/plain' : (one?.type ?? ''),
         note: note.current?.value ?? '',
         sender:
           (typeof nick === 'string' && nick) ||
@@ -211,13 +255,14 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
         totp: o.totp,
         expires,
         alg: 'xchacha',
+        savePasswords: o.keep === 'always' || (o.keep === 'generated' && kept.length > 0),
       };
       // mutate() refreshes the vault view and schedules the save of the new share record.
       const r = await mutate('vault', () =>
         entry
           ? crypto.pacshareCreateItem(entry.id, entry.codeId, minutes, opts, mib, now)
           : crypto.pacshareCreate(
-              body !== null ? new Blob([body], { type: 'text/plain' }) : file!,
+              body !== null ? new Blob([body], { type: 'text/plain' }) : (one ?? files),
               opts,
               mib,
               now,
@@ -228,7 +273,7 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
       if (!r.fragment) saveBlob(r.blob, `${r.shareId}.pacshare`);
       p1.take();
       p2.take();
-      setFile(null);
+      setFiles([]);
       setSettings(false);
       attach(null);
       setMade({
@@ -258,7 +303,15 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
     );
 
   const summary = [
-    entry ? (entry.codeId ? 'Login' : entry.what) : kind === 'file' ? 'File' : 'Text',
+    entry
+      ? entry.codeId
+        ? 'Login'
+        : entry.what
+      : kind === 'file'
+        ? files.length > 1
+          ? countText(files.length)
+          : 'File'
+        : 'Text',
     `Release code ${release ? 'on' : 'off'}`,
     o.totp && 'Authenticator code on',
     entry?.codeId && `2FA code for ${minutesText(entry.minutes)}`,
@@ -298,25 +351,47 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
             }
           />
         ) : kind === 'file' ? (
-          <button
-            className="drop"
-            id="psPick"
-            onClick={() => void pickFile('*/*').then((f) => f && setFile(f))}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              const f = e.dataTransfer.files[0];
-              if (f) setFile(f);
-            }}
-          >
-            <div className="e">
-              <Pix id="box" size={24} />
-            </div>
-            <b>Drop a file or choose one</b>
-            <div className="tiny">
-              {file ? `${file.name} · ${fmtBytes(file.size)} selected` : 'Up to 256 MB'}
-            </div>
-          </button>
+          <div id="psFiles">
+            {files.length > 0 && (
+              <>
+                <div className="row between">
+                  <b className="small okline" role="status">
+                    <Pix id="check" /> {countText(files.length)} ready
+                    <span className="dim nowrap"> · {fmtBytes(totalOf(files))} of 256 MB</span>
+                  </b>
+                  {files.length > 1 && (
+                    <button className="linkish tiny" onClick={() => pick([])}>
+                      Remove all
+                    </button>
+                  )}
+                </div>
+                <ul className="list files scrolls" tabIndex={0} aria-label="Files to share">
+                  {files.map((f) => (
+                    <FileRow
+                      key={`${f.name}/${f.size}/${f.lastModified}`}
+                      name={f.name}
+                      size={f.size}
+                      ready
+                      onRemove={busy ? undefined : () => pick(files.filter((x) => x !== f))}
+                    />
+                  ))}
+                </ul>
+              </>
+            )}
+            <FileDrop
+              id="psPick"
+              icon="box"
+              title={files.length ? 'Add more files' : 'Drop files or choose them'}
+              hint="Up to 256 MB in all"
+              slim={files.length > 0}
+              disabled={busy}
+              onFiles={(more) => {
+                const r = addFiles(files, more);
+                setFiles(r.files);
+                setErr(r.problem);
+              }}
+            />
+          </div>
         ) : (
           <textarea
             ref={text}
@@ -412,6 +487,7 @@ function ShareRow({ it }: { it: Item }) {
         <span className={`pill ${expired ? 'bad' : cls}`}>{expired ? 'expired' : txt}</span>
       </div>
       <div className="tiny dim" style={{ marginTop: 6 }}>
+        {it.kind === 'files' && `${String(it.name)} · `}
         {fmtBytes(Number(it.size ?? 0))} · {String(it.delivery) === 'link' ? 'link' : '.pacshare'} · created{' '}
         {fmtExpiry(Number(it.created ?? 0))} ·{' '}
         {revoked ? 'release code deleted' : `expires ${fmtExpiry(expires)}`}

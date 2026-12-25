@@ -149,7 +149,7 @@ export type TimedCode =
     };
 
 /** `item` is a login or a Wi-Fi network, `code` is authenticator codes for a while. */
-export type ShareKind = 'text' | 'file' | 'item' | 'code';
+export type ShareKind = 'text' | 'file' | 'files' | 'item' | 'code';
 
 export interface ShareCreateOptions {
   kind: ShareKind;
@@ -165,6 +165,14 @@ export interface ShareCreateOptions {
   /** ms since the epoch, 0 = never */
   expires: number;
   alg: 'xchacha' | 'aes_gcm';
+  /** also keep both passwords, as an entry under Logins */
+  savePasswords: boolean;
+}
+
+/** One of several files in an opened share. */
+export interface SharedFile {
+  name: string;
+  blob: Blob;
 }
 
 export interface ShareCreated {
@@ -174,6 +182,8 @@ export interface ShareCreated {
   fragment: string;
   size: number;
   blob: Blob;
+  /** the entry under Logins that holds the passwords, or '' */
+  savedId: string;
 }
 
 export interface ShareMeta {

@@ -1,21 +1,30 @@
 /** PacShare in the worker: shares travel as Blobs, so big files aren't copied through JSON. */
 import * as wasm from './pkg/paccrypt_wasm';
 import type { Ctx } from './ctx';
-import type { SharedItem, ShareCreateOptions, ShareCreated, ShareMeta } from './types';
+import type { SharedFile, SharedItem, ShareCreateOptions, ShareCreated, ShareMeta } from './types';
 
 /** Link fragments up to this length (~6 KB) become `#ps1.` links; bigger shares are files. */
 export const LINK_MAX = 6 * 1024;
+/** The list of names at the start of several files is never longer (`bundle.rs`). */
+const HEAD_MAX = 256 * 1024;
 
 export const shareHandlers = {
   async pacshareCreate(
     ctx: Ctx,
-    data: Blob,
+    data: Blob | File[],
     o: ShareCreateOptions,
     mib: number,
     now: number,
   ): Promise<ShareCreated> {
     ctx.progress(0.05);
-    const bytes = new Uint8Array(await data.arrayBuffer());
+    // Several files travel as one: a list of their names and sizes, then their contents.
+    const body = Array.isArray(data)
+      ? new Blob([
+          wasm.bundle_head(data.map((f) => ({ name: f.name, mime: f.type, size: f.size }))) as BlobPart,
+          ...data,
+        ])
+      : data;
+    const bytes = new Uint8Array(await body.arrayBuffer());
     const r = wasm.profile_pacshare_create(bytes, o, mib, LINK_MAX, now) as Omit<ShareCreated, 'blob'>;
     bytes.fill(0);
     const out = wasm.pacshare_take_bytes();
@@ -61,6 +70,27 @@ export const shareHandlers = {
     const out = wasm.pacshare_decrypt(handle, encryption, release);
     ctx.progress(1);
     return new Blob([out as BlobPart], { type: mime || 'application/octet-stream' });
+  },
+
+  /** The final step for a share of several files. */
+  pacshareDecryptFiles(ctx: Ctx, handle: number, encryption: string, release: string): SharedFile[] {
+    ctx.progress(0.2);
+    const out = wasm.pacshare_decrypt(handle, encryption, release);
+    const { from, files } = wasm.bundle_index(out.subarray(0, HEAD_MAX), out.length) as {
+      from: number;
+      files: { name: string; mime: string; size: number }[];
+    };
+    let at = from;
+    const list = files.map((f) => {
+      const blob = new Blob([out.subarray(at, at + f.size) as BlobPart], {
+        type: 'application/octet-stream',
+      });
+      at += f.size;
+      return { name: f.name, blob };
+    });
+    out.fill(0);
+    ctx.progress(1);
+    return list;
   },
 
   /** The final step for a shared vault entry. It stays in WASM. */

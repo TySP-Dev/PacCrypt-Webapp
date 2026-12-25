@@ -3,17 +3,26 @@ import { minutesText } from './attached';
 import { cleanShareOptions } from './options';
 
 describe('PacShare options', () => {
-  const base = { kind: 'file', release: true, totp: false, expiry: 7 };
+  const base = { kind: 'file', release: true, totp: false, expiry: 7, keep: 'generated' };
   it('falls back to the defaults for anything odd', () => {
-    for (const odd of [undefined, null, 'x', [], { kind: 'exe', release: 'yes', totp: 1, expiry: 3 }])
+    for (const odd of [
+      undefined,
+      null,
+      'x',
+      [],
+      { kind: 'exe', release: 'yes', totp: 1, expiry: 3, keep: true },
+    ])
       expect(cleanShareOptions(odd)).toEqual(base);
   });
   it('keeps what makes sense and drops the rest', () => {
-    expect(cleanShareOptions({ kind: 'text', release: false, expiry: 0, password: 'x' })).toEqual({
+    expect(
+      cleanShareOptions({ kind: 'text', release: false, expiry: 0, keep: 'never', password: 'x' }),
+    ).toEqual({
       ...base,
       kind: 'text',
       release: false,
       expiry: 0,
+      keep: 'never',
     });
   });
   it('writes times in words', () => {
