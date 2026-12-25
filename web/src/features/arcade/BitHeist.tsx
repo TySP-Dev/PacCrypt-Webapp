@@ -23,6 +23,23 @@ const KEYS: Record<string, Dir> = {
   D: 'right',
 };
 
+/** Room for the score line and the dock, above and below the board. */
+const AROUND = 125;
+/** The narrowest column that holds the controls, and the gap next to it. */
+const PANEL = 136;
+const GAP = 14;
+
+/**
+ * The board fills the card's width. When that would be too tall for the window, the controls move
+ * beside it and take the rest of the width, so the card is always full and the whole board in view.
+ */
+function layout(width: number, windowHeight: number): { size: number; beside: boolean } {
+  const tall = windowHeight - AROUND;
+  if (width < 420 || (width * H) / W <= tall) return { size: width, beside: false };
+  const size = Math.min(width - PANEL - GAP, Math.max(240, (tall * W) / H));
+  return { size: Math.floor(size), beside: true };
+}
+
 export interface Hud {
   score: number;
   lives: number;
@@ -31,6 +48,7 @@ export interface Hud {
 }
 
 export default function BitHeist({ onOver }: { onOver: (score: number, level: number) => void }) {
+  const root = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const game = useRef<Game>(newGame());
@@ -38,17 +56,23 @@ export default function BitHeist({ onOver }: { onOver: (score: number, level: nu
   const reported = useRef(false);
   const [hud, setHud] = useState<Hud>({ score: 0, lives: 3, level: 1, phase: 'ready' });
   const [muted, setMute] = useState(isMuted);
-  const [T, setT] = useState(20);
+  const [{ size, beside }, setLayout] = useState({ size: 0, beside: false });
 
-  // Tile size follows the card width.
   useEffect(() => {
-    const el = wrap.current;
+    const el = root.current;
     if (!el) return;
-    const fit = () => setT(Math.max(12, Math.min(28, Math.floor(el.clientWidth / W))));
+    const fit = () => {
+      const next = layout(el.clientWidth, window.innerHeight);
+      setLayout((l) => (l.size === next.size && l.beside === next.beside ? l : next));
+    };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('resize', fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', fit);
+    };
   }, []);
 
   const pause = useCallback((p: boolean) => {
@@ -79,14 +103,12 @@ export default function BitHeist({ onOver }: { onOver: (score: number, level: nu
   // The loop.
   useEffect(() => {
     const cv = canvas.current;
-    if (!cv) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = W * T * dpr;
-    cv.height = H * T * dpr;
-    cv.style.width = `${W * T}px`;
-    cv.style.height = `${H * T}px`;
+    if (!cv || !size) return;
+    // Drawn in whole screen pixels per tile; CSS stretches it the last pixel or two to fill the frame.
+    const T = Math.max(12, Math.round((size * Math.min(2, window.devicePixelRatio || 1)) / W));
+    cv.width = W * T;
+    cv.height = H * T;
     const ctx = cv.getContext('2d')!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const board = drawBoard(T);
     const still = prefersReducedMotion();
     let raf = 0;
@@ -117,7 +139,7 @@ export default function BitHeist({ onOver }: { onOver: (score: number, level: nu
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [T, finish]);
+  }, [size, finish]);
 
   // Pause when hidden or locked.
   useEffect(() => {
@@ -179,8 +201,8 @@ export default function BitHeist({ onOver }: { onOver: (score: number, level: nu
   );
 
   return (
-    <div id="bitHeist" data-phase={hud.phase}>
-      <div className="row between wrap" style={{ marginBottom: 8 }} aria-live="polite">
+    <div id="bitHeist" ref={root} data-phase={hud.phase} className={beside ? 'heist beside' : 'heist'}>
+      <div className="row between wrap hud" aria-live="polite">
         <span className="small">
           Score <b id="arcScore">{hud.score}</b>
         </span>
@@ -203,22 +225,17 @@ export default function BitHeist({ onOver }: { onOver: (score: number, level: nu
         aria-label="Bit Heist. Arrow keys or WASD to move, P to pause."
         role="application"
         className="arcwrap"
-        style={{ display: 'grid', placeItems: 'center', touchAction: 'none' }}
+        style={{ width: size || undefined }}
       >
-        <canvas
-          ref={canvas}
-          onPointerDown={onDown}
-          onPointerUp={onUp}
-          style={{ borderRadius: 12, border: '2px solid var(--line)', imageRendering: 'pixelated' }}
-        />
+        <canvas ref={canvas} onPointerDown={onDown} onPointerUp={onUp} />
       </div>
-      <div className="row wrap" style={{ justifyContent: 'center', marginTop: 10, gap: 6 }} id="arcPad">
+      <div className="row wrap" id="arcPad">
         {pad('left', 'Left', 'left')}
         {pad('up', 'Up', 'north')}
         {pad('down', 'Down', 'south')}
         {pad('right', 'Right', 'right')}
       </div>
-      <div className="row wrap" style={{ justifyContent: 'center', marginTop: 10 }}>
+      <div className="row wrap acts">
         {hud.phase === 'over' ? (
           <button className="btn sm y" id="arcAgain" onClick={restart}>
             Play again

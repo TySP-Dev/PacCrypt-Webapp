@@ -46,3 +46,45 @@ test('guests can play but are asked to sign in to post', async ({ page }) => {
   await page.locator('#arcQuit').click();
   await expect(page.locator('#arcResult')).toContainText('Sign in to Patchwork to post');
 });
+
+test('the game fills its card, and the board fits in the window', async ({ page, isMobile }) => {
+  await openApp(page);
+  await openTab(page, 'tools');
+  await page.locator('#arcPlay').click();
+  await page.locator('#bitHeist canvas').waitFor();
+  const sizes = isMobile
+    ? [
+        [360, 740],
+        [412, 900],
+        [740, 360],
+      ]
+    : [
+        [1920, 1080],
+        [1440, 900],
+        [1280, 720],
+        [1120, 800],
+        [1000, 800],
+        [1280, 560],
+      ];
+  for (const [width, height] of sizes as [number, number][]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+            const [game, wrap, canvas] = [box('#bitHeist'), box('.arcwrap'), box('.arcwrap canvas')];
+            const beside = document.querySelector('.heist.beside') ? box('#arcPad').right : wrap.right;
+            return {
+              left: Math.round(wrap.left - game.left),
+              right: Math.round(game.right - beside),
+              frame: Math.round(wrap.width - canvas.width),
+              below: Math.round(wrap.height - canvas.height),
+              fits: wrap.height < Math.max(innerHeight - 90, 280),
+            };
+          }),
+        { message: `${width}×${height}` },
+      )
+      .toEqual({ left: 0, right: 0, frame: 4, below: 4, fits: true });
+  }
+});

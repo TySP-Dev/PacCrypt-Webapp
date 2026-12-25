@@ -2429,6 +2429,24 @@ body.guest .member-only {
 .friend .who > span {
   display: block;
 }
+.friend .ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-weight: 900;
+  font-size: 13px;
+  color: #05060f;
+}
+#shareCodeId {
+  margin-top: 10px;
+}
+.friend .okmark {
+  flex: none;
+  color: var(--green);
+}
 .friend.on {
   border-color: var(--magenta);
   box-shadow: 0 0 12px rgba(255, 62, 165, 0.3);
@@ -4289,12 +4307,57 @@ body.locked .ruipanel {
   border-color: var(--orange);
   color: var(--txt, #fff);
 }
-.arcwrap {
-  outline: none;
-  border-radius: 14px;
+/* Bit Heist: the board fills the card. In a short window the controls stand beside it. */
+.heist {
+  display: grid;
+  gap: 10px;
 }
-.arcwrap:focus-visible canvas {
-  border-color: var(--yellow) !important;
+.heist #arcPad,
+.heist .acts {
+  justify-content: center;
+}
+.heist #arcPad {
+  gap: 6px;
+}
+.arcwrap {
+  overflow: hidden;
+  outline: none;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  touch-action: none;
+}
+.arcwrap canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.heist.beside {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  column-gap: 14px;
+}
+.heist.beside > * {
+  grid-column: 2;
+}
+.heist.beside .arcwrap {
+  grid-area: 1 / 1 / span 3;
+  align-self: start;
+}
+.heist.beside .hud,
+.heist.beside .acts {
+  display: grid;
+  justify-content: stretch;
+}
+.heist.beside .acts {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+.heist.beside #arcPad {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+}
+.arcwrap:focus-visible {
+  border-color: var(--yellow);
   box-shadow: 0 0 14px rgba(255, 212, 0, 0.4);
 }
 

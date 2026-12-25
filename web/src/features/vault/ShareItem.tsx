@@ -6,6 +6,7 @@ import { isMember, usePlatform } from '../../patchwork/store';
 import { useNav } from '../../state/nav';
 import { toast } from '../../state/toasts';
 import { attach, minutesText } from '../share/attached';
+import { CodePick } from './CodePick';
 import { totpItems } from './codes';
 import { codeFor } from './matchCode';
 import { FriendPick } from '../share/chat/FriendPick';
@@ -23,7 +24,8 @@ export function ShareItem({ it, title, onDone }: { it: Item; title: string; onDo
   const vault = useProfile((s) => s.items.vault);
   const codes = it.type === 'login' ? totpItems(vault) : [];
   const [withCode, setWithCode] = useState(false);
-  const [picked, setPicked] = useState(() => codeFor(it, codes)?.id ?? '');
+  const [match] = useState(() => codeFor(it, codes)?.id ?? '');
+  const [picked, setPicked] = useState(match);
   const code = withCode ? codes.find((c) => c.id === picked) : undefined;
   const timed = it.type === 'totp' || withCode;
   const [how, setHow] = useState<'chat' | 'link'>('chat');
@@ -79,24 +81,7 @@ export function ShareItem({ it, title, onDone }: { it: Item; title: string; onDo
               <span />
             </label>
           </div>
-          {withCode && (
-            <select
-              className="field wide"
-              id="shareCodeId"
-              aria-label="Which 2FA code"
-              value={code?.id ?? ''}
-              onChange={(e) => setPicked(e.target.value)}
-            >
-              <option value="" disabled>
-                Choose a 2FA code
-              </option>
-              {codes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {[c.issuer, c.label].filter(Boolean).join(' · ') || 'Account'}
-                </option>
-              ))}
-            </select>
-          )}
+          {withCode && <CodePick codes={codes} match={match} picked={picked} onPick={setPicked} />}
         </div>
       )}
       {timed && (

@@ -344,7 +344,16 @@ test('a login with its 2FA code in one chat message: the code ends, the login st
   await expect(panel.locator('#shareCode')).not.toBeChecked();
   await expect(panel.getByRole('radio', { name: '15 min' })).toHaveCount(0);
   await panel.locator('label:has(#shareCode)').click();
-  await expect(panel.locator('#shareCodeId option:checked')).toHaveText('GitHub · pixelfox');
+  await expect(panel.locator('#shareCodeId [data-code]')).toHaveCount(1);
+  await expect(panel.locator('[data-code="GitHub"]')).toContainText('matches login');
+  // Another one can be chosen, and the match is still first in the list.
+  await panel.getByRole('button', { name: 'Change' }).click();
+  await expect(panel.locator('#shareCodeId [data-code]').first()).toHaveAttribute('data-code', 'GitHub');
+  await panel.locator('[data-code="Mail"] .pick').click();
+  await expect(panel.locator('#shareCodeId [data-code]')).toHaveCount(1);
+  await panel.getByRole('button', { name: 'Change' }).click();
+  await panel.locator('[data-code="GitHub"] .pick').click();
+  await expect(panel.locator('[data-code="GitHub"] .pick')).toHaveAttribute('aria-pressed', 'true');
   await panel.getByRole('radio', { name: 'Custom' }).click();
   await panel.locator('#shareMinutes').fill('6');
   await panel.locator('[data-friend="ghostbyte"]').click();
@@ -391,7 +400,7 @@ test('a login with its 2FA code in one link', async ({ page, browser }) => {
   await panel.locator('label:has(#shareCode)').click();
   // Nothing matches this login, so the player has to say which one.
   await expect(panel.locator('[data-share-link]')).toBeDisabled();
-  await panel.locator('#shareCodeId').selectOption({ label: 'Work · pixelfox' });
+  await panel.locator('[data-code="Work"] .pick').click();
   await panel.getByRole('radio', { name: 'Custom' }).click();
   await panel.locator('#shareMinutes').fill('480');
   await panel.locator('[data-share-link]').click();
