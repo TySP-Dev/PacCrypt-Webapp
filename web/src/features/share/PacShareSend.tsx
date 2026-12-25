@@ -13,6 +13,7 @@ import { GeneratorOptions } from '../passwords/GeneratorOptions';
 import { PasswordField, usePasswordField } from '../passwords/PasswordField';
 import { PixelText } from '../../theme/PixelText';
 import { spaced, useCodes } from '../vault/codes';
+import { isExpired, statusOf, useShares } from './active';
 import { attach, codeOnly, minutesText, useAttached, useCodeRelease, type Attached } from './attached';
 import { fmtExpiry, shareBase } from './fragment';
 import { EXPIRIES, setShareOptions, useShareOptions } from './options';
@@ -462,15 +463,14 @@ const STATUS: Record<string, [string, string]> = {
   revoked: ['bad', 'revoked'],
 };
 
-function ShareRow({ it }: { it: Item }) {
+function ShareRow({ it, now }: { it: Item; now: number }) {
   const [code, setCode] = useState<string | null>(null);
   const otp = useCodes((s) => s.codes[it.id]);
-  const status = String(it.status ?? 'waiting');
+  const status = statusOf(it);
   const revoked = status === 'revoked';
   const [cls, txt] = STATUS[status] ?? ['', status];
   const expires = Number(it.expires ?? 0);
-  const [now] = useState(() => Date.now());
-  const expired = expires > 0 && now > expires;
+  const expired = !revoked && isExpired(it, now);
   const update = (patch: Record<string, unknown>) => void putItem('vault', { ...it, ...patch });
   const show = async () => {
     if (code) return setCode(null);
@@ -490,7 +490,7 @@ function ShareRow({ it }: { it: Item }) {
         {it.kind === 'files' && `${String(it.name)} · `}
         {fmtBytes(Number(it.size ?? 0))} · {String(it.delivery) === 'link' ? 'link' : '.pacshare'} · created{' '}
         {fmtExpiry(Number(it.created ?? 0))} ·{' '}
-        {revoked ? 'release code deleted' : `expires ${fmtExpiry(expires)}`}
+        {revoked ? 'release code deleted' : `${expired ? 'expired' : 'expires'} ${fmtExpiry(expires)}`}
         {it.totp ? ' · + authenticator' : ''}
       </div>
       {!revoked && otp && (
@@ -550,11 +550,9 @@ function ShareRow({ it }: { it: Item }) {
 }
 
 export function MyShares() {
-  const vault = useProfile((s) => s.items.vault);
   const cloud = useProfile((s) => s.backend === 'cloud');
-  const shares = vault
-    .filter((i) => i.type === 'share')
-    .sort((a, b) => Number(b.created ?? 0) - Number(a.created ?? 0));
+  const { active, past, now } = useShares();
+  const [showPast, setShowPast] = useState(false);
   return (
     <>
       <div className="hdr" style={{ margin: '20px 0 10px' }}>
@@ -564,13 +562,34 @@ export function MyShares() {
         </span>
       </div>
       <div id="shares">
-        {shares.length === 0 && (
-          <p className="small dim">Shares you create show here, with their release codes.</p>
+        {active.length === 0 && (
+          <p className="small dim">
+            {past.length ? 'No active shares.' : 'Shares you create show here, with their release codes.'}
+          </p>
         )}
-        {shares.map((s) => (
-          <ShareRow key={s.id} it={s} />
+        {active.map((s) => (
+          <ShareRow key={s.id} it={s} now={now} />
         ))}
       </div>
+      {past.length > 0 && (
+        <>
+          <button
+            className="btn sm ghost pastbtn"
+            id="pastBtn"
+            aria-expanded={showPast}
+            onClick={() => setShowPast(!showPast)}
+          >
+            Past shares · {past.length} <Pix id={showPast ? 'up' : 'down'} />
+          </button>
+          {showPast && (
+            <div id="pastShares">
+              {past.map((s) => (
+                <ShareRow key={s.id} it={s} now={now} />
+              ))}
+            </div>
+          )}
+        </>
+      )}
       <div className="tiny dim" style={{ marginTop: 8 }}>
         Release or revoke from any of your devices. Revoke only works before you hand the code out. An expiry
         date can't be changed once a share is sent, so make a new share to give someone more time. If you lose

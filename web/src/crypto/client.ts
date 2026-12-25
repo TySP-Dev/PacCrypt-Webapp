@@ -44,6 +44,11 @@ function getWorker(): Worker {
   return worker;
 }
 
+/** Starts the worker early, so its first real call doesn't wait for WASM to load. */
+export function warmCrypto(): void {
+  if (typeof Worker !== 'undefined') getWorker();
+}
+
 function invoke(method: string, args: unknown[], onProgress?: (p: number) => void): Promise<unknown> {
   const id = nextId++;
   return new Promise((resolve, reject) => {

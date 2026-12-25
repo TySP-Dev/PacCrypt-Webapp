@@ -72,12 +72,7 @@ export function App() {
     <>
       <Sprite />
       <Tips />
-      <div className="bgfx" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
+      <div className="bgfx" aria-hidden="true" />
       {pickupMode ? (
         <PickupScreen key={fragment} fragment={fragment} />
       ) : fragment ? (

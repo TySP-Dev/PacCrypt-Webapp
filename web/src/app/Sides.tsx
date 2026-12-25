@@ -5,6 +5,7 @@ import { totpItems } from '../features/vault/codes';
 import { MAX_QUICK, starred } from '../features/vault/favourites';
 import { CodeRow } from '../features/vault/Authenticator';
 import { presenceText, useChat } from '../features/share/chat/service';
+import { statusOf, useShares } from '../features/share/active';
 import { isMember, usePlatform } from '../patchwork/store';
 import { useNav } from '../state/nav';
 import { ago, fmtBytes } from './download';
@@ -316,9 +317,7 @@ function Protection() {
 
 function Shares() {
   const go = useNav((s) => s.go);
-  const waiting = useProfile((s) => s.items.vault).filter(
-    (i) => i.type === 'share' && (i.status ?? 'waiting') === 'waiting',
-  );
+  const waiting = useShares().active.filter((i) => statusOf(i) === 'waiting');
   if (!waiting.length) return null;
   return (
     <div className="glass card m">

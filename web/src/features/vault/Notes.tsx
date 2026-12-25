@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { clearOpen, peekOpen } from './open';
 import { EmptyState } from '../../components/EmptyState';
 import { HoldButton } from '../../components/HoldButton';
@@ -76,9 +76,9 @@ function Editor({ item, onDone }: { item: Item | null; onDone: () => void }) {
   );
 }
 
-export function NoteCard({ n, onOpen }: { n: Item; onOpen: () => void }) {
+export const NoteCard = memo(function NoteCard({ n, onOpen }: { n: Item; onOpen: (n: Item) => void }) {
   return (
-    <button className="note" onClick={() => onOpen()}>
+    <button className="note" onClick={() => onOpen(n)}>
       <b>{String(n.title ?? 'Untitled')}</b>
       {String(n.body ?? '').slice(0, 90)}
       {Array.isArray(n.tags) && n.tags.length > 0 && (
@@ -92,7 +92,7 @@ export function NoteCard({ n, onOpen }: { n: Item; onOpen: () => void }) {
       )}
     </button>
   );
-}
+});
 
 export function Notes() {
   const notes = useProfile((s) => s.items.notes);
@@ -148,7 +148,7 @@ export function Notes() {
       )}
       <div className="notes" id="notes">
         {items.map((n) => (
-          <NoteCard key={n.id} n={n} onOpen={() => setEditing(n)} />
+          <NoteCard key={n.id} n={n} onOpen={setEditing} />
         ))}
       </div>
     </div>

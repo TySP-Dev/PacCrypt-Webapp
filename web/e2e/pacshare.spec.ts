@@ -77,6 +77,8 @@ test('a wrong release code cannot open the share, and revoke removes the code', 
   const shareId = (await page.locator('#psMade .sid').textContent())!;
   const row = page.locator(`[data-share="${shareId}"]`);
   await hold(page, row.getByRole('button', { name: /^Revoke/ }));
+  await expect(row).toHaveCount(0);
+  await page.locator('#pastBtn').click();
   await expect(row).toContainText('revoked');
   await expect(row.getByRole('button', { name: 'Show release code' })).toHaveCount(0);
 

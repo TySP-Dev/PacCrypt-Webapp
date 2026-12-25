@@ -51,11 +51,15 @@ export class CloudBackend implements Backend {
     const { saves, slots, slotBytes } = await pw((s) => s.saves.list());
     this.limits = { slots, slotBytes };
     for (const slot of [...this.docs.keys()]) if (!saves.some((s) => s.slot === slot)) this.docs.delete(slot);
-    for (const { slot, updatedAt } of saves) {
-      if (slot === 'keyring' || this.docs.get(slot)?.updatedAt === updatedAt) continue;
-      const v = await pw((s) => s.saves.load<Doc | string>(slot));
-      if (v) this.docs.set(slot, { updatedAt, doc: typeof v === 'string' ? (JSON.parse(v) as Doc) : v });
-    }
+    // Together, not one after another: each load is a round trip.
+    await Promise.all(
+      saves
+        .filter((s) => s.slot !== 'keyring' && this.docs.get(s.slot)?.updatedAt !== s.updatedAt)
+        .map(async ({ slot, updatedAt }) => {
+          const v = await pw((s) => s.saves.load<Doc | string>(slot));
+          if (v) this.docs.set(slot, { updatedAt, doc: typeof v === 'string' ? (JSON.parse(v) as Doc) : v });
+        }),
+    );
     return saves;
   }
 

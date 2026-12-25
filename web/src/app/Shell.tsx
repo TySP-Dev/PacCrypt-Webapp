@@ -1,5 +1,5 @@
 import { startCodes } from '../features/vault/codes';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo } from 'react';
 import { useNav, type Tab } from '../state/nav';
 import { useToasts } from '../state/toasts';
 import { SmsToasts } from '../components/rui/effects';
@@ -9,14 +9,31 @@ import { LeftSide, RightSide } from './Sides';
 import { useShortcuts } from './useShortcuts';
 import { prefersReducedMotion } from '../theme/motion';
 
-// Each tab loads only when it is first opened (PLAN §11: code-split per tab).
-const TABS: Record<Tab, React.LazyExoticComponent<() => React.JSX.Element>> = {
-  home: lazy(() => import('../features/home/HomeTab')),
-  vault: lazy(() => import('../features/vault/VaultTab')),
-  share: lazy(() => import('../features/share/ShareTab')),
-  tools: lazy(() => import('../features/tools/ToolsTab')),
-  me: lazy(() => import('../features/profile/MeTab')),
+// One file per tab (PLAN §11): the first to open loads first, the rest right after it.
+const LOAD: Record<Tab, () => Promise<{ default: () => React.JSX.Element }>> = {
+  home: () => import('../features/home/HomeTab'),
+  vault: () => import('../features/vault/VaultTab'),
+  share: () => import('../features/share/ShareTab'),
+  tools: () => import('../features/tools/ToolsTab'),
+  me: () => import('../features/profile/MeTab'),
 };
+const LAZY = Object.fromEntries(
+  Object.entries(LOAD).map(([t, load]) => [t, lazy(load)]),
+) as unknown as Record<Tab, React.LazyExoticComponent<() => React.JSX.Element>>;
+/** Tabs that are here already: drawn at once, with no "Loading…" in between. */
+const loaded: Partial<Record<Tab, () => React.JSX.Element>> = {};
+
+/** Fetches the other tabs once the first one is up, so opening them never waits. */
+function preload() {
+  const timer = setTimeout(() => {
+    for (const t of Object.keys(LOAD) as Tab[])
+      LOAD[t]().then(
+        (m) => (loaded[t] = m.default),
+        () => undefined, // it is tried again when the tab is opened
+      );
+  }, 300);
+  return () => clearTimeout(timer);
+}
 
 export function Shell() {
   const tab = useNav((s) => s.tab);
@@ -24,14 +41,19 @@ export function Shell() {
   const focus = useNav((s) => s.focus);
   useShortcuts();
   useEffect(startCodes, []);
+  useEffect(preload, []);
 
-  // Scroll to the requested card once the tab has rendered; otherwise to the top.
+  // A new tab starts at the top, at once. A requested card is scrolled to when it has rendered.
+  useLayoutEffect(() => {
+    window.scrollTo?.({ top: 0, behavior: 'auto' });
+  }, [tab]);
   useEffect(() => {
+    if (!focus) return;
     const behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
     let tries = 0;
     const tick = () => {
       const f = useNav.getState().focus;
-      if (!f) return window.scrollTo?.({ top: 0, behavior });
+      if (!f) return;
       const el = document.getElementById(f);
       if (el) {
         useNav.getState().consumeFocus();
@@ -41,7 +63,8 @@ export function Shell() {
     tick();
   }, [tab, focus]);
 
-  const Current = TABS[tab];
+  // Chosen once per visit: swapping it while the tab is open would reset what is typed there.
+  const Current = useMemo(() => loaded[tab] ?? LAZY[tab], [tab]);
   return (
     <>
       <div className="shell" id="app">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { deleteItem, logActivity, putItem, reveal, useProfile, type Item } from '../../account/profile';
 import { EmptyState } from '../../components/EmptyState';
 import { HoldButton } from '../../components/HoldButton';
@@ -134,7 +134,7 @@ function LoginForm({ item, onDone }: { item: Item | null; onDone: () => void }) 
   );
 }
 
-export function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
+export const LoginRow = memo(function LoginRow({ it, onEdit }: { it: Item; onEdit: (it: Item) => void }) {
   const [sharing, setSharing] = useState(false);
   const n = String(it.name ?? 'Login');
   const pair = isSharePair(it);
@@ -167,7 +167,7 @@ export function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
             Share
           </button>
         )}
-        <button className="btn sm ghost" onClick={onEdit} aria-label={`Edit ${n}`}>
+        <button className="btn sm ghost" onClick={() => onEdit(it)} aria-label={`Edit ${n}`}>
           Edit
         </button>
       </div>
@@ -191,7 +191,7 @@ export function LoginRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
       {sharing && <ShareItem it={it} title={n} onDone={() => setSharing(false)} />}
     </li>
   );
-}
+});
 
 export function Logins() {
   const vault = useProfile((s) => s.items.vault);
@@ -240,11 +240,11 @@ export function Logins() {
         {items.map((it) =>
           // Edited where it stands, so a long list doesn't jump back to the top.
           it.id === editId ? (
-            <li key={it.id}>
+            <li key={it.id} className="login">
               <LoginForm item={it} onDone={() => setEditing(null)} />
             </li>
           ) : (
-            <LoginRow key={it.id} it={it} onEdit={() => setEditing(it)} />
+            <LoginRow key={it.id} it={it} onEdit={setEditing} />
           ),
         )}
       </ul>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { crypto } from '../../crypto/client';
 import { describeError } from '../../crypto/rpc';
 import type { TotpShown } from '../../crypto/types';
@@ -57,6 +57,8 @@ function Deck({ items }: { items: Item[] }) {
       <div className="deck" id="deck" data-rui="StackedCards" ref={deckRef}>
         {items.map((it) => {
           const p = ord.indexOf(it.id);
+          // Only four show. The last one is kept too: it is where a swiped card fades away to.
+          if (p > 3 && p < items.length - 1) return null;
           const c = codes[it.id];
           const col = colorFor(it.id);
           const warn = !!c && c.remaining <= 5;
@@ -156,7 +158,7 @@ function Deck({ items }: { items: Item[] }) {
   );
 }
 
-export function CodeRow({ it, mini }: { it: Item; mini?: boolean }) {
+export const CodeRow = memo(function CodeRow({ it, mini }: { it: Item; mini?: boolean }) {
   const c = useCodes((s) => s.codes[it.id]);
   const col = colorFor(it.id);
   const warn = !!c && c.remaining <= 5;
@@ -224,7 +226,7 @@ export function CodeRow({ it, mini }: { it: Item; mini?: boolean }) {
       </span>
     </button>
   );
-}
+});
 
 type AddMode = 'uri' | 'secret' | 'new' | 'import' | null;
 

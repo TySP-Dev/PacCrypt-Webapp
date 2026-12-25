@@ -17,6 +17,20 @@ lto = true
 codegen-units = 1
 panic = "abort"
 
+# Key derivation is what a player waits for at unlock, so these are built for speed, not size.
+[profile.release.package.argon2]
+opt-level = 3
+[profile.release.package.blake2]
+opt-level = 3
+[profile.release.package.sha2]
+opt-level = 3
+[profile.release.package.pbkdf2]
+opt-level = 3
+[profile.release.package.hmac]
+opt-level = 3
+[profile.release.package.digest]
+opt-level = 3
+
 # Argon2id and PBKDF2 at 200k are painfully slow unoptimised; keep tests usable.
 [profile.dev.package."*"]
 opt-level = 3

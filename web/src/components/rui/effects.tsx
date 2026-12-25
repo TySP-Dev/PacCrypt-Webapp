@@ -67,9 +67,9 @@ export function RandomSequence() {
     if (reduce) return;
     const t = setInterval(() => {
       if (!el.offsetParent || document.hidden) return;
-      for (let k = 0; k < 46; k++) arr[(Math.random() * N) | 0] = rg();
+      for (let k = 0; k < 80; k++) arr[(Math.random() * N) | 0] = rg();
       el.textContent = arr.join('');
-    }, 110);
+    }, 250);
     return () => clearInterval(t);
   }, [reduce]);
   return <div className="rseq" ref={ref} aria-hidden="true" data-rui="RandomSequence" />;

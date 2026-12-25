@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { deleteItem, logActivity, putItem, reveal, useProfile, type Item } from '../../account/profile';
 import { EmptyState } from '../../components/EmptyState';
 import { HoldButton } from '../../components/HoldButton';
@@ -149,7 +149,7 @@ function WifiForm({ item, onDone }: { item: Item | null; onDone: () => void }) {
   );
 }
 
-export function WifiRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
+export const WifiRow = memo(function WifiRow({ it, onEdit }: { it: Item; onEdit: (it: Item) => void }) {
   const [qr, setQr] = useState<QrMatrix | null>(null);
   const [sharing, setSharing] = useState(false);
   const n = String(it.name ?? 'Wi-Fi');
@@ -178,7 +178,7 @@ export function WifiRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
         >
           Share
         </button>
-        <button className="btn sm ghost" onClick={onEdit} aria-label={`Edit ${n}`}>
+        <button className="btn sm ghost" onClick={() => onEdit(it)} aria-label={`Edit ${n}`}>
           Edit
         </button>
       </div>
@@ -215,7 +215,7 @@ export function WifiRow({ it, onEdit }: { it: Item; onEdit: () => void }) {
       {sharing && <ShareItem it={it} title={n} onDone={() => setSharing(false)} />}
     </li>
   );
-}
+});
 
 export function Wifi() {
   const vault = useProfile((s) => s.items.vault);
@@ -255,7 +255,7 @@ export function Wifi() {
               <WifiForm item={it} onDone={() => setEditing(null)} />
             </li>
           ) : (
-            <WifiRow key={it.id} it={it} onEdit={() => setEditing(it)} />
+            <WifiRow key={it.id} it={it} onEdit={setEditing} />
           ),
         )}
       </ul>

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, openApp, openTab } from './fixtures';
 import {
+  hold,
   addLogin,
   addNote,
   addTotp,
@@ -325,6 +326,11 @@ for (const [width, height] of WIDTHS) {
     await page.locator('[data-friend="ghostbyte"]').click();
     await page.locator('#compose').waitFor();
     await check('share made');
+    await hold(page, page.locator('#shares').getByRole('button', { name: 'Revoke' }).first());
+    await page.locator('#pastBtn').waitFor();
+    await check('past shares, closed');
+    await page.locator('#pastBtn').click();
+    await check('past shares, open');
     await tour('full');
     await lock(page);
     await check('unlock');
@@ -355,11 +361,14 @@ test('populated screens pass WCAG A/AA at phone and desktop widths', async ({ pa
   await addWifi(page, 'Arcade', 'insert-coin');
   await addNote(page, 'Note', 'body');
   await textShare(page, 'hello');
+  await hold(page, page.locator('#shares').getByRole('button', { name: 'Revoke' }));
+  await page.locator('#pastBtn').waitFor();
   const issues: string[] = [];
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const t of ['home', 'vault', 'share', 'tools', 'me'] as const) {
       await openTab(page, t);
+      if (t === 'share') await page.locator('#pastBtn').click();
       const r = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();

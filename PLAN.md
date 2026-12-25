@@ -460,10 +460,10 @@ PacCrypt/
   | Monospace font | `ui-monospace, "SF Mono", Menlo, Consolas, monospace` |
 
 - **Surfaces and type:**
-  - Surfaces are dark glass with neon edges (backdrop blur) over a faint maze grid, with a slow neon glow and scanlines behind.
+  - Surfaces are dark, slightly see-through panels with neon edges over a faint maze grid, with a neon glow and scanlines behind. The background stands still and nothing blurs what is behind it: both would make the browser redraw every card on every frame.
   - Display text uses a **5×7 pixel font** drawn as SVG: the logo, section titles, TOTP codes and release codes. This is a `<PixelText>` component covering A–Z and 0–9. It is not a font file, so nothing needs licensing or loading.
   - The mascot is a padlock that is also a skull (`art/pixels.py`), with keys, bits and glitches as the motifs. Nothing borrows from Pac-Man: no wedge, ghosts or power pellets. A TOTP countdown is a key eating bits.
-- **Motion:** every animated effect turns off under `prefers-reduced-motion`.
+- **Motion:** every animated effect turns off under `prefers-reduced-motion`. Endless animations may only move `transform`, `opacity` or `offset-distance`, and state changes take 0.2 s at most (`web/e2e/speed.spec.ts` checks the first).
 - **Reverse UI component map.** The mock re-implements these 21 components and tags each one with `data-rui`. All 21 are in the local `reverse-ui` copy.
 
   | Area | Components |

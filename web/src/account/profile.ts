@@ -4,7 +4,7 @@
  * storage, and keeps redacted views for React.
  */
 import { create } from 'zustand';
-import { crypto } from '../crypto/client';
+import { crypto, warmCrypto } from '../crypto/client';
 import { CryptoError } from '../crypto/rpc';
 import type { DeviceRecord } from '../crypto/types';
 import { describePwError, PwError, toPwError } from '../patchwork/pw';
@@ -12,6 +12,7 @@ import { isMember, usePlatform } from '../patchwork/store';
 import { useSession } from '../state/session';
 import { useSettings } from '../state/settings';
 import { useSync } from '../state/sync';
+import { keepSame } from './same';
 import { toast } from '../state/toasts';
 import { unlock as unlockAchievement } from '../app/rewards';
 import { CloudBackend, LocalBackend, guestId, hasGuestProfile, wipeGuest, type Backend } from './storage';
@@ -162,6 +163,8 @@ export async function detectProfile(): Promise<Phase> {
     keyringJson = await backend.load('keyring');
     phase = keyringJson ? 'locked' : 'new';
   }
+  if (phase === 'locked') warm = listing(backend);
+  warmCrypto();
   const quick = phase === 'locked' && !!(await getQuick(backend.owner));
   useProfile.setState({
     phase,
@@ -189,13 +192,16 @@ const newestFirst = (a: Item, b: Item) =>
   (b.updatedAt ?? 0) - (a.updatedAt ?? 0) ||
   String(a.name ?? a.issuer ?? '').localeCompare(String(b.name ?? b.issuer ?? ''));
 
+function show(slot: DataSlot, v: unknown) {
+  if (slot === 'profile') return useProfile.setState({ fields: v as ProfileFields });
+  useProfile.setState((s) => {
+    const list = keepSame(s.items[slot], (v as Item[]).sort(newestFirst));
+    return list === s.items[slot] ? s : { items: { ...s.items, [slot]: list } };
+  });
+}
+
 async function refresh(slot: DataSlot) {
-  const v = await crypto.profileView(slot);
-  if (slot === 'profile') useProfile.setState({ fields: v as ProfileFields });
-  else
-    useProfile.setState((s) => ({
-      items: { ...s.items, [slot]: (v as Item[]).sort(newestFirst) },
-    }));
+  show(slot, await crypto.profileView(slot));
 }
 
 async function refreshStatus() {
@@ -204,16 +210,24 @@ async function refreshStatus() {
 }
 
 async function refreshAll() {
-  for (const s of DATA_SLOTS) await refresh(s);
-  await refreshStatus();
+  await Promise.all([...DATA_SLOTS.map(refresh), refreshStatus()]);
 }
 
 // ---------------------------------------------------------------- unlock / create
 
+type Listing = Awaited<ReturnType<Backend['list']>> | null;
+const listing = (b: Backend): Promise<Listing> => b.list().catch(() => null);
+
+/** The first fetch of the encrypted saves, begun while the lock screen is still showing. */
+let warm: Promise<unknown> = Promise.resolve();
+
+/** Fetches the saves while the passphrase is checked. They stay encrypted until loadAll(). */
+const fetchAhead = (b: Backend): Promise<Listing> => warm.then(() => listing(b));
+
 /** `prepare` runs once the slots are loaded and before the views are built. */
-async function afterUnlock(prepare?: () => Promise<void>) {
+async function afterUnlock(prepare?: () => Promise<void>, ahead?: Promise<Listing>) {
   useProfile.setState({ phase: 'unlocked' });
-  await loadAll();
+  await loadAll(ahead);
   await prepare?.();
   await refreshAll();
   applyProfileLook();
@@ -225,9 +239,9 @@ async function afterUnlock(prepare?: () => Promise<void>) {
 const blocked = new Set<string>();
 
 /** Loads every data slot, falling back to the offline cache for members. */
-async function loadAll() {
+async function loadAll(ahead?: Promise<Listing>) {
   const b = backend!;
-  const list = await b.list().catch(() => null);
+  const list = await (ahead ?? listing(b));
   const bytes: Record<string, number> = {};
   for (const slot of DATA_SLOTS) {
     let env: string | null;
@@ -316,8 +330,9 @@ export async function carryGuest(guestPassphrase: string): Promise<void> {
 
 export async function unlockWithPassphrase(passphrase: string) {
   if (!keyringJson) throw new CryptoError('invalid', 'no profile yet');
+  const ahead = fetchAhead(backend!);
   await crypto.profileUnlock(keyringJson, binding.username, binding.memberSince, passphrase, deviceId());
-  await afterUnlock();
+  await afterUnlock(undefined, ahead);
   logActivity('unlock', 'Unlocked with passphrase');
 }
 
@@ -328,6 +343,7 @@ export async function unlockWithPin(pin: string): Promise<void> {
     useProfile.setState({ quick: false });
     throw new CryptoError('locked', 'Quick unlock is off on this device. Use your passphrase.');
   }
+  const ahead = fetchAhead(backend!);
   const secret = await openQuickSecret(rec);
   try {
     await crypto.profileUnlockDevice(
@@ -361,7 +377,7 @@ export async function unlockWithPin(pin: string): Promise<void> {
   secret.fill(0);
   await resetQuickTries(owner);
   keyringDirty = true;
-  await afterUnlock();
+  await afterUnlock(undefined, ahead);
   logActivity('unlock', 'Unlocked with PIN');
 }
 
@@ -411,6 +427,8 @@ export function hardLock(reason: string) {
     items: emptyItems(),
   });
   useSession.getState().lock(reason);
+  // The old worker is gone, keys and all. This one is empty, ready for the next unlock.
+  warmCrypto();
   document.documentElement.classList.remove('reduce-motion');
 }
 

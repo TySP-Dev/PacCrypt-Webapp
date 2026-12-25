@@ -66,6 +66,7 @@ pnpm test:smoke | test:features | test:cyber | test:security | test:ui   # one s
 - New worker calls go in `web/src/crypto/handlers.ts`; the UI calls them through the typed `crypto` client.
 - Crypto runs in a **web worker**. React receives only display data.
 - **No emojis in the UI.** Use `<Pix id="…" />` (12×12 grids in `web/src/components/pix-art.ts`; a unit test fails on any emoji). Things with an icon in the nav or header (`LINE` in `Pix.tsx`: share, vault, lock…) always draw that line icon, so don't add a pixel version. Saved avatars keep their old emoji as the key. Chat lines start with `PCKEY1.` (key card) or `PCMSG1.` (message chunk): wire format, set in both `chat.rs` and `chat/service.ts`.
+- **Speed:** endless animations only on `transform`, `opacity` or `offset-distance`, no `backdrop-filter` on cards, and nothing that asks the worker every second (`e2e/speed.spec.ts`). Vault rows are `memo`: pass them stable handlers. Which shares are active is decided in `features/share/active.ts`.
 - **Hover tips:** use `data-tip`, not `title` (`web/src/components/Tips.tsx`).
 - Give `useEffect` a block body: newer Chromium returns a Promise from `scrollIntoView`, and React then crashes calling it as a cleanup. Zustand selectors must not return a fresh `[]`/`{}` (use a constant).
 - CI is `.gitea/workflows/build-web-zip.yml`. It produces `web.zip` for Patchwork Dev Login, with guards (PLAN §10).
