@@ -389,6 +389,45 @@ test('a login with its 2FA code in one chat message: the code ends, the login st
   await ctx.close();
 });
 
+test('many 2FA codes: search, a list of one height, and cards of one size', async ({ page }) => {
+  test.slow();
+  await openApp(page);
+  for (const n of ['Mail', 'Work', 'Forum', 'Cloud', 'Bank', 'Games'])
+    await addTotp(page, SECRET, n, `${n}-fox`);
+  await addLogin(page, 'Work', 'fox', 'hunter2-hunter2');
+  await page.getByRole('button', { name: 'Share Work', exact: true }).click();
+  await page.locator('label:has(#shareCode)').click();
+  const box = page.locator('#shareCodeId');
+  await expect(page.locator('#codeSearch')).toHaveCount(0);
+  await box.getByRole('button', { name: 'Change' }).click();
+  await expect(box.locator('[data-code]')).toHaveCount(6);
+  const sizes = () =>
+    box.evaluate((e) => ({
+      all: Math.round(e.getBoundingClientRect().height),
+      cards: [...new Set([...e.querySelectorAll('.friend')].map((c) => c.getBoundingClientRect().height))],
+      sideways: [...e.querySelectorAll('*')].some(
+        (c) => c.scrollWidth > c.clientWidth + 1 && c.matches('.friendlist'),
+      ),
+    }));
+  const full = await sizes();
+  expect(full).toEqual({ all: full.all, cards: [52], sideways: false });
+  expect(full.all).toBeLessThan(360);
+  // By username, with one card left: nothing moves and the card doesn't grow.
+  await page.locator('#codeSearch').fill('BANK-f');
+  await expect(box.locator('[data-code]')).toHaveCount(1);
+  expect(await sizes()).toEqual(full);
+  await page.locator('#codeSearch').fill('nothing');
+  await expect(box).toContainText('No 2FA codes match your search.');
+  expect((await sizes()).all).toBe(full.all);
+  await page.locator('#codeSearch').fill('cloud');
+  await page.locator('#codeSearch').press('Enter');
+  await expect(box.locator('[data-code]')).toHaveCount(1);
+  await expect(box.locator('[data-code="Cloud"] .pick')).toHaveAttribute('aria-pressed', 'true');
+  // Opening the list again starts with an empty search.
+  await box.getByRole('button', { name: 'Change' }).click();
+  await expect(box.locator('[data-code]')).toHaveCount(6);
+});
+
 test('a login with its 2FA code in one link', async ({ page, browser }) => {
   test.slow();
   await openApp(page);

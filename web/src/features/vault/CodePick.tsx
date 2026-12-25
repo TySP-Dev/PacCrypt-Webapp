@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import type { Item } from '../../account/profile';
+import { Icon } from '../../app/Sprite';
 import { Pix } from '../../components/Pix';
 import { colorFor } from './codes';
+
+/** One card and the gap below it, and how much of the list shows at once: the cut-off card says there is more. */
+const ROW = 60;
+const SHOWN = 4.5;
 
 /** Picks one saved 2FA code, on the same cards as friends. Once chosen, only that one stays. */
 export function CodePick({
@@ -20,15 +25,61 @@ export function CodePick({
   const [open, setOpen] = useState(!chosen);
   // After the player's own choice, the focus follows to what took its place.
   const [touched, setTouched] = useState(false);
-  const list = !open && chosen ? [chosen] : [...codes].sort((a, b) => +(b.id === match) - +(a.id === match));
+  const [q, setQ] = useState('');
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const list =
+    !open && chosen
+      ? [chosen]
+      : codes
+          .filter((c) => {
+            const text = `${String(c.issuer ?? '')} ${String(c.label ?? '')}`.toLowerCase();
+            return words.every((w) => text.includes(w));
+          })
+          .sort((a, b) => +(b.id === match) - +(a.id === match));
+  const pick = (id: string) => {
+    onPick(id);
+    show(false);
+  };
   const show = (v: boolean) => {
+    setQ('');
     setTouched(true);
     setOpen(v);
   };
   return (
     <div id="shareCodeId">
       <span className="label">{open ? 'Choose a 2FA code' : '2FA code'}</span>
-      <div className="friendlist" role="group" aria-label="Which 2FA code">
+      {open && codes.length > 1 && (
+        <div className="search">
+          <Icon id="search" small />
+          <input
+            id="codeSearch"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || !words.length || !list[0]) return;
+              // Or this same key press would also press the card that takes the focus.
+              e.preventDefault();
+              pick(list[0].id);
+            }}
+            placeholder="Search 2FA codes"
+            aria-label="Search 2FA codes"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </div>
+      )}
+      <div
+        className="friendlist"
+        role="group"
+        aria-label="Which 2FA code"
+        // One height while searching, so nothing below moves as the list gets shorter.
+        style={open ? { height: Math.min(codes.length, SHOWN) * ROW - 8 } : undefined}
+      >
+        {list.length === 0 && (
+          <div className="small dim" role="status">
+            No 2FA codes match your search.
+          </div>
+        )}
         {list.map((c, i) => {
           const name = String(c.issuer || c.label || 'Account');
           const on = c.id === picked;
@@ -37,10 +88,10 @@ export function CodePick({
               <button
                 className="pick"
                 aria-pressed={on}
-                autoFocus={touched && i === 0}
+                autoFocus={touched && !q && i === 0}
                 onClick={() => {
-                  if (open) onPick(c.id);
-                  show(!open && codes.length > 1);
+                  if (open) pick(c.id);
+                  else if (codes.length > 1) show(true);
                 }}
               >
                 <span className="ic" aria-hidden="true" style={{ background: colorFor(c.id) }}>

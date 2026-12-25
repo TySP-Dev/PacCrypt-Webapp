@@ -2441,7 +2441,15 @@ body.guest .member-only {
   color: #05060f;
 }
 #shareCodeId {
-  margin-top: 10px;
+  margin: 10px 0 14px;
+}
+#shareCodeId .search {
+  margin-bottom: 8px;
+}
+#shareCodeId .friendlist {
+  grid-auto-rows: 52px;
+  align-content: start;
+  overscroll-behavior: contain;
 }
 .friend .okmark {
   flex: none;
