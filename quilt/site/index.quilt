@@ -4,7 +4,7 @@
     <img .name "/paccrypt.svg" alt="PacCrypt">
     <span .badge>Test version</>
   </>
-  <main>
+  <main #main>
     <p .warning>This is a test of PacCrypt on Quilt, and nobody has checked its security yet. Don't keep real secrets in it.</>
     <tabs .places>
       <tab #tools "Tools">
@@ -30,6 +30,7 @@
           <row>
             <button #new-password .quiet>New</>
             <button #copy-password .yellow do="copy #password">Copy</>
+            <button #keep-password .quiet>Save to vault</>
           </>
         </>
         <card #codes>
@@ -117,6 +118,187 @@
           <p #files-status .status announce hidden></>
           <column #files-list></>
           <p .hint>Files can be up to 16 MB here. They stay on this device, and your browser asks before it saves one.</>
+        </>
+      </>
+      <tab #vault "Vault">
+        <img .title "/vault.svg" alt="Vault">
+        <card #vault-closed>
+          <h2>Your vault</>
+          <p .dim>Logins, 2FA codes, Wi-Fi networks, notes and keys, encrypted with a passphrase that only you know. It stays on this device.</>
+          <button #vault-look .yellow>Open the vault</>
+          <p #vault-closed-status .status announce hidden></>
+        </>
+        <card #vault-new hidden>
+          <h2>Make a vault</>
+          <p .dim>Use 4 or more random words, or 14 or more mixed characters. Nobody can reset it for you.</>
+          <column>
+            <input #new-passphrase "New passphrase" type="password" label="New passphrase">
+            <input #new-passphrase-again "Repeat it" type="password" label="Repeat the passphrase">
+            <row><button #vault-create .yellow>Create</></>
+          </>
+          <p #vault-new-status .status announce hidden></>
+        </>
+        <card #vault-locked hidden>
+          <h2>Locked</>
+          <row .after>
+            <input #passphrase .wide "Passphrase" type="password" label="Passphrase">
+            <button #vault-unlock .yellow>Unlock</>
+          </>
+          <p #vault-locked-status .status announce hidden></>
+          <fold #forgot "Forgot your passphrase?">
+            <p .dim>The recovery code lets you choose a new one. You then get a new code too. Without either of them the vault can't be opened, and you can only delete it in your browser, with what else this site keeps.</>
+            <column>
+              <input #recovery-code "Recovery code" label="Recovery code">
+              <input #recovered-passphrase "New passphrase" type="password" label="New passphrase after recovery">
+              <input #recovered-passphrase-again "Repeat it" type="password" label="Repeat the passphrase after recovery">
+              <row><button #vault-recover>Recover</></>
+            </>
+          </>
+        </>
+        <card #vault-recovery hidden>
+          <h2>Your recovery code</>
+          <p .dim>This is shown once. It is the only way in if you forget your passphrase, so write it down and keep it somewhere else.</>
+          <p #code-to-keep .secret></>
+          <row .after>
+            <button do="copy #code-to-keep" .quiet>Copy</>
+            <input #code-end .wide "Type its last group" label="Last group of the recovery code">
+            <button #code-kept .yellow>I saved it</>
+          </>
+          <p #vault-recovery-status .status announce hidden></>
+        </>
+        <div #vault-inside hidden>
+          <row .bar>
+            <input #vault-search .wide "Search the vault" label="Search the vault">
+            <button #vault-lock .yellow>Lock</>
+          </>
+          <p #vault-status .status announce hidden></>
+          <p #locks-soon .status .warns announce hidden></>
+          <card .codes>
+            <row .head><h2>2FA codes</><button .add .quiet label="Add a 2FA code">Add</></>
+            <column #codes-form .form hidden>
+              <input #codes-issuer "Service, such as Mail" label="Service">
+              <input #codes-label "Account name" label="Account name">
+              <input #codes-secret .enters "Secret or otpauth:// link" type="password" label="2FA secret or link">
+              <row><button .keep .yellow label="Save 2FA code">Save</><button .leave .quiet>Cancel</></>
+            </>
+            <p #codes-status .status announce hidden></>
+            <column #codes-list .list></>
+          </>
+          <card .logins .pink>
+            <row .head><h2>Logins</><button .add .quiet label="Add a login">Add</></>
+            <column #logins-form .form hidden>
+              <input #logins-name "Name, such as itch.io" label="Login name">
+              <input #logins-url "Website (optional)" label="Website">
+              <input #logins-username "Username or email" label="Username">
+              <row>
+                <input #logins-password .wide .enters "Password" type="password" label="Login password">
+                <button #logins-fill .quiet label="Fill in the generator's password">Fill</>
+              </>
+              <textarea #logins-note "Note (optional)" label="Login note">
+              <p .hint>When you change a login, leave the password empty to keep it.</>
+              <row><button .keep .yellow label="Save login">Save</><button .leave .quiet>Cancel</></>
+            </>
+            <p #logins-status .status announce hidden></>
+            <column #logins-list .list></>
+          </>
+          <card .wifi .green>
+            <row .head><h2>Wi-Fi</><button .add .quiet label="Add a network">Add</></>
+            <column #wifi-form .form hidden>
+              <input #wifi-name "Network name" label="Network name">
+              <label .line>Security
+                <select #wifi-security>
+                  <option "wpa">WPA, WPA2 or WPA3</>
+                  <option "wep">WEP</>
+                  <option "none">None</>
+                </>
+              </>
+              <input #wifi-password .enters "Password" type="password" label="Network password">
+              <label><checkbox #wifi-hidden> The network hides its name</>
+              <textarea #wifi-note "Note (optional)" label="Network note">
+              <row><button .keep .yellow label="Save network">Save</><button .leave .quiet>Cancel</></>
+            </>
+            <p #wifi-status .status announce hidden></>
+            <column #wifi-list .list></>
+          </>
+          <card .notes>
+            <row .head><h2>Notes</><button .add .quiet label="Add a note">Add</></>
+            <column #notes-form .form hidden>
+              <input #notes-title "Title" label="Note title">
+              <textarea #notes-body "Write anything. It is encrypted before it is saved." label="Note text">
+              <input #notes-tags "Tags, with commas between them" label="Tags">
+              <row><button .keep .yellow label="Save note">Save</><button .leave .quiet>Cancel</></>
+            </>
+            <p #notes-status .status announce hidden></>
+            <column #notes-list .list></>
+          </>
+          <card .keys .pink>
+            <row .head><h2>RSA keys</><button .add .quiet label="Import a key">Import</></>
+            <column #keys-form .form hidden>
+              <input #keys-name "Name" label="Key name">
+              <textarea #keys-pem "-----BEGIN PUBLIC KEY----- or PRIVATE KEY-----" label="Key in PEM format">
+              <row><button .keep .yellow label="Save key">Save</><button .leave .quiet>Cancel</></>
+            </>
+            <p #keys-status .status announce hidden></>
+            <column #keys-list .list></>
+          </>
+          <card>
+            <h2>Import from another app</>
+            <p .dim>Export your passwords as CSV there, or your 2FA codes as an unencrypted file. The file is read on this device.</>
+            <file #import-file "Choose an export" accept="csv json txt 2fas">
+            <row><button #import-read>Look at it</></>
+            <div #import-review hidden>
+              <pre #import-found .output></pre>
+              <row><button #import-save .yellow>Import</><button #import-cancel .quiet>Cancel import</></>
+            </>
+            <p #import-status .status announce hidden></>
+          </>
+          <card .green>
+            <h2>Backup</>
+            <p .dim>An encrypted copy of the whole vault, which the web app opens too. Restoring adds to what you have.</>
+            <fold "Export a backup">
+              <column>
+                <input #backup-password "Backup password, 10 or more characters" type="password" label="Backup password">
+                <input #backup-password-again "Repeat it" type="password" label="Repeat the backup password">
+                <row><button #backup-export>Export</></>
+              </>
+            </>
+            <fold "Restore a backup">
+              <column>
+                <file #backup-file "Choose a backup" accept="pacbackup">
+                <row>
+                  <input #restore-password .wide "Its password" type="password" label="Password of the backup">
+                  <button #backup-restore>Restore</>
+                </>
+              </>
+            </>
+            <p #backup-status .status announce hidden></>
+          </>
+          <card>
+            <h2>Locking</>
+            <label .line>Lock without use after
+              <select #locks-after>
+                <option "1">1 minute</>
+                <option "5">5 minutes</>
+                <option "10">10 minutes</>
+                <option "30">30 minutes</>
+              </>
+            </>
+            <fold "Change the passphrase">
+              <column>
+                <input #old-passphrase "Passphrase now" type="password" label="Passphrase now">
+                <input #next-passphrase "Next passphrase" type="password" label="Next passphrase">
+                <input #next-passphrase-again "Repeat it" type="password" label="Repeat the next passphrase">
+                <row><button #change-passphrase>Change</></>
+              </>
+            </>
+            <p #passphrase-status .status announce hidden></>
+          </>
+          <dialog #qr "QR code">
+            <h2 #qr-title></>
+            <canvas #qr-code alt="A QR code to scan">
+            <p #qr-note .dim></>
+            <row><button do="hide #qr">Close</></>
+          </>
         </>
       </>
     </>

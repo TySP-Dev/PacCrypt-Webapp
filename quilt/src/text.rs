@@ -3,6 +3,7 @@
 use paccrypt_core::{Algorithm, Error, engine, kdf::BASE_PBKDF2_ITERATIONS, rsa_hybrid};
 use quilt_site::{Done, Problem, get};
 use rsa::{RsaPrivateKey, RsaPublicKey, traits::PublicKeyParts};
+use zeroize::Zeroizing;
 
 use crate::{fail, plain, say, take};
 
@@ -12,16 +13,28 @@ pub enum Key {
 }
 
 impl Key {
-    fn read(pem: &str) -> Result<Self, Error> {
+    pub fn read(pem: &str) -> Result<Self, Error> {
         rsa_hybrid::private_from_pem(pem)
             .map(|key| Self::Pair(Box::new(key)))
             .or_else(|_| rsa_hybrid::public_from_pem(pem).map(|key| Self::Public(Box::new(key))))
     }
 
-    fn public(&self) -> RsaPublicKey {
+    pub fn public(&self) -> RsaPublicKey {
         match self {
             Self::Pair(key) => key.to_public_key(),
             Self::Public(key) => (**key).clone(),
+        }
+    }
+
+    pub fn bits(&self) -> usize {
+        self.public().size() * 8
+    }
+
+    /// The private half as text, if it has one.
+    pub fn private_pem(&self) -> Result<Option<Zeroizing<String>>, Error> {
+        match self {
+            Self::Pair(key) => rsa_hybrid::private_to_pem(key).map(Some),
+            Self::Public(_) => Ok(None),
         }
     }
 }
@@ -29,6 +42,7 @@ impl Key {
 #[derive(Default)]
 pub struct Text {
     key: Option<Key>,
+    is_from_vault: bool,
 }
 
 fn is_encrypting() -> Result<bool, Problem> {
@@ -75,24 +89,44 @@ impl Text {
 
     /// Reads a key and forgets its text.
     pub fn import(&mut self) -> Done {
-        let pem = take("#pem")?;
+        let pem = Zeroizing::new(take("#pem")?);
+        self.is_from_vault = false;
         match Key::read(&pem) {
-            Ok(key) => {
-                let public = key.public();
-                let kind = match key {
-                    Key::Pair(_) => "Key pair",
-                    Key::Public(_) => "Public key",
-                };
-                get("#key-line")?.set_text(format!(
-                    "{kind}, {} bits, {}",
-                    public.size() * 8,
-                    rsa_hybrid::fingerprint(&public)
-                ))?;
-                self.key = Some(key);
-                say("#text-status", "Key ready.")
-            }
+            Ok(key) => self.hold(key),
             Err(error) => fail("#text-status", &plain(&error)),
         }
+    }
+
+    fn hold(&mut self, key: Key) -> Done {
+        let kind = match key {
+            Key::Pair(_) => "Key pair",
+            Key::Public(_) => "Public key",
+        };
+        get("#key-line")?.set_text(format!(
+            "{kind}, {} bits, {}",
+            key.bits(),
+            rsa_hybrid::fingerprint(&key.public())
+        ))?;
+        self.key = Some(key);
+        say("#text-status", "Key ready.")
+    }
+
+    /// Takes a key from the vault.
+    pub fn use_key(&mut self, key: Key) -> Done {
+        get("#algorithm")?.set_value("rsa_hybrid")?;
+        self.choose()?;
+        self.hold(key)?;
+        self.is_from_vault = true;
+        Ok(())
+    }
+
+    /// Forgets a key from the vault, once that is locked.
+    pub fn vault_locked(&mut self) -> Done {
+        if !std::mem::take(&mut self.is_from_vault) {
+            return Ok(());
+        }
+        self.key = None;
+        get("#key-line")?.set_text("The key was forgotten when the vault was locked.")
     }
 
     pub fn run(&mut self) -> Done {

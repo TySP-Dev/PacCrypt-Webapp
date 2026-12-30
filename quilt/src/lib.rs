@@ -7,13 +7,15 @@ mod passwords;
 mod random;
 mod text;
 mod time;
+mod vault;
 
 use code::QuickCode;
 use files::Files;
 use paccrypt_core::Error;
-use quilt_site::{Done, Element, Problem, downloads, files as chosen, get, page, system};
+use quilt_site::{Done, Element, Problem, clipboard, downloads, files as chosen, get, page, storage, system};
 use text::Text;
 use time::Time;
+use vault::Vault;
 
 /// What the page remembers while it is open.
 #[derive(Default)]
@@ -22,6 +24,7 @@ struct PacCrypt {
     text: Text,
     code: QuickCode,
     files: Files,
+    vault: Vault,
     /// Whether something waits for the next second.
     is_ticking: bool,
 }
@@ -103,41 +106,210 @@ impl PacCrypt {
     }
 
     #[on(loaded)]
-    fn loaded(&mut self, number: u32, file: Result<Vec<u8>, chosen::Error>) -> Done {
-        self.files.loaded(number, &file)?;
-        Ok(())
+    fn loaded(&mut self, number: u32, mut file: Result<Vec<u8>, chosen::Error>) -> Done {
+        if self.files.loaded(number, &file)? {
+            return Ok(());
+        }
+        self.vault.loaded(number, &mut file, &mut self.time)
     }
 
     #[on(downloaded)]
     fn downloaded(&mut self, number: u32, result: Result<(), downloads::Error>) -> Done {
-        self.files.saved(number, &result)?;
-        Ok(())
+        if self.files.saved(number, &result)? {
+            return Ok(());
+        }
+        self.vault.exported(number, &result)
     }
 
     #[on(time)]
     fn told_time(&mut self, _: u32, seconds: Option<u64>) -> Done {
         self.time.tell(seconds);
         if seconds.is_none() {
-            self.code.clear()?;
-            return fail(
-                "#code-error",
-                "Codes change with the time, so this needs to know it.",
-            );
+            if self.code.is_on() {
+                self.code.clear()?;
+                fail(
+                    "#code-error",
+                    "Codes change with the time, so this needs to know it.",
+                )?;
+            }
+            return Ok(());
         }
-        self.code.show(&mut self.time)
+        self.code.show(&mut self.time)?;
+        self.vault.show_codes(&mut self.time)
     }
 
     #[on(timer)]
     fn second_passed(&mut self, _: u32) -> Done {
         self.is_ticking = false;
         self.code.show(&mut self.time)?;
+        self.vault.second_passed(&mut self.time)?;
+        self.after_lock()?;
         self.tick();
         Ok(())
     }
 
+    // The vault.
+
+    /// Anything that no other handler takes still shows that the visitor is there.
+    #[on(click, "#main")]
+    #[on(input, "#main")]
+    fn use_page(&mut self) {
+        self.vault.use_now();
+    }
+
+    #[on(click, "#keep-password")]
+    fn keep_password(&mut self) -> Done {
+        self.vault.keep_password()
+    }
+
+    #[on(click, "#vault-look")]
+    fn look_for_vault(&mut self) -> Done {
+        self.vault.look()
+    }
+
+    #[on(click, "#vault-create")]
+    #[on(submit, "#new-passphrase-again")]
+    fn create_vault(&mut self) -> Done {
+        self.vault.create()
+    }
+
+    #[on(click, "#vault-unlock")]
+    #[on(submit, "#passphrase")]
+    fn unlock_vault(&mut self) -> Done {
+        self.vault.unlock()
+    }
+
+    #[on(click, "#vault-recover")]
+    #[on(submit, "#recovered-passphrase-again")]
+    fn recover_vault(&mut self) -> Done {
+        self.vault.recover()
+    }
+
+    #[on(click, "#code-kept")]
+    #[on(submit, "#code-end")]
+    fn kept_code(&mut self) -> Done {
+        self.vault.use_now();
+        self.vault.kept_code(&mut self.time)
+    }
+
+    #[on(click, "#vault-lock")]
+    fn lock_vault(&mut self) -> Done {
+        self.vault.lock("Locked. The keys were wiped from memory.")?;
+        self.after_lock()
+    }
+
+    #[on(stored)]
+    fn stored(&mut self, number: u32, values: Result<Vec<(String, Vec<u8>)>, storage::Error>) -> Done {
+        self.vault.stored(number, values, &mut self.time)?;
+        self.after_lock()?;
+        self.tick();
+        Ok(())
+    }
+
+    #[on(saved)]
+    fn saved(&mut self, number: u32, result: Result<(), storage::Error>) -> Done {
+        self.vault.saved(number, result, &mut self.time)?;
+        self.after_lock()
+    }
+
+    #[on(copied)]
+    fn copied(&mut self, number: u32, result: Result<(), clipboard::Error>) -> Done {
+        self.vault.copied(number, result)
+    }
+
+    #[on(input, "#vault-search")]
+    fn search(&mut self) -> Done {
+        self.vault.use_now();
+        self.vault.show_entries(&mut self.time)
+    }
+
+    #[on(click, ".add")]
+    fn add_entry(&mut self, button: Element) -> Done {
+        self.vault.use_now();
+        self.vault.add(button)
+    }
+
+    #[on(click, ".keep")]
+    #[on(submit, ".enters")]
+    fn keep_entry(&mut self, button: Element) -> Done {
+        self.vault.use_now();
+        self.vault.keep(button, &mut self.time)
+    }
+
+    #[on(click, ".leave")]
+    fn leave_form(&mut self, button: Element) -> Done {
+        self.vault.use_now();
+        self.vault.close_form(button)
+    }
+
+    #[on(click, ".do")]
+    fn use_entry(&mut self, button: Element) -> Done {
+        self.vault.use_now();
+        self.vault.act(button, &mut self.text, &mut self.time)
+    }
+
+    #[on(click, "#logins-fill")]
+    fn fill_for_login(&mut self) -> Done {
+        self.vault.use_now();
+        fill("#logins-password", "#logins-status")
+    }
+
+    #[on(click, "#import-read")]
+    fn read_import(&mut self) -> Done {
+        self.vault.use_now();
+        self.vault.read_import()
+    }
+
+    #[on(click, "#import-save")]
+    fn save_import(&mut self) -> Done {
+        self.vault.use_now();
+        self.vault.save_import(&mut self.time)
+    }
+
+    #[on(click, "#import-cancel")]
+    fn cancel_import(&mut self) -> Done {
+        self.vault.use_now();
+        self.vault.forget_found()
+    }
+
+    #[on(click, "#backup-export")]
+    #[on(submit, "#backup-password-again")]
+    fn export_backup(&mut self) -> Done {
+        self.vault.use_now();
+        self.vault.export(&mut self.time)
+    }
+
+    #[on(click, "#backup-restore")]
+    #[on(submit, "#restore-password")]
+    fn restore_backup(&mut self) -> Done {
+        self.vault.use_now();
+        self.vault.read_backup()
+    }
+
+    #[on(input, "#locks-after")]
+    fn change_locks_after(&mut self) -> Done {
+        self.vault.use_now();
+        self.vault.change_locks_after(&mut self.time)
+    }
+
+    #[on(click, "#change-passphrase")]
+    #[on(submit, "#next-passphrase-again")]
+    fn change_passphrase(&mut self) -> Done {
+        self.vault.use_now();
+        self.vault.change_passphrase(&mut self.time)
+    }
+
+    /// Forgets what other parts of the page had from the vault, if that is locked now.
+    fn after_lock(&mut self) -> Done {
+        if self.vault.is_open() {
+            return Ok(());
+        }
+        self.text.vault_locked()
+    }
+
     /// Asks to be called again in a second, if anything on the page counts them.
     fn tick(&mut self) {
-        if self.code.is_on() && !self.is_ticking {
+        if (self.code.is_on() || self.vault.is_open()) && !self.is_ticking {
             self.is_ticking = true;
             system::set_timer(1.0);
         }

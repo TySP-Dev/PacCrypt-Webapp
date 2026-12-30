@@ -19,7 +19,7 @@ const MAX_ADDED: usize = 4096;
 const MAX_KEPT: usize = 48 * 1024 * 1024;
 /// Memory that opening a file may take. Anyone can write a larger number into one, and Quilt stops
 /// a page that goes over its limit.
-const MAX_MEMORY_KIB: u32 = 64 * 1024;
+pub const MAX_MEMORY_KIB: u32 = 64 * 1024;
 
 struct Job {
     /// The number of the chosen file.

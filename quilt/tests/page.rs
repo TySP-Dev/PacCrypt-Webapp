@@ -8,12 +8,20 @@ use std::{
     io::Cursor,
     net::SocketAddr,
     path::Path,
-    sync::{Arc, LazyLock},
+    sync::{Arc, LazyLock, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use paccrypt_core::{Algorithm, engine, stream::StreamDecryptor, totp::Account, util::unb64};
-use quilt_engine::{Ask, Choosing, KeyPress, News, OpenFile, Viewport, Wish};
+use accesskit::Node;
+use paccrypt_core::{
+    Algorithm,
+    account::{Binding, backup, envelope, keyring::Keyring, profile::Profile},
+    engine,
+    stream::StreamDecryptor,
+    totp::Account,
+    util::unb64,
+};
+use quilt_engine::{Ask, Choosing, KeyPress, Limits, News, NoStorage, OpenFile, Values, Viewport, Wish};
 use quilt_lite::{Lite, Page, Settings};
 use quilt_names::{Address, SiteKey, SitePath};
 use quilt_net::{Content, MediaType, Network, Refusal, Server, Site, SiteSecret};
@@ -63,9 +71,69 @@ struct Bench {
     page: Page,
     /// Where the visitor is choosing files.
     choosing: Option<Choosing>,
+    /// What the site keeps, once the visitor said yes to that. Pages can share it.
+    disk: Option<Disk>,
+    /// The last thing that went on the clipboard.
+    clipboard: String,
+    /// A file that the page wants to save.
+    download: Option<Ask>,
 }
 
+type Disk = Arc<Mutex<Values>>;
+
 impl Bench {
+    /// A page whose visitor says yes to storage, copying and the time.
+    fn with_disk(disk: &Disk) -> Self {
+        let mut bench = Self::new();
+        bench.disk = Some(disk.clone());
+        bench
+    }
+
+    /// Answers what the page asks for, as the browser does.
+    fn answer(&mut self) {
+        let Some(disk) = self.disk.clone() else {
+            return;
+        };
+        for ask in self.page.take_asks() {
+            if matches!(ask.wish, Wish::Download(_)) {
+                self.download = Some(ask);
+                continue;
+            }
+            let Some(ask) = self.page.allow(ask) else { continue };
+            match &ask.wish {
+                Wish::Stored => {
+                    let values = disk.lock().unwrap().clone();
+                    self.page.stored(&ask, Ok(values));
+                }
+                Wish::Save(name, value) => {
+                    let mut disk = disk.lock().unwrap();
+                    let used: usize = disk
+                        .iter()
+                        .filter(|(kept, _)| *kept != name)
+                        .map(|(_, value)| value.len())
+                        .sum();
+                    let result = match value {
+                        Some(value) if used + value.len() > 1024 * 1024 => Err(NoStorage::TooMuch),
+                        Some(value) => {
+                            disk.insert(name.clone(), value.clone());
+                            Ok(Values::new())
+                        }
+                        None => {
+                            disk.remove(name);
+                            Ok(Values::new())
+                        }
+                    };
+                    self.page.stored(&ask, result);
+                }
+                Wish::Copy(text) => {
+                    self.clipboard = text.clone();
+                    self.page.answer(&ask, Ok(String::new()));
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+
     fn new() -> Self {
         LazyLock::force(&FILES);
         let runtime = Runtime::new().unwrap();
@@ -79,6 +147,8 @@ impl Bench {
             places: HashMap::from([(site, at)]),
             uses_installed_fonts: false,
             has_prompts: true,
+            // As in the browser. The passphrase alone takes 64 MiB.
+            limits: Limits::default(),
             ..Settings::default()
         };
         let lite = Lite::new(settings).unwrap();
@@ -90,6 +160,9 @@ impl Bench {
             _lite: lite,
             page,
             choosing: None,
+            disk: None,
+            download: None,
+            clipboard: String::new(),
         };
         bench.wait(|bench| bench.words().contains(" bits") && !bench.words().contains("~ 0 bits"));
         bench
@@ -100,6 +173,7 @@ impl Bench {
         loop {
             self.page.update().unwrap();
             self.hear_news();
+            self.answer();
             if until(self) {
                 break;
             }
@@ -150,17 +224,25 @@ impl Bench {
 
     /// The same for one kind of control.
     fn go_to_a(&mut self, role: &str, name: &str) {
+        let is_it = |node: &Node| {
+            let is_role = role.is_empty() || format!("{:?}", node.role()) == role;
+            is_role && node.label() == Some(name)
+        };
+        // The page's code may still be about to show it.
+        self.wait(|bench| {
+            let tree = bench.page.view().describe();
+            tree.nodes.iter().any(|(_, node)| is_it(node))
+        });
         for _ in 0..200 {
             self.key("Tab");
             let tree = self.page.view().describe();
             let mut nodes = tree.nodes.iter();
             let (_, node) = nodes.find(|(id, _)| *id == tree.focus).unwrap();
-            let is_role = role.is_empty() || format!("{:?}", node.role()) == role;
-            if is_role && node.label() == Some(name) {
+            if is_it(node) {
                 return;
             }
         }
-        panic!("there is no {name}: {}", self.words());
+        panic!("the keyboard doesn't reach {name}: {}", self.words());
     }
 
     fn picture(&mut self, name: &str) {
@@ -435,4 +517,463 @@ fn encrypts_and_opens_files() {
     bench.key("Enter");
     bench.wait_for("|a_ photo_.png|");
     assert_eq!(bench.save("Save").1, data);
+}
+
+const PASSPHRASE: &str = "seven Quiet otters paint!";
+
+impl Bench {
+    fn open_vault_tab(&mut self) {
+        self.go_to_a("Tab", "Tools");
+        self.key("ArrowRight");
+        self.press("Open the vault");
+    }
+
+    /// Makes a vault, and returns its recovery code.
+    fn make_vault(&mut self) -> String {
+        self.open_vault_tab();
+        self.wait_for("Make a vault");
+        let code = self.make_vault_from_form();
+        self.wait_for("No logins yet.");
+        self.wait_for("Saved, encrypted, on this device.");
+        code
+    }
+
+    fn make_vault_from_form(&mut self) -> String {
+        self.fill("New passphrase", PASSPHRASE);
+        self.fill("Repeat the passphrase", PASSPHRASE);
+        self.key("Enter");
+        self.wait_for("Your recovery code");
+        let words = self.words();
+        let is_code =
+            |word: &&str| word.split('-').count() > 4 && word.split('-').all(|part| part.len() == 4);
+        let code = words.split('|').find(is_code).unwrap().to_owned();
+        self.press("I saved it");
+        self.wait_for("Type the last group exactly");
+        self.fill("Last group of the recovery code", &code[code.len() - 4..]);
+        self.key("Enter");
+        code
+    }
+
+    fn unlock(&mut self, passphrase: &str) {
+        self.fill("Passphrase", passphrase);
+        self.key("Enter");
+    }
+
+    fn add_login(&mut self, name: &str, user: &str, password: &str) {
+        self.press("Add a login");
+        self.fill("Login name", name);
+        self.fill("Username", user);
+        self.fill("Login password", password);
+        self.press("Save login");
+        self.wait(|bench| !bench.words().contains("|Cancel|"));
+        self.wait_for(&format!("|{name}|"));
+        self.wait_for("Saved, encrypted, on this device.");
+    }
+
+    /// Waits until everything on its way is on the disk.
+    fn settle(&mut self, disk: &Disk, was: &Values) {
+        self.wait(|_| *disk.lock().unwrap() != *was);
+        self.wait_for("Saved, encrypted, on this device.");
+    }
+}
+
+/// What the web app sees in a vault that this page stored.
+fn open_as_web(disk: &Disk, passphrase: &str) -> Profile {
+    let disk = disk.lock().unwrap();
+    let text = |name: &str| std::str::from_utf8(&disk[name]).unwrap();
+    let keyring = Keyring::parse(text("keyring")).unwrap();
+    let binding = Binding::new("guest", text("guest"));
+    let keys = keyring.unlock_passphrase(&binding, passphrase).unwrap();
+    let mut profile = Profile::new(binding, keyring, keys, "web");
+    for slot in ["vault", "notes", "profile"] {
+        let envelope = disk
+            .contains_key(slot)
+            .then(|| envelope::parse(text(slot)).unwrap());
+        profile.load(slot, envelope.as_ref()).unwrap();
+    }
+    profile
+}
+
+fn item(profile: &Profile, slot: &str, name: &str) -> serde_json::Map<String, serde_json::Value> {
+    let items = profile.view(slot).unwrap();
+    let field = if slot == "notes" { "title" } else { "name" };
+    let found = items
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item[field] == name)
+        .unwrap();
+    profile.item(slot, found["id"].as_str().unwrap()).unwrap().clone()
+}
+
+#[test]
+fn keeps_a_vault() {
+    let disk = Disk::default();
+    let mut bench = Bench::with_disk(&disk);
+    bench.make_vault();
+    bench.picture("port-vault-empty");
+    bench.add_login("itch.io", "fox", "hunter2-hunter2");
+    assert!(!bench.words().contains("hunter2"));
+    bench.press("Copy password");
+    bench.wait_for("|Copied.|");
+    assert_eq!(bench.clipboard, "hunter2-hunter2");
+    bench.press("Show");
+    bench.wait_for("Password: hunter2-hunter2");
+
+    // Changing it without typing a password keeps that.
+    bench.press("Edit itch.io");
+    bench.fill("Username", "fox-2");
+    bench.press("Save login");
+    bench.wait_for("fox-2");
+    bench.press("Add a login");
+    bench.press("Save login");
+    bench.wait_for("Give the login a name.");
+
+    bench.press("Add a 2FA code");
+    bench.fill("Service", "Mail");
+    bench.fill("2FA secret or link", "JBSWY3DPEHPK3PXP");
+    bench.key("Enter");
+    let account = Account::parse("JBSWY3DPEHPK3PXP", "", "").unwrap();
+    bench.wait(|bench| {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+        let code = account.code(now).unwrap();
+        bench.words().contains(&format!("{} {}", &code[..3], &code[3..]))
+    });
+
+    bench.press("Add a network");
+    bench.fill("Network name", "Arcade");
+    bench.fill("Network password", "insert-coin");
+    bench.key("Enter");
+    bench.wait_for("|WPA|");
+    bench.press("Add a note");
+    bench.fill("Note title", "Router");
+    let long = "In the attic. ".repeat(1000);
+    bench.fill("Note text", &long);
+    bench.fill("Tags", "Home, snippet");
+    bench.press("Save note");
+    bench.wait_for("|home, snippet|");
+    bench.wait_for("Saved, encrypted, on this device.");
+    bench.picture("port-vault");
+
+    // Nothing readable is on the disk, and the web app's code opens it.
+    for value in disk.lock().unwrap().values() {
+        let value = String::from_utf8_lossy(value);
+        for secret in ["hunter2", "itch.io", "JBSWY3", "Arcade", "attic"] {
+            assert!(!value.contains(secret));
+        }
+    }
+    let profile = open_as_web(&disk, PASSPHRASE);
+    let login = item(&profile, "vault", "itch.io");
+    assert_eq!(
+        (&login["username"], &login["password"]),
+        (&"fox-2".into(), &"hunter2-hunter2".into())
+    );
+    assert_eq!(item(&profile, "vault", "Arcade")["security"], "wpa");
+    let note = item(&profile, "notes", "Router");
+    assert_eq!(
+        (note["body"].as_str(), &note["snippet"]),
+        (Some(long.trim()), &true.into())
+    );
+
+    // Finding things.
+    bench.fill("Search the vault", "attic");
+    bench.wait(|bench| !bench.words().contains("itch.io"));
+    assert!(bench.words().contains("|Router|"));
+    bench.select_all();
+    bench.key("Backspace");
+    bench.wait_for("|itch.io|");
+
+    // Locking leaves nothing on the page.
+    bench.press("Lock");
+    bench.wait_for("The keys were wiped from memory.");
+    for left in ["itch.io", "fox", "hunter2", "Router", "attic", "Arcade", "Mail"] {
+        assert!(!bench.words().contains(left), "{left}: {}", bench.words());
+    }
+    bench.unlock("not this one");
+    bench.wait_for("That didn't open it.");
+    bench.unlock(PASSPHRASE);
+    bench.wait_for("|itch.io|");
+
+    // Deleting asks once more.
+    let was = disk.lock().unwrap().clone();
+    bench.press("Delete itch.io");
+    bench.press("Really delete itch.io?");
+    bench.wait(|bench| !bench.words().contains("itch.io"));
+    bench.settle(&disk, &was);
+    let profile = open_as_web(&disk, PASSPHRASE);
+    assert!(!profile.export_docs().to_string().contains("hunter2"));
+}
+
+#[test]
+fn shows_qr_codes_and_uses_keys() {
+    let known = known();
+    let disk = Disk::default();
+    let mut bench = Bench::with_disk(&disk);
+    bench.make_vault();
+    bench.press("Add a network");
+    bench.fill("Network name", "Arcade");
+    bench.press("Save network");
+    bench.wait_for("This network has no password saved.");
+    bench.fill("Network password", "insert-coin");
+    bench.key("Enter");
+    bench.wait_for("|WPA|");
+    bench.press("QR code");
+    bench.wait_for("Scan this with a phone's camera");
+    bench.wait(|_| true);
+    bench.picture("port-qr");
+    bench.press("Close");
+    bench.press("Import a key");
+    bench.fill("Key in PEM format", known["rsa"]["private_pem"].as_str().unwrap());
+    bench.press("Save key");
+    bench.wait_for("|4096 bits|");
+    bench.wait_for("Saved, encrypted, on this device.");
+    assert_eq!(
+        item(&open_as_web(&disk, PASSPHRASE), "vault", "Imported key")["hasPrivate"],
+        true
+    );
+    bench.press("Use");
+    bench.wait_for("Key pair, 4096 bits");
+    // The key goes with the vault.
+    bench.go_to_a("Tab", "Tools");
+    bench.key("ArrowRight");
+    bench.press("Lock");
+    bench.wait_for("The keys were wiped from memory.");
+    bench.go_to_a("Tab", "Vault");
+    bench.key("ArrowLeft");
+    bench.wait_for("The key was forgotten when the vault was locked.");
+}
+
+#[test]
+fn recovers_and_changes_the_passphrase() {
+    let disk = Disk::default();
+    let mut bench = Bench::with_disk(&disk);
+    let code = bench.make_vault();
+    bench.add_login("itch.io", "fox", "hunter2-hunter2");
+
+    // Another tab, and one more after the browser was closed.
+    let mut other = Bench::with_disk(&disk);
+    other.open_vault_tab();
+    other.wait_for("|Unlock|");
+    other.press("Forgot your passphrase?");
+    other.fill("Recovery code", &code);
+    let next = "eight Loud herons whistle?";
+    other.fill("New passphrase after recovery", next);
+    other.fill("Repeat the passphrase after recovery", next);
+    let was = disk.lock().unwrap().clone();
+    other.key("Enter");
+    other.wait_for("Your recovery code");
+    assert!(!other.words().contains(&code));
+    other.wait(|_| {
+        let now = disk.lock().unwrap();
+        ["keyring", "vault"].iter().all(|name| now[*name] != was[*name])
+    });
+    assert_eq!(
+        item(&open_as_web(&disk, next), "vault", "itch.io")["username"],
+        "fox"
+    );
+
+    // The first tab has old keys, so it must not write with them.
+    let now = disk.lock().unwrap().clone();
+    bench.press("Add a login");
+    bench.fill("Login name", "lost");
+    bench.press("Save login");
+    bench.wait_for("The passphrase was changed in another tab.");
+    assert_eq!(*disk.lock().unwrap(), now);
+    bench.unlock(PASSPHRASE);
+    bench.wait_for("That didn't open it.");
+    bench.unlock(next);
+    bench.wait_for("|itch.io|");
+
+    bench.press("Change the passphrase");
+    bench.fill("Passphrase now", "wrong");
+    bench.fill("Next passphrase", PASSPHRASE);
+    bench.fill("Repeat the next passphrase", PASSPHRASE);
+    bench.key("Enter");
+    bench.wait_for("That isn't your passphrase now.");
+    bench.fill("Passphrase now", next);
+    bench.press("Change");
+    bench.wait_for("Your recovery code");
+    bench.wait(|_| {
+        disk.lock().unwrap()["keyring"] != now["keyring"] && disk.lock().unwrap()["vault"] != now["vault"]
+    });
+    open_as_web(&disk, PASSPHRASE);
+}
+
+#[test]
+fn two_tabs_keep_what_both_add() {
+    let disk = Disk::default();
+    let mut one = Bench::with_disk(&disk);
+    one.make_vault();
+    let mut two = Bench::with_disk(&disk);
+    two.open_vault_tab();
+    two.wait_for("|Unlock|");
+    two.unlock(PASSPHRASE);
+    two.wait_for("No logins yet.");
+    one.add_login("first", "a", "password one");
+    two.add_login("second", "b", "password two");
+    two.wait_for("|first|");
+    one.add_login("third", "c", "password three");
+    one.wait_for("|second|");
+    let profile = open_as_web(&disk, PASSPHRASE);
+    for name in ["first", "second", "third"] {
+        item(&profile, "vault", name);
+    }
+}
+
+#[test]
+fn moves_things_in_and_out() {
+    let folder = tempfile::tempdir().unwrap();
+    let csv = folder.path().join("export.csv");
+    fs::write(
+        &csv,
+        "name,url,username,password\nForum,https://forum.test/a,fox,pw-of-forum\n",
+    )
+    .unwrap();
+    let disk = Disk::default();
+    let mut bench = Bench::with_disk(&disk);
+    bench.make_vault();
+    bench.choose_files("Choose an export", &[&csv]);
+    bench.press("Look at it");
+    bench.wait_for("Found 1 login and 0 2FA codes.");
+    assert!(!bench.words().contains("pw-of-forum"));
+    bench.press("Import");
+    bench.wait_for("fox, forum.test");
+    bench.wait_for("Saved, encrypted, on this device.");
+    bench.choose_files("Choose an export", &[&csv]);
+    bench.press("Look at it");
+    bench.wait_for("Nothing new was found.");
+    bench.press("Cancel import");
+
+    bench.press("Export a backup");
+    bench.fill("Backup password", "short");
+    bench.press("Export");
+    bench.wait_for("10 or more characters");
+    bench.fill("Backup password", "a backup password");
+    bench.fill("Repeat the backup password", "a backup password");
+    bench.key("Enter");
+    bench.wait(|bench| bench.download.is_some());
+    let ask = bench.download.take().unwrap();
+    let ask = bench.page.allow(ask).unwrap();
+    let Wish::Download(file) = &ask.wish else { panic!() };
+    assert!(
+        file.name.starts_with("paccrypt-20") && file.name.ends_with(".pacbackup"),
+        "{}",
+        file.name
+    );
+    let data = file.data.clone();
+    bench.page.downloaded(&ask, Ok(()));
+    bench.wait_for("Backup saved.");
+    let restored = backup::import(&data, "a backup password").unwrap();
+    assert!(restored.docs.to_string().contains("pw-of-forum"));
+
+    // Into another vault that already has something.
+    let path = folder.path().join(&file.name);
+    fs::write(&path, &data).unwrap();
+    let disk = Disk::default();
+    let mut other = Bench::with_disk(&disk);
+    other.make_vault();
+    other.add_login("itch.io", "owl", "hunter2-hunter2");
+    other.press("Restore a backup");
+    other.choose_files("Choose a backup", &[&path]);
+    other.fill("Password of the backup", "wrong");
+    other.key("Enter");
+    other.wait_for("Wrong password or key, or the data was changed.");
+    let was = disk.lock().unwrap().clone();
+    other.fill("Password of the backup", "a backup password");
+    other.key("Enter");
+    other.wait_for("Restored.");
+    other.settle(&disk, &was);
+    let profile = open_as_web(&disk, PASSPHRASE);
+    assert_eq!(item(&profile, "vault", "Forum")["password"], "pw-of-forum");
+    item(&profile, "vault", "itch.io");
+}
+
+#[test]
+fn says_when_a_change_is_not_saved() {
+    let disk = Disk::default();
+    let mut bench = Bench::with_disk(&disk);
+    bench.make_vault();
+    disk.lock()
+        .unwrap()
+        .insert("other".into(), vec![0; 1024 * 1024 - 3000]);
+    let was = disk.lock().unwrap().clone();
+    bench.press("Add a note");
+    bench.fill("Note title", "Big");
+    let words: String = (0..3000_u32)
+        .map(|at| format!("{:x} ", at.wrapping_mul(2_654_435_761)))
+        .collect();
+    bench.fill("Note text", &words);
+    bench.press("Save note");
+    bench.wait_for("Not saved. There is no room for it");
+    assert_eq!(*disk.lock().unwrap(), was);
+    // Once there is room, the next change takes this one along.
+    disk.lock().unwrap().remove("other");
+    bench.add_login("itch.io", "fox", "hunter2-hunter2");
+    let profile = open_as_web(&disk, PASSPHRASE);
+    assert_eq!(
+        item(&profile, "notes", "Big")["body"].as_str(),
+        Some(words.trim())
+    );
+}
+
+#[test]
+fn keeps_the_generators_password() {
+    let disk = Disk::default();
+    let mut bench = Bench::with_disk(&disk);
+    bench.press("Save to vault");
+    bench.press("Open the vault");
+    bench.wait_for("Make a vault");
+    bench.go_to_a("Tab", "Vault");
+    bench.key("ArrowLeft");
+    bench.wait_for("Password generator");
+    let words = bench.words();
+    let made = words
+        .split('|')
+        .find(|word| word.len() == 20 && !word.contains(' '))
+        .unwrap()
+        .to_owned();
+    bench.go_to_a("Tab", "Tools");
+    bench.key("ArrowRight");
+    bench.make_vault_from_form();
+    bench.wait_for("The password from the generator is filled in.");
+    bench.fill("Login name", "new one");
+    bench.press("Save login");
+    bench.wait(|bench| !bench.words().contains("|Cancel|"));
+    bench.wait_for("Saved, encrypted, on this device.");
+    let login = item(&open_as_web(&disk, PASSPHRASE), "vault", "new one");
+    assert_eq!(
+        (&login["password"], &login["source"]),
+        (&made.into(), &"generator".into())
+    );
+}
+
+/// Takes over a minute: `cargo test -- --ignored`.
+#[test]
+#[ignore = "slow"]
+fn locks_by_itself() {
+    let disk = Disk::default();
+    let mut bench = Bench::with_disk(&disk);
+    bench.make_vault();
+    bench.add_login("itch.io", "fox", "hunter2-hunter2");
+    bench.go_to("Lock without use after");
+    bench.key("Home");
+    bench.key("Enter");
+    bench.wait_for("1 minute");
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(35) {
+        bench.wait(|_| true);
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    bench.wait_for("This locks soon.");
+    // Doing anything starts the minute again.
+    bench.fill("Search the vault", "itch");
+    bench.wait(|bench| !bench.words().contains("This locks soon."));
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(50) {
+        bench.wait(|_| true);
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(bench.words().contains("|itch.io|"));
+    }
+    bench.wait_for("Locked after 1 min without use.");
+    assert!(!bench.words().contains("itch.io"));
 }

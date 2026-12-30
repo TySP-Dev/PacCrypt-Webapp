@@ -3186,6 +3186,7 @@ dependencies = [
 name = "paccrypt-quilt"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
  "getrandom 0.2.17",
  "paccrypt-core",
  "quilt-build",
@@ -3198,6 +3199,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]

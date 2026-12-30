@@ -307,7 +307,7 @@ textarea
   margin  10 0 0
 
 .status
-  margin  14 0 0
+  margin  14 0
   color   green
   &.bad
     color  red
@@ -349,3 +349,82 @@ file
   grow       1
   basis      0
   min-width  0
+
+// The vault.
+column
+  gap  10
+
+.bar
+  margin  0 0 14
+
+.warns
+  color  orange
+
+.form
+  margin       0 0 14
+  padding      14
+  round        14
+  border       2 #141c4d
+  background   rgb(5 8 26 / 0.55)
+
+.list
+  &:empty
+    layout  none
+
+.entry
+  padding     12 14
+  round       12
+  border      2 #141c4d
+  background  rgb(5 8 26 / 0.55)
+  row
+    gap  8
+  button
+    size     11
+    padding  7 11
+
+.entry-name
+  break  anywhere
+
+.about, .left
+  size   12
+  color  dim
+  break  anywhere
+
+.code
+  size     24
+  spacing  0.1em
+  color    yellow
+
+.danger
+  border-color  red
+  color         red
+  on hover
+    background  red
+    color       dark
+
+fold > button
+  margin      10 0 0
+  border      0
+  padding     6 0
+  background  transparent
+  color       muted
+  on hover
+    background  transparent
+    color       ink
+    shadow      none
+
+fold > panel
+  margin  8 0 0
+
+dialog
+  max-width   360
+  padding     20
+  round       20
+  border      2 cyan
+  background  #0a0d22
+  color       ink
+
+#qr-code
+  width   280
+  height  280
+  margin  14 0

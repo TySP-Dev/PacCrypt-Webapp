@@ -38,6 +38,7 @@ impl QuickCode {
                 };
                 get("#code-name")?.set_text(name)?;
                 self.account = Some(account);
+                time.may_ask();
                 self.show(time)
             }
             Err(error) => fail("#code-error", &plain(&error)),

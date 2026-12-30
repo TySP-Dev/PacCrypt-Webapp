@@ -15,10 +15,13 @@ crate-type = ["cdylib"]
 getrandom = { version = "0.2", features = ["custom"] }
 paccrypt-core = { path = "../crates/paccrypt-core" }
 rsa = "0.9"
+serde_json = "1"
+zeroize = "1"
 quilt-site = { path = "../../../crates/quilt-site" }
 
 [dev-dependencies]
 serde_json = "1"
+accesskit = "0.25.2"
 tempfile = "3"
 quilt-build = { path = "../../../apps/quilt-build" }
 quilt-engine = { path = "../../../crates/quilt-engine" }
