@@ -419,6 +419,37 @@
           <row><button #pickup-again .quiet hidden>Start over</></>
         </>
       </>
+      <tab #arcade "Arcade">
+        <img .title "/arcade.svg" alt="Arcade">
+        <card .pink>
+          <row .head>
+            <h2>Bit Heist</>
+            <span #arcade-best .pill .quiet>No best score yet</>
+          </>
+          <column #arcade-intro>
+            <p .dim>Grab every bit in the vault. Glitches guard it. A decryptor turns them for a few seconds.</>
+            <row><button #arcade-play .yellow>Play</></>
+          </>
+          <column #arcade-game hidden>
+            <row .scores><span>Score <strong #arcade-score>0</></><span>Level <strong #arcade-level>1</></><span>Keys <strong #arcade-lives>3</></></>
+            <canvas #maze alt="Bit Heist. Arrow keys or W, A, S and D to move, P to pause.">
+            <row .pad>
+              <button #steer-left .steer .quiet>Left</>
+              <button #steer-up .steer .quiet>Up</>
+              <button #steer-down .steer .quiet>Down</>
+              <button #steer-right .steer .quiet>Right</>
+            </>
+            <row>
+              <button #arcade-again .yellow hidden>Play again</>
+              <button #arcade-pause .quiet>Pause</>
+              <button #arcade-end .quiet>End run</>
+              <label><checkbox #arcade-sound checked> Sound</>
+            </>
+          </>
+          <p #arcade-status .status announce hidden></>
+          <row .after><button #arcade-keep .quiet hidden>Keep my best score on this device</></>
+        </>
+      </>
     </>
     <dialog #qr "QR code">
       <h2 #qr-title></>

@@ -1,5 +1,6 @@
 //! PacCrypt as a Quilt site. The cryptography is `paccrypt-core`, the same as in the web app.
 
+mod arcade;
 mod code;
 mod files;
 mod names;
@@ -10,10 +11,13 @@ mod text;
 mod time;
 mod vault;
 
+use arcade::Arcade;
 use code::QuickCode;
 use files::Files;
 use paccrypt_core::Error;
-use quilt_site::{Done, Element, Problem, clipboard, downloads, files as chosen, get, page, storage, system};
+use quilt_site::{
+    Done, Element, Problem, clipboard, downloads, events, files as chosen, get, page, storage, system,
+};
 use share::{Pickup, Sender};
 use text::Text;
 use time::Time;
@@ -29,6 +33,7 @@ struct PacCrypt {
     vault: Vault,
     sender: Sender,
     pickup: Pickup,
+    arcade: Arcade,
     /// Whether something waits for the next second.
     is_ticking: bool,
 }
@@ -219,6 +224,7 @@ impl PacCrypt {
 
     #[on(stored)]
     fn stored(&mut self, number: u32, values: Result<Vec<(String, Vec<u8>)>, storage::Error>) -> Done {
+        self.arcade.stored(number, &values)?;
         self.vault.stored(number, values, &mut self.time)?;
         self.after_lock()?;
         self.tick();
@@ -227,6 +233,7 @@ impl PacCrypt {
 
     #[on(saved)]
     fn saved(&mut self, number: u32, result: Result<(), storage::Error>) -> Done {
+        self.arcade.saved(number, &result)?;
         self.vault.saved(number, result, &mut self.time)?;
         self.after_lock()
     }
@@ -428,6 +435,66 @@ impl PacCrypt {
     #[on(click, "#pickup-again")]
     fn open_another_share(&mut self) -> Done {
         self.pickup.again()
+    }
+
+    // Bit Heist.
+
+    #[on(click, "#arcade-play")]
+    #[on(click, "#arcade-again")]
+    fn start_game(&mut self) -> Done {
+        self.vault.use_now();
+        self.arcade.start()
+    }
+
+    #[on(click, "#arcade-pause")]
+    fn pause_game(&mut self) -> Done {
+        self.vault.use_now();
+        self.arcade.pause_or_go()
+    }
+
+    #[on(click, "#arcade-end")]
+    fn end_game(&mut self) -> Done {
+        self.vault.use_now();
+        self.arcade.end()
+    }
+
+    #[on(click, "#arcade-keep")]
+    fn keep_best(&mut self) {
+        self.vault.use_now();
+        self.arcade.keep_best();
+    }
+
+    #[on(click, ".steer")]
+    fn steer(&mut self, button: Element) -> Done {
+        self.vault.use_now();
+        self.arcade.press(button)
+    }
+
+    #[on(key, "#maze")]
+    fn use_key(&mut self, key: events::Key) -> Done {
+        self.vault.use_now();
+        self.arcade.key(&key)
+    }
+
+    #[on(pointer, "#maze")]
+    fn use_pointer(&mut self, pointer: events::Pointer) -> Done {
+        self.arcade.pointer(&pointer)
+    }
+
+    /// Nobody is at the controls.
+    #[on(blur, "#maze")]
+    fn leave_game(&mut self) -> Done {
+        self.arcade.pause()
+    }
+
+    #[on(size, "#maze")]
+    fn resize_game(&mut self, width: f32, _: f32) -> Done {
+        self.arcade.resize(width)
+    }
+
+    #[on(frame)]
+    fn next_frame(&mut self, now: f64) -> Done {
+        self.arcade.frame(now)
     }
 
     /// Forgets what other parts of the page had from the vault, if that is locked now.

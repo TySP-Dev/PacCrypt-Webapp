@@ -431,3 +431,23 @@ dialog
   width   280
   height  280
   margin  14 0
+
+#maze
+  width      100%
+  height     auto
+  max-width  480
+  ratio      19 / 21
+  margin     10 auto
+  round      12
+
+.scores
+  justify  between
+  max-width  480
+  width    100%
+  margin   0 auto
+
+.after
+  margin  10 0 0
+
+.pad
+  justify  center

@@ -671,7 +671,7 @@ fn keeps_a_vault() {
     });
 
     bench.press("Add a network");
-    bench.fill("Network name", "Arcade");
+    bench.fill("Network name", "Den net");
     bench.fill("Network password", "insert-coin");
     bench.key("Enter");
     bench.wait_for("|WPA|");
@@ -688,7 +688,7 @@ fn keeps_a_vault() {
     // Nothing readable is on the disk, and the web app's code opens it.
     for value in disk.lock().unwrap().values() {
         let value = String::from_utf8_lossy(value);
-        for secret in ["hunter2", "itch.io", "JBSWY3", "Arcade", "attic"] {
+        for secret in ["hunter2", "itch.io", "JBSWY3", "Den net", "attic"] {
             assert!(!value.contains(secret));
         }
     }
@@ -698,7 +698,7 @@ fn keeps_a_vault() {
         (&login["username"], &login["password"]),
         (&"fox-2".into(), &"hunter2-hunter2".into())
     );
-    assert_eq!(item(&profile, "vault", "Arcade")["security"], "wpa");
+    assert_eq!(item(&profile, "vault", "Den net")["security"], "wpa");
     let note = item(&profile, "notes", "Router");
     assert_eq!(
         (note["body"].as_str(), &note["snippet"]),
@@ -716,7 +716,7 @@ fn keeps_a_vault() {
     // Locking leaves nothing on the page.
     bench.press("Lock");
     bench.wait_for("The keys were wiped from memory.");
-    for left in ["itch.io", "fox", "hunter2", "Router", "attic", "Arcade", "Mail"] {
+    for left in ["itch.io", "fox", "hunter2", "Router", "attic", "Den net", "Mail"] {
         assert!(!bench.words().contains(left), "{left}: {}", bench.words());
     }
     bench.unlock("not this one");
@@ -741,7 +741,7 @@ fn shows_qr_codes_and_uses_keys() {
     let mut bench = Bench::with_disk(&disk);
     bench.make_vault();
     bench.press("Add a network");
-    bench.fill("Network name", "Arcade");
+    bench.fill("Network name", "Den net");
     bench.press("Save network");
     bench.wait_for("This network has no password saved.");
     bench.fill("Network password", "insert-coin");
@@ -1009,6 +1009,18 @@ fn locks_by_itself() {
 }
 
 impl Bench {
+    /// The number that comes after some words, or right after their end.
+    #[track_caller]
+    fn number_after(&self, words: &str) -> u32 {
+        let all = self.words();
+        let (_, rest) = all
+            .split_once(words)
+            .unwrap_or_else(|| panic!("no {words}: {all}"));
+        let rest = rest.trim_start_matches('|');
+        let end = rest.find(|letter: char| !letter.is_ascii_digit());
+        rest[..end.unwrap_or(rest.len())].parse().unwrap()
+    }
+
     fn go_to_share(&mut self) {
         self.go_to_a("Tab", "Vault");
         self.key("ArrowRight");
@@ -1272,4 +1284,65 @@ fn shares_entries_of_the_vault() {
     other.key("Enter");
     other.use_pickup_password();
     other.wait_for("|A message|");
+}
+
+#[test]
+fn plays_bit_heist() {
+    let disk = Disk::default();
+    let mut bench = Bench::with_disk(&disk);
+    bench.go_to_a("Tab", "Tools");
+    for _ in 0..3 {
+        bench.key("ArrowRight");
+    }
+    bench.wait_for("Grab every bit");
+    bench.picture("port-arcade");
+    bench.press("Play");
+    let board = "Bit Heist. Arrow keys or W, A, S and D to move, P to pause.";
+    let is_playing = |bench: &Bench| {
+        let tree = bench.page.view().describe();
+        let mut nodes = tree.nodes.iter();
+        nodes.any(|(id, node)| *id == tree.focus && node.label() == Some(board))
+    };
+    bench.wait(is_playing);
+    bench.key("ArrowLeft");
+    bench.wait(|bench| bench.number_after("Score ") >= 50);
+    bench.picture("port-arcade-game");
+
+    // Leaving the maze pauses the game, and steering goes on with it.
+    bench.go_to("Left");
+    bench.wait_for("|Paused.");
+    let score = bench.number_after("Score ");
+    for _ in 0..20 {
+        bench.wait(|_| true);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(bench.number_after("Score "), score);
+    bench.press("Right");
+    bench.wait(is_playing);
+    bench.wait(|bench| !bench.words().contains("Paused."));
+    bench.key("p");
+    bench.wait_for("|Paused.");
+    bench.press("End run");
+    bench.wait_for("|New best: ");
+    let best = bench.number_after("Your best: ");
+    assert!(best >= score);
+    assert!(disk.lock().unwrap().is_empty());
+    bench.press("Keep my best score on this device");
+    bench.wait(|_| !disk.lock().unwrap().is_empty());
+    bench.wait(|bench| !bench.words().contains("Keep my best"));
+
+    // The vault finds it later, and leaves it there.
+    let mut again = Bench::with_disk(&disk);
+    again.make_vault();
+    again.go_to_a("Tab", "Vault");
+    again.key("ArrowRight");
+    again.key("ArrowRight");
+    again.wait_for(&format!("Your best: {best}"));
+    let kept = disk.lock().unwrap()["arcade-best"].clone();
+    assert_eq!(kept, best.to_string().into_bytes());
+
+    // A new game starts from nothing.
+    bench.press("Play again");
+    bench.wait(is_playing);
+    bench.wait(|bench| bench.number_after("Score ") == 0);
 }

@@ -6,7 +6,7 @@ A test port of PacCrypt to [Quilt](https://git.tysstech.com/TySS-Dev/Quilt), on 
 
 | Works | Left out, because it needs a server or an account |
 |---|---|
-| Password generator, text and file encryption, quick 2FA codes, and the vault: logins, 2FA codes, Wi-Fi with QR codes, notes, RSA keys, import and backup. PacShare: sharing files, text and things from the vault, and opening what others share | Shares that a PacCrypt server holds, sync, encrypted chat, leaderboards and achievements |
+| Password generator, text and file encryption, quick 2FA codes, and the vault: logins, 2FA codes, Wi-Fi with QR codes, notes, RSA keys, import and backup. PacShare: sharing files, text and things from the vault, and opening what others share. The arcade game, Bit Heist | Shares that a PacCrypt server holds, sync, encrypted chat, leaderboards and achievements |
 
 RSA keys can be imported but not made here. Making one of 4096 bits takes longer than the 5 seconds that Quilt gives a page for one step.
 
@@ -25,6 +25,8 @@ Shares work both ways with the web app too:
 - The release code is only in the sender's vault, never in the link or the file. An authenticator code is checked by the other person's browser only, and the page says so.
 - The sender is always "A PacCrypt user", because there are no accounts here.
 - Sharing a login leaves out its 2FA code. That can be shared by itself, as codes for a few minutes, without the secret behind them.
+
+Bit Heist has the same rules, pictures and sounds. It pauses when the keyboard goes elsewhere. The best score is forgotten when the page closes, unless you ask to keep it.
 
 Files and shares are limited to 16 MB, because that is the most that Quilt lets a page read and save at once.
 
