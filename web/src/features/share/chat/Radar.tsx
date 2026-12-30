@@ -3,7 +3,8 @@ import { Pix } from '../../../components/Pix';
 import type { IconName } from '../../../components/Pix';
 import { SKULL } from '../../../app/Sprite';
 import { useReducedMotion } from '../../../theme/motion';
-import { drift, place, swept, TURN, type Body } from './radar';
+import { nameOf } from './networks';
+import { drift, place, swept, TURN, type Body } from './radarLayout';
 
 export interface RadarFriend {
   u: string;
@@ -31,7 +32,10 @@ interface Box {
 }
 const hits = (a: Box, b: Box) => Math.abs(a.x - b.x) < a.w + b.w && Math.abs(a.y - b.y) < a.h + b.h;
 
-const short = (u: string) => (u.length > 11 ? `@${u.slice(0, 10)}…` : `@${u}`);
+const short = (peer: string) => {
+  const u = nameOf(peer);
+  return u.length > 11 ? `@${u.slice(0, 10)}…` : `@${u}`;
+};
 
 /** The name while it decrypts: settled letters first, cipher characters after them. */
 function decrypting(name: string, since: number) {

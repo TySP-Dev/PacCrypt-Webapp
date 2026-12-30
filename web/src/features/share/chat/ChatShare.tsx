@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { crypto } from '../../../crypto/client';
 import { describeError } from '../../../crypto/rpc';
 import type { ChatOpened, PublicIdentity, SharedItem } from '../../../crypto/types';
-import { isMember, usePlatform } from '../../../patchwork/store';
-import { pw } from '../../../patchwork/pw';
+import type { PwFriend } from '../../../patchwork/types';
+import { SignInButton } from '../../../account/SignInButton';
+import { Tabs } from '../../../components/Tabs';
 import { putItem, useProfile } from '../../../account/profile';
 import { fmtBytes, pickFile, saveBlob } from '../../../app/download';
 import { ShinyButton } from '../../../components/rui/effects';
@@ -19,6 +20,7 @@ import {
   openConversation,
   pubOf,
   rejectKeyChange,
+  retryChat,
   rotateIdentity,
   sendContent,
   sendOfferEnd,
@@ -30,6 +32,8 @@ import {
 } from './service';
 import { acceptOffer, cancelTransfer, declineOffer, offerInfo, useTransfers } from './transfer';
 import { Pix } from '../../../components/Pix';
+import { nameOf, netOf, network, NETWORKS, useNets, type NetId } from './networks';
+import { AddFriend, EndFriendship } from './PacFriends';
 import { Radar } from './Radar';
 import { FriendPick, hue } from './FriendPick';
 import { Messages } from './Messages';
@@ -47,16 +51,17 @@ const fromB64url = (s: string) =>
 const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 export function ChatShare() {
-  const member = usePlatform((s) => isMember(s));
+  const nets = useNets();
   const unlocked = useProfile((s) => s.phase === 'unlocked');
-  const { status, error, friends, active } = useChat();
-  const contacts = useProfile((s) => s.items.contacts);
+  const active = useChat((s) => s.active);
+  const [picked, setPicked] = useState<NetId | null>(null);
+  const net = picked && nets.includes(picked) ? picked : nets[0];
 
   useEffect(() => {
-    if (member && unlocked) void startChat();
-  }, [member, unlocked]);
+    if (nets.length && unlocked) void startChat();
+  }, [nets, unlocked]);
 
-  if (!member)
+  if (!net)
     return (
       <div className="glass card m" id="chatShare">
         <div className="gate" style={{ position: 'static' }}>
@@ -64,15 +69,12 @@ export function ChatShare() {
             <div className="e">
               <Pix id="chat" size={24} />
             </div>
-            <h3 style={{ margin: '6px 0' }}>Chat Share needs a Patchwork account</h3>
+            <h3 style={{ margin: '6px 0' }}>Chat Share needs an account</h3>
             <div className="small muted" style={{ marginBottom: 14 }}>
-              Your identity keys are tied to your account and live in its encrypted vault, and messages travel
-              through Patchwork chat. Neither exists in guest mode. &quot;Share with anyone&quot; below still
-              works.
+              Your identity keys live in your account&apos;s encrypted vault, so there is no chat in guest
+              mode. &quot;Share with anyone&quot; below still works.
             </div>
-            <button className="btn sm y" onClick={() => void pw((s) => s.player.signIn()).catch(() => {})}>
-              Sign in to Patchwork
-            </button>
+            <SignInButton />
           </div>
         </div>
       </div>
@@ -82,89 +84,118 @@ export function ChatShare() {
     <div className="glass card m" id="chatShare">
       <div className="hdr">
         <h3 style={{ color: 'var(--magenta)' }}>Secure Chat Share</h3>
-        {status === 'ready' && (
-          <HoldButton
-            className="pill"
-            id="rotateKey"
-            onHeld={() =>
-              void rotateIdentity().then(
-                () => toast('New chat key made and sent. Friends will be asked to check it.'),
-                (e) => toast(describeError(e), { kind: 'warn' }),
-              )
-            }
-          >
-            Hold for a new chat key
-          </HoldButton>
-        )}
+        <RotateKey net={net} />
       </div>
-
-      {status === 'refused' || status === 'unavailable' ? (
-        <div className="explain" id="chatGate" role="status">
-          <span>
-            <Pix id="chat" size={24} />
-          </span>
-          <div>
-            {error}
-            {status === 'refused' && (
-              <div style={{ marginTop: 10 }}>
-                <button
-                  className="btn sm"
-                  id="chatAskAgain"
-                  onClick={() => {
-                    useChat.setState({ status: 'idle' });
-                    void startChat();
-                  }}
-                >
-                  Ask again
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+      {nets.length > 1 ? (
+        <Tabs
+          id="chatNet"
+          label="Chat network"
+          tabs={nets.map((id) => ({ id, text: NETWORKS[id].label }))}
+          value={net}
+          onChange={(id) => {
+            setPicked(id);
+            if (active && netOf(active) !== id) useChat.setState({ active: null });
+          }}
+        >
+          <Network net={net} />
+        </Tabs>
       ) : (
-        <>
-          <div className="chattop">
-            <Radar
-              friends={friends.map((f) => {
-                const c = contacts.find((x) => x.username === f.username);
-                return {
-                  u: f.username,
-                  on: isOnline(f),
-                  color: hue(f.username),
-                  icon: !c ? 'lock' : c.pending ? 'warn' : c.verified ? 'shield' : 'key',
-                  active: active === f.username,
-                };
-              })}
-            />
-            <Friends />
-          </div>
-          {active && <Conversation peer={active} />}
-        </>
+        <Network net={net} />
       )}
     </div>
+  );
+}
+
+function RotateKey({ net }: { net: NetId }) {
+  const ready = useChat((s) => s.nets[net].status === 'ready');
+  if (!ready) return null;
+  return (
+    <HoldButton
+      className="pill"
+      id="rotateKey"
+      onHeld={() =>
+        void rotateIdentity(net).then(
+          () => toast('New chat key made and sent. Friends will be asked to check it.'),
+          (e) => toast(describeError(e), { kind: 'warn' }),
+        )
+      }
+    >
+      Hold for a new chat key
+    </HoldButton>
+  );
+}
+
+/** Chat on one network: its friends, and the conversation that is open. */
+function Network({ net }: { net: NetId }) {
+  const { status, error } = useChat((s) => s.nets[net]);
+  const all = useChat((s) => s.friends);
+  const active = useChat((s) => s.active);
+  const contacts = useProfile((s) => s.items.contacts);
+  const friends = all.filter((f) => netOf(f.username) === net);
+  if (status === 'refused' || status === 'unavailable')
+    return (
+      <div className="explain" id="chatGate" role="status">
+        <span>
+          <Pix id="chat" size={24} />
+        </span>
+        <div>
+          {error}
+          {(status === 'refused' || net === 'paccrypt') && (
+            <div style={{ marginTop: 10 }}>
+              <button className="btn sm" id="chatAskAgain" onClick={() => void retryChat(net)}>
+                {status === 'refused' ? 'Ask again' : 'Try again'}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  return (
+    <>
+      <div className="chattop">
+        <Radar
+          friends={friends.map((f) => {
+            const c = contacts.find((x) => x.username === f.username);
+            return {
+              u: f.username,
+              on: isOnline(f),
+              color: hue(nameOf(f.username)),
+              icon: !c ? 'lock' : c.pending ? 'warn' : c.verified ? 'shield' : 'key',
+              active: active === f.username,
+            };
+          })}
+        />
+        <Friends net={net} friends={friends} />
+      </div>
+      {active && netOf(active) === net && <Conversation key={active} peer={active} />}
+    </>
   );
 }
 
 /** Past this many friends the list gets a search box. */
 const SEARCH_FROM = 6;
 
-function Friends() {
-  const { status, friends, active, cardSent } = useChat();
+function Friends({ net, friends }: { net: NetId; friends: PwFriend[] }) {
+  const { active, cardSent } = useChat();
+  const status = useChat((s) => s.nets[net].status);
   const contacts = useProfile((s) => s.items.contacts);
   const [q, setQ] = useState('');
   const find = q.trim().replace(/^@/, '').toLowerCase();
   const list = friends
-    .filter((f) => f.username.toLowerCase().includes(find) || f.displayName.toLowerCase().includes(find))
+    .filter(
+      (f) => nameOf(f.username).toLowerCase().includes(find) || f.displayName.toLowerCase().includes(find),
+    )
     .sort((a, b) => Number(isOnline(b)) - Number(isOnline(a)) || a.username.localeCompare(b.username));
 
   const share = (u: string) =>
     void shareMyKey(u).then(
-      () => toast(`Key card sent to @${u}.`),
+      () => toast(`Key card sent to @${nameOf(u)}.`),
       (e) => toast(describeError(e), { kind: 'warn', title: 'Key card not sent' }),
     );
 
   return (
     <div className="friends" id="friends">
+      {net === 'paccrypt' && status === 'ready' && <AddFriend />}
       <div className="tiny dim" style={{ letterSpacing: '.14em', textTransform: 'uppercase' }}>
         {status === 'loading'
           ? 'Loading friends…'
@@ -185,7 +216,11 @@ function Friends() {
         </div>
       )}
       {status === 'ready' && friends.length === 0 && (
-        <div className="small dim">No Patchwork friends yet. Add some on Patchwork, then come back.</div>
+        <div className="small dim">
+          {net === 'patchwork'
+            ? 'No Patchwork friends yet. Add some on Patchwork, then come back.'
+            : 'No friends here yet. Add someone by their PacCrypt username.'}
+        </div>
       )}
       {friends.length > 0 && list.length === 0 && (
         <div className="small dim">No friends match your search.</div>
@@ -216,7 +251,7 @@ function Friends() {
                 <button
                   className="pill"
                   data-share={f.username}
-                  aria-label={`Share key with @${f.username}`}
+                  aria-label={`Share key with @${nameOf(f.username)}`}
                   onClick={() => share(f.username)}
                 >
                   <Pix id="key" /> Share key
@@ -234,7 +269,9 @@ function Conversation({ peer }: { peer: string }) {
   const queued = useChat((s) => s.queued);
   const contact = useProfile((s) => s.items.contacts.find((c) => c.username === peer));
   const max = useSettings((s) => s.settings.chatMaxChunks);
-  const me = usePlatform((s) => s.player.username ?? '');
+  const net = netOf(peer);
+  const me = network(peer).me();
+  const name = nameOf(peer);
   const [text, setText] = useState('');
   const [chunks, setChunks] = useState<number | string>(0);
   const [busy, setBusy] = useState(false);
@@ -265,18 +302,21 @@ function Conversation({ peer }: { peer: string }) {
     }
   };
 
+  /** Takes out what was sent, and keeps anything typed while it was sending. */
+  const clearSent = () => setText((now) => (now.startsWith(text) ? now.slice(text.length) : now));
+
   const send = () =>
     run(async () => {
       if (!text.trim()) return;
       await sendContent(peer, { kind: 'text', text, name: '', mime: '', data: '' });
-      setText('');
+      clearSent();
     });
 
   const sendFile = () =>
     run(async () => {
       const f = await pickFile('*/*');
       if (!f) return;
-      if (!pub) throw new Error(`@${peer} hasn't shared a PacCrypt key yet.`);
+      if (!pub) throw new Error(`@${name} hasn't shared a PacCrypt key yet.`);
       const data = toB64url(new Uint8Array(await f.arrayBuffer()));
       try {
         await sendContent(peer, { kind: 'file', text: '', name: f.name, mime: f.type, data });
@@ -297,7 +337,7 @@ function Conversation({ peer }: { peer: string }) {
 
   const pkg = () =>
     run(async () => {
-      if (!pub) throw new Error(`@${peer} hasn't shared a PacCrypt key yet.`);
+      if (!pub) throw new Error(`@${name} hasn't shared a PacCrypt key yet.`);
       if (!text.trim()) throw new Error('Write the message to package first.');
       const blob = await crypto.chatSealPackage(me, peer, pub, {
         kind: 'text',
@@ -307,14 +347,14 @@ function Conversation({ peer }: { peer: string }) {
         data: '',
         sent: Date.now(),
       });
-      saveBlob(blob, `for-${peer}.pacmsg`);
-      setText('');
-      toast(`Saved for-${peer}.pacmsg. Only @${peer} can open it, in PacCrypt.`);
+      saveBlob(blob, `for-${name}.pacmsg`);
+      clearSent();
+      toast(`Saved for-${name}.pacmsg. Only @${name} can open it, in PacCrypt.`);
     });
 
   const showSafety = () =>
     run(async () => {
-      if (!pub) throw new Error(`@${peer} hasn't shared a PacCrypt key yet.`);
+      if (!pub) throw new Error(`@${name} hasn't shared a PacCrypt key yet.`);
       setSafety(await crypto.chatSafetyNumber(me, peer, pub));
     });
 
@@ -322,7 +362,9 @@ function Conversation({ peer }: { peer: string }) {
   return (
     <div className="sub convo" id="conversation" data-peer={peer}>
       <div className="row between wrap">
-        <b>@{peer}</b>
+        <b>
+          @{name} <span className="tiny dim">on {NETWORKS[net].label}</span>
+        </b>
         {contact?.verified ? (
           <span className="tiny" style={{ color: 'var(--green)' }} id="verifiedTag">
             safety number matched <Pix id="check" />
@@ -344,7 +386,7 @@ function Conversation({ peer }: { peer: string }) {
             <Pix id="warn" size={24} />
           </span>
           <div>
-            <b>@{peer}&apos;s PacCrypt key changed.</b> This happens when they reset their profile, and also
+            <b>@{name}&apos;s PacCrypt key changed.</b> This happens when they reset their profile, and also
             when someone is pretending to be them. Sending is paused until you decide. Check with them some
             other way.
             <div className="row wrap" style={{ marginTop: 10 }}>
@@ -366,7 +408,7 @@ function Conversation({ peer }: { peer: string }) {
           </span>
           <div>
             <div className="small" style={{ marginBottom: 6 }}>
-              Compare these numbers with @{peer} in person or on a call. If they match, nobody is in the
+              Compare these numbers with @{name} in person or on a call. If they match, nobody is in the
               middle.
             </div>
             <code
@@ -401,8 +443,8 @@ function Conversation({ peer }: { peer: string }) {
       <textarea
         className="field"
         id="compose"
-        aria-label={`Message to @${peer}`}
-        placeholder={pub ? `Encrypted message to @${peer}` : `Waiting for @${peer}'s key card`}
+        aria-label={`Message to @${name}`}
+        placeholder={pub ? `Encrypted message to @${name}` : `Waiting for @${name}'s key card`}
         value={text}
         maxLength={4000}
         onChange={(e) => setText(e.target.value)}
@@ -461,6 +503,7 @@ function Conversation({ peer }: { peer: string }) {
         >
           Save as .pacmsg
         </button>
+        {net === 'paccrypt' && <EndFriendship peer={peer} />}
       </div>
     </div>
   );
@@ -500,7 +543,7 @@ function Bubble({ m }: { m: ChatMsg }) {
       type: c.kind,
       from: m.from,
       at: new Date(m.at).toISOString(),
-      name: c.name || `Message from @${m.from}`,
+      name: c.name || `Message from @${nameOf(m.from)}`,
       text: c.text,
       mime: c.mime,
       data: c.data,
@@ -643,7 +686,6 @@ function LiveTransfer({ c, mine }: { c: ChatOpened; mine: boolean }) {
 
 /** Opens a `.pacmsg` package addressed to this account, trying each pinned contact as the sender. */
 export function OpenPackage() {
-  const me = usePlatform((s) => s.player.username ?? '');
   const contacts = useProfile((s) => s.items.contacts);
   const [out, setOut] = useState<{ from: string; text: string; item: SharedItem | null } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -654,10 +696,11 @@ export function OpenPackage() {
     const f = await pickFile('.pacmsg');
     if (!f) return;
     for (const c of candidates) {
+      const from = String(c.username);
       try {
-        const r = await crypto.chatOpenPackage(String(c.username), me, pubOf(c)!, f);
+        const r = await crypto.chatOpenPackage(from, network(from).me(), pubOf(c)!, f);
         setOut({
-          from: String(c.username),
+          from,
           text: r.text,
           item: r.item && r.keyHandle != null ? { handle: r.keyHandle, view: r.item } : null,
         });
@@ -686,7 +729,7 @@ export function OpenPackage() {
             <span style={{ whiteSpace: 'pre-wrap' }}>{out.text}</span>
           )}
           <div className="meta">
-            <Pix id="lock" /> from @{out.from} · signature ok
+            <Pix id="lock" /> from @{nameOf(out.from)} · signature ok
           </div>
         </div>
       )}

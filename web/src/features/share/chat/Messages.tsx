@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { describeError } from '../../../crypto/rpc';
 import { Pix } from '../../../components/Pix';
 import { toast } from '../../../state/toasts';
+import { nameOf } from './networks';
 import { loadOlder, useChat, type ChatMsg } from './service';
 
 const NO_MSGS: ChatMsg[] = [];
@@ -107,7 +108,7 @@ export function Messages({ peer, render }: { peer: string; render: (m: ChatMsg) 
         id="bubbles"
         ref={box}
         role="log"
-        aria-label={`Messages with @${peer}`}
+        aria-label={`Messages with @${nameOf(peer)}`}
         tabIndex={0}
         onScroll={look}
       >
@@ -130,7 +131,7 @@ export function Messages({ peer, render }: { peer: string; render: (m: ChatMsg) 
           {msgs.length === 0 && (
             <div className="nomsgs small dim">
               <Pix id="chat" size={36} />
-              No messages with @{peer} yet.
+              No messages with @{nameOf(peer)} yet.
             </div>
           )}
           {msgs.map((m, i) => {

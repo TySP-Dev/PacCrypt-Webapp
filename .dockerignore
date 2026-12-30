@@ -1,0 +1,10 @@
+**/node_modules
+**/target
+web/dist
+web/src/crypto/pkg
+web/test-results
+reverse-ui
+.git
+.env*
+data
+*.zip

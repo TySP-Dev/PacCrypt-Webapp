@@ -7,11 +7,18 @@ import { ReadyHead } from '../../components/ReadyHead';
 import { useNav } from '../../state/nav';
 import { Qr } from '../vault/Qr';
 import { fmtExpiry } from './fragment';
+import { emailLink, type Hosted } from './hosted';
+import { useAccount } from '../../account/native';
+import { useAct } from '../profile/useAct';
+import { useState } from 'react';
+import { toast } from '../../state/toasts';
 
 export interface MadeShare extends ShareCreated {
   link: string;
   qr: QrMatrix | null;
   release: boolean;
+  /** Where it is on PacCrypt's server, if it is there. */
+  hosted: Hosted | null;
   /** When it stops working, in plain words. */
   until: string;
   /** When a 2FA code that goes along with a login stops. */
@@ -26,6 +33,53 @@ export const untilText = (expires: number, soon: boolean) =>
     : expires
       ? `Expires ${fmtExpiry(expires)}`
       : 'Never expires';
+
+/** Has the server email the link. Never the passwords: one email would then open the share. */
+function EmailIt({ id }: { id: string }) {
+  const on = useAccount((s) => !!s.config?.share.email);
+  const [to, setTo] = useState('');
+  const { busy, act } = useAct();
+  if (!on) return null;
+  const send = () =>
+    act(async () => {
+      const list = to.split(/[\s,;]+/).filter(Boolean);
+      if (!list.length) throw new Error('Enter an email address.');
+      const r = await emailLink(id, list);
+      setTo(r.failed.join(', '));
+      if (r.sent) toast(`Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}.`, { kind: 'ok' });
+      if (r.failed.length)
+        throw new Error(`Not sent to ${r.failed.join(', ')}. They may not want emails from PacCrypt.`);
+    });
+  return (
+    <section id="psEmail">
+      <label className="label" htmlFor="psEmailTo">
+        Or email the link
+      </label>
+      <div className="withbtns">
+        <input
+          className="field"
+          id="psEmailTo"
+          type="email"
+          multiple
+          value={to}
+          autoComplete="off"
+          aria-describedby="psEmailHint"
+          onChange={(e) => setTo(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && void send()}
+        />
+        <span className="in">
+          <button className="btn sm y" id="psEmailGo" disabled={busy} onClick={() => void send()}>
+            {busy ? 'Sending…' : 'Send'}
+          </button>
+        </span>
+      </div>
+      <p className="tiny dim" id="psEmailHint">
+        Up to 10 addresses, with commas between them. The email has the link and your username, and{' '}
+        <b>never the passwords or the release code</b>: give those another way. Addresses aren&apos;t kept.
+      </p>
+    </section>
+  );
+}
 
 /** The finished share: what to send, and what to hand over some other way. */
 export function ShareReady({ made, onDone }: { made: MadeShare; onDone: () => void }) {
@@ -71,14 +125,18 @@ export function ShareReady({ made, onDone }: { made: MadeShare; onDone: () => vo
               </button>
             )}
             <p className="tiny dim">
-              {made.link
-                ? 'Everything is inside the link, encrypted. It never reaches a server, and the passwords and release code are not in it.'
-                : 'Send the file any way you like. If no download appeared, Patchwork blocked it: open PacCrypt with Direct play and try again.'}
+              {made.hosted
+                ? `The encrypted file is on PacCrypt's server until ${fmtExpiry(Date.parse(made.hosted.expiresAt))}${made.hosted.maxDownloads ? `, for ${made.hosted.maxDownloads} ${made.hosted.maxDownloads === 1 ? 'download' : 'downloads'}` : ''}. The server can't open it: the passwords and release code are not in the link.`
+                : made.link
+                  ? 'Everything is inside the link, encrypted. It never reaches a server, and the passwords and release code are not in it.'
+                  : 'Send the file any way you like. If no download appeared, press Save again.'}
             </p>
           </div>
           {made.qr && <Qr m={made.qr} label={`QR code for share ${made.shareId}`} caption="Scan to open" />}
         </div>
       </section>
+
+      {made.hosted && <EmailIt id={made.hosted.id} />}
 
       <section>
         <span className="label">2 · Send the passwords another way</span>

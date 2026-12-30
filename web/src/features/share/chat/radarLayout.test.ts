@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drift, INNER, OUTER, place, swept, TURN } from './radar';
+import { drift, INNER, OUTER, place, swept, TURN } from './radarLayout';
 
 describe('friend radar', () => {
   it('friends keep moving, stay in view and never pile up', () => {

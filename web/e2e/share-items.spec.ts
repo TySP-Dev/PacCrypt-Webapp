@@ -255,7 +255,7 @@ test('a login shared by PacShare: view and copy signed out, save to a vault when
   expect(await dumpStorage(page)).not.toContain('hunter2');
 
   const guest = await browser.newPage();
-  await openApp(guest, '?pw=direct-signedout', fragment, { profile: false });
+  await openApp(guest, '?pw=visitor', fragment, { profile: false });
   await guest.locator('#pkPickup').fill('pickup-pass-1');
   await guest.locator('#pkOpen').click();
   // The first password only says what kind of thing it is.
@@ -456,7 +456,7 @@ test('a login with its 2FA code in one link', async ({ page, browser }) => {
   const fragment = link.slice(link.indexOf('#'));
 
   const guest = await browser.newPage();
-  await openLink(guest, '?pw=direct-signedout', fragment);
+  await openLink(guest, '?pw=visitor', fragment);
   const card = guest.locator('[data-item="login"]');
   await expect(card.locator('[data-ends]')).toHaveText(/^Ends in 7:59:\d\d$/);
   await expect(async () => {
@@ -472,7 +472,7 @@ test('a login with its 2FA code in one link', async ({ page, browser }) => {
     const real = Date.now;
     Date.now = () => real() + 24 * 3_600_000;
   });
-  await openLink(late, '?pw=direct-signedout', fragment);
+  await openLink(late, '?pw=visitor', fragment);
   await expect(late.locator('[data-over]')).toBeVisible();
   await late.locator('[data-item="login"]').getByRole('button', { name: 'Show password' }).click();
   await expect(late.locator('[data-pw]')).toHaveText('hunter2-hunter2');
@@ -489,7 +489,7 @@ test('a 2FA code by link: behind both passwords, refreshes, and ends', async ({ 
   await expect(page.locator('#psMade').getByRole('button', { name: 'Copy release code' })).toHaveCount(0);
 
   const guest = await browser.newPage();
-  await openLink(guest, '?pw=direct-signedout', fragment);
+  await openLink(guest, '?pw=visitor', fragment);
   const card = guest.locator('[data-item="code"]');
   await expect(card.locator('[data-ends]')).toHaveText(/^Ends in 7:59:\d\d$/);
   const at = async (shift: number) => {
@@ -519,7 +519,7 @@ test('a 2FA code by link: behind both passwords, refreshes, and ends', async ({ 
     const real = Date.now;
     Date.now = () => real() + 9 * 3_600_000;
   });
-  await openApp(late, '?pw=direct-signedout', fragment, { profile: false });
+  await openApp(late, '?pw=visitor', fragment, { profile: false });
   await late.locator('#pkPickup').fill('pickup-pass-1');
   await late.locator('#pkOpen').click();
   await expect(late.locator('#pkErr')).toContainText('expired');

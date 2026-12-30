@@ -15,7 +15,15 @@ use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 use zeroize::{Zeroize, Zeroizing};
 
-fn identity(create_at: Option<u64>) -> JsResult<(Identity, u64)> {
+/// `me` is this user's name on the network the message is for. Each network has its own identity, so
+/// neither can link or replay the other's keys. PacCrypt names start with `pc:`; an identity
+/// without a network is Patchwork's, from before PacCrypt had its own chat.
+fn identity(me: &str, create_at: Option<u64>) -> JsResult<(Identity, u64)> {
+    let net = if me.starts_with("pc:") {
+        "paccrypt"
+    } else {
+        "patchwork"
+    };
     with_profile(|p| {
         let items = p.view("vault")?;
         let found = items
@@ -23,6 +31,7 @@ fn identity(create_at: Option<u64>) -> JsResult<(Identity, u64)> {
             .into_iter()
             .flatten()
             .filter(|i| i.get("type").and_then(Value::as_str) == Some("identity"))
+            .filter(|i| i.get("network").and_then(Value::as_str).unwrap_or("patchwork") == net)
             // Two devices that each made one before syncing settle on the oldest.
             .min_by_key(|i| {
                 (
@@ -52,6 +61,7 @@ fn identity(create_at: Option<u64>) -> JsResult<(Identity, u64)> {
             json!({
                 "type": "identity",
                 "name": "Chat identity",
+                "network": net,
                 "xPub": public.x_pub,
                 "edPub": public.ed_pub,
                 "keyCreated": now,
@@ -75,7 +85,7 @@ struct Mine {
 /// This account's identity (made on first use) and its key card.
 #[wasm_bindgen]
 pub fn chat_identity(username: &str, now: f64) -> JsResult<JsValue> {
-    let (id, created) = identity(Some(now as u64))?;
+    let (id, created) = identity(username, Some(now as u64))?;
     let p = id.public(created);
     to_js(&Mine {
         x_pub: p.x_pub,
@@ -96,7 +106,7 @@ fn pubid(v: JsValue) -> JsResult<PublicIdentity> {
 
 #[wasm_bindgen]
 pub fn chat_safety_number(me: &str, them: &str, their: JsValue) -> JsResult<String> {
-    let (id, created) = identity(None)?;
+    let (id, created) = identity(me, None)?;
     Ok(chat::safety_number(me, &id.public(created), them, &pubid(their)?))
 }
 
@@ -116,7 +126,7 @@ pub fn chat_seal(
     content: JsValue,
     max_chunks: u32,
 ) -> JsResult<JsValue> {
-    let (id, created) = identity(None)?;
+    let (id, created) = identity(from, None)?;
     let r = pubid(recipient)?;
     let c: Content =
         serde_wasm_bindgen::from_value(content).map_err(|e| JsError::new(&format!("invalid: {e}")))?;
@@ -153,7 +163,7 @@ pub fn chat_seal_item(
     max_chunks: u32,
     now: f64,
 ) -> JsResult<JsValue> {
-    let (me, created) = identity(None)?;
+    let (me, created) = identity(from, None)?;
     let r = pubid(recipient)?;
     let entry = shared(id, code_id.as_deref(), minutes, 4 * 60, now)?;
     let bytes = entry.to_bytes().map_err(js_err)?;
@@ -180,7 +190,7 @@ pub fn chat_seal_item(
 /// The same envelope as bytes, for a recipient-targeted package sent outside chat.
 #[wasm_bindgen]
 pub fn chat_seal_package(from: &str, to: &str, recipient: JsValue, content: JsValue) -> JsResult<Vec<u8>> {
-    let (id, created) = identity(None)?;
+    let (id, created) = identity(from, None)?;
     let r = pubid(recipient)?;
     let c: Content =
         serde_wasm_bindgen::from_value(content).map_err(|e| JsError::new(&format!("invalid: {e}")))?;
@@ -229,14 +239,14 @@ fn opened(mut c: Content) -> JsResult<JsValue> {
 /// Verifies and decrypts reassembled chat chunks (the joined base64url parts).
 #[wasm_bindgen]
 pub fn chat_open(from: &str, to: &str, sender: JsValue, joined: &str) -> JsResult<JsValue> {
-    let (id, _) = identity(None)?;
+    let (id, _) = identity(from, None)?;
     let bytes = unb64url(joined).map_err(js_err)?;
     opened(chat::open(&id, from, to, &pubid(sender)?, &bytes).map_err(js_err)?)
 }
 
 #[wasm_bindgen]
 pub fn chat_open_package(from: &str, to: &str, sender: JsValue, data: &[u8]) -> JsResult<JsValue> {
-    let (id, _) = identity(None)?;
+    let (id, _) = identity(from, None)?;
     let body = data
         .strip_prefix(b"PCMSG1")
         .ok_or_else(|| js_err(Error::invalid("not a PacCrypt chat package")))?;
@@ -264,7 +274,7 @@ pub fn chat_offer(
     max_chunks: u32,
     now: f64,
 ) -> JsResult<JsValue> {
-    let (id, created) = identity(None)?;
+    let (id, created) = identity(from, None)?;
     let r = pubid(recipient)?;
     let key = Zeroizing::new(random_bytes::<32>());
     let c = Content {

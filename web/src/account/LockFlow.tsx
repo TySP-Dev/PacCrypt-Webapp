@@ -11,7 +11,6 @@ import { Icon } from '../app/Sprite';
 import { copyText } from '../app/clipboard';
 import { useSettings } from '../state/settings';
 import {
-  carryGuest,
   confirmRecovery,
   createProfile,
   detectProfile,
@@ -21,11 +20,13 @@ import {
   useProfile,
 } from './profile';
 import { Pix } from '../components/Pix';
+import { openStart } from './start';
+import { signOut } from './signin';
 
 type View = 'pass' | 'pin' | 'rec';
 
 /** Reads and clears an input. */
-function take(ref: React.MutableRefObject<HTMLInputElement | null>): string {
+export function take(ref: React.MutableRefObject<HTMLInputElement | null>): string {
   const el = ref.current;
   if (!el) return '';
   const v = el.value;
@@ -33,7 +34,7 @@ function take(ref: React.MutableRefObject<HTMLInputElement | null>): string {
   return v;
 }
 
-function PassField({
+export function PassField({
   inputRef,
   label,
   id,
@@ -50,37 +51,40 @@ function PassField({
 }) {
   const [show, setShow] = useState(false);
   return (
-    <div className="pwrow">
-      <input
-        ref={inputRef}
-        className="field"
-        id={id}
-        type={show ? 'text' : 'password'}
-        placeholder={label}
-        aria-label={label}
-        autoComplete={autoComplete}
-        spellCheck={false}
-        onInput={onInput}
-        onKeyDown={(e) => e.key === 'Enter' && onEnter?.()}
-      />
-      <button
-        className="eye"
-        type="button"
-        aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
-        onClick={() => setShow(!show)}
-      >
-        <Icon id="eye" />
-      </button>
-    </div>
+    <>
+      <label className="label" htmlFor={id} style={{ textAlign: 'left' }}>
+        {label}
+      </label>
+      <div className="pwrow">
+        <input
+          ref={inputRef}
+          className="field"
+          id={id}
+          type={show ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          spellCheck={false}
+          onInput={onInput}
+          onKeyDown={(e) => e.key === 'Enter' && onEnter?.()}
+        />
+        <button
+          className="eye"
+          type="button"
+          aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          onClick={() => setShow(!show)}
+        >
+          <Icon id="eye" />
+        </button>
+      </div>
+    </>
   );
 }
 
-function Deriving() {
+export function Deriving() {
   const mib = useSettings((s) => s.settings.argon2MemoryMiB);
   return <BarsLoader label={`Deriving key · Argon2id · ${mib} MiB`} />;
 }
 
-function Status({ msg }: { msg: string | null }) {
+export function Status({ msg }: { msg: string | null }) {
   return msg ? (
     <p className="status error small" role="alert" style={{ marginTop: 10 }}>
       {msg}
@@ -107,7 +111,7 @@ export function StrengthMeter({ value }: { value: Strength | null }) {
 }
 
 /** Live strength for an uncontrolled field (the value goes to WASM, never into React state). */
-function useStrength(ref: React.MutableRefObject<HTMLInputElement | null>) {
+export function useStrength(ref: React.MutableRefObject<HTMLInputElement | null>) {
   const [s, setS] = useState<Strength | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const check = () => {
@@ -121,31 +125,19 @@ function useStrength(ref: React.MutableRefObject<HTMLInputElement | null>) {
   return [s, check, setS] as const;
 }
 
+/** Accounts have one master password; Patchwork and guest profiles have a passphrase. */
+export const useWord = () => useProfile((s) => (s.use === 'account' ? 'master password' : 'passphrase'));
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+
 // ---------------------------------------------------------------- create
 
 export function CreateView() {
-  const guestWaiting = useProfile((s) => s.guestWaiting);
   const backend = useProfile((s) => s.backend);
   const pass = useRef<HTMLInputElement | null>(null);
   const again = useRef<HTMLInputElement | null>(null);
-  const guestPass = useRef<HTMLInputElement | null>(null);
   const [strength, check, setStrength] = useStrength(pass);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [carried, setCarried] = useState(false);
-
-  const bring = async () => {
-    setErr(null);
-    setBusy(true);
-    try {
-      await carryGuest(take(guestPass));
-      setCarried(true);
-    } catch (e) {
-      setErr(describeError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const go = async () => {
     setErr(null);
@@ -171,27 +163,8 @@ export function CreateView() {
       <p className="muted small" style={{ textAlign: 'left', marginBottom: 10 }}>
         {backend === 'cloud'
           ? 'Create your PacCrypt passphrase. Your profile is encrypted with it and your Patchwork account, then synced with cloud saves. Nobody, not even Patchwork, can read it.'
-          : 'Create a passphrase for a guest profile. It is encrypted and stays in this browser only. Sign in to Patchwork later to sync it.'}
+          : 'Create a passphrase for a guest profile. It is encrypted and stays in this browser only. Create an account later to use it on every device.'}
       </p>
-      {guestWaiting && !carried && (
-        <div className="glass card c" style={{ textAlign: 'left', marginBottom: 12 }} id="carryBox">
-          <b className="small">Bring your guest data?</b>
-          <p className="tiny dim" style={{ margin: '4px 0 8px' }}>
-            This browser has a guest profile. Unlock it to move everything into your account.
-          </p>
-          <PassField
-            inputRef={guestPass}
-            id="guestPass"
-            label="Guest passphrase"
-            autoComplete="current-password"
-            onEnter={() => void bring()}
-          />
-          <button className="btn block" style={{ marginTop: 8 }} disabled={busy} onClick={() => void bring()}>
-            Unlock guest profile
-          </button>
-        </div>
-      )}
-      {carried && <p className="status ok small">Guest data is ready to move into your account.</p>}
       <PassField
         inputRef={pass}
         id="newPass"
@@ -229,6 +202,7 @@ export function CreateView() {
 // ---------------------------------------------------------------- Patchwork didn't answer
 
 export function OfflineView() {
+  const use = useProfile((s) => s.use);
   const [busy, setBusy] = useState(false);
   const retry = () => {
     setBusy(true);
@@ -237,8 +211,9 @@ export function OfflineView() {
   return (
     <div className="view on" id="vOffline">
       <p className="muted small" role="alert" style={{ textAlign: 'left', marginBottom: 12 }}>
-        PacCrypt couldn't load your saves, so it can't open your profile yet. Nothing has been lost or
-        changed. Check your connection and try again.
+        {use === 'account' ? "The PacCrypt server didn't answer" : "PacCrypt couldn't load your saves"}, so
+        your profile can&apos;t be opened yet. Nothing has been lost or changed. Check your connection and try
+        again.
       </p>
       <ShinyButton className="block" id="retryBtn" disabled={busy} onClick={retry}>
         {busy ? 'Trying…' : 'Try again'}
@@ -250,6 +225,7 @@ export function OfflineView() {
 // ---------------------------------------------------------------- recovery code, shown once
 
 export function RecoveryShow({ code, onDone }: { code: string; onDone: () => void }) {
+  const word = useWord();
   const groups = code.split('-');
   const confirm = useRef<HTMLInputElement | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -263,8 +239,8 @@ export function RecoveryShow({ code, onDone }: { code: string; onDone: () => voi
   return (
     <div className="view on" id="vRecShow">
       <p className="muted small" style={{ textAlign: 'left' }}>
-        This is your <b>recovery code</b>. It is shown <b>once</b>. With your Patchwork account it can reset a
-        forgotten passphrase. Write it down or keep it in a password manager.
+        This is your <b>recovery code</b>. It is shown <b>once</b>. It is the only way to reset a forgotten
+        {word}. Write it down or keep it in a password manager.
       </p>
       <div className="rc" id="recCode" aria-label="Recovery code">
         {groups.map((g, i) => (
@@ -301,6 +277,7 @@ export function RecoveryShow({ code, onDone }: { code: string; onDone: () => voi
 
 function PassView({ setView }: { setView: (v: View) => void }) {
   const quick = useProfile((s) => s.quick);
+  const word = useWord();
   const pass = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -315,7 +292,7 @@ function PassView({ setView }: { setView: (v: View) => void }) {
     } catch (e) {
       setErr(
         describeError(e) === 'Wrong password or key, or the data was changed.'
-          ? "That passphrase didn't work."
+          ? `That ${word} didn't work.`
           : describeError(e),
       );
       setBusy(false);
@@ -326,7 +303,7 @@ function PassView({ setView }: { setView: (v: View) => void }) {
       <PassField
         inputRef={pass}
         id="pass"
-        label="Passphrase"
+        label={cap(word)}
         autoComplete="current-password"
         onEnter={() => void go()}
       />
@@ -352,7 +329,7 @@ function PassView({ setView }: { setView: (v: View) => void }) {
           </button>
         )}
         <button className="linkish" onClick={() => setView('rec')}>
-          Forgot passphrase? Recovery code
+          Forgot {word}? Recovery code
         </button>
       </div>
     </div>
@@ -517,14 +494,12 @@ function PinView({ setView }: { setView: (v: View) => void }) {
   );
 }
 
-function RecView({ setView }: { setView: (v: View) => void }) {
+/** The eight groups of a recovery code. `readRef` gives the code without putting it in state. */
+export function RecoveryBoxes({ readRef }: { readRef: React.MutableRefObject<() => string> }) {
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
-  const pass = useRef<HTMLInputElement | null>(null);
-  const again = useRef<HTMLInputElement | null>(null);
-  const [strength, check] = useStrength(pass);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
+  useEffect(() => {
+    readRef.current = () => boxes.current.map((b) => b?.value ?? '').join('-');
+  }, [readRef]);
   const onBox = (i: number, el: HTMLInputElement) => {
     // Pasting the whole code fills every box.
     const clean = el.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
@@ -538,32 +513,12 @@ function RecView({ setView }: { setView: (v: View) => void }) {
     if (clean.length === 4) boxes.current[i + 1]?.focus();
   };
 
-  const go = async () => {
-    setErr(null);
-    const code = boxes.current.map((b) => b?.value ?? '').join('-');
-    if (code.replace(/-/g, '').length !== 32) return setErr('Enter all 8 groups of the recovery code.');
-    if ((pass.current?.value ?? '') !== (again.current?.value ?? ''))
-      return setErr("The two passphrases don't match.");
-    if (!strength || strength.score < 3) return setErr('Pick a stronger new passphrase.');
-    const np = take(pass);
-    take(again);
-    setBusy(true);
-    try {
-      await recoverProfile(code, np);
-      boxes.current.forEach((b) => b && (b.value = ''));
-    } catch (e) {
-      setErr(describeError(e).startsWith('Wrong') ? "That recovery code didn't work." : describeError(e));
-      setBusy(false);
-    }
-  };
-
   return (
-    <div className="view on" id="vRec">
-      <div className="muted small" style={{ marginBottom: 8, textAlign: 'left' }}>
-        Enter the 8-group recovery code you saved when you created your profile. Together with your Patchwork
-        account, it lets you set a new passphrase.
-      </div>
-      <div className="rc">
+    <>
+      <span className="label" id="rcLabel">
+        Recovery code
+      </span>
+      <div className="rc" role="group" aria-labelledby="rcLabel">
         {Array.from({ length: 8 }, (_, i) => (
           <input
             key={i}
@@ -579,6 +534,43 @@ function RecView({ setView }: { setView: (v: View) => void }) {
           />
         ))}
       </div>
+    </>
+  );
+}
+
+function RecView({ setView }: { setView: (v: View) => void }) {
+  const code = useRef<() => string>(() => '');
+  const pass = useRef<HTMLInputElement | null>(null);
+  const again = useRef<HTMLInputElement | null>(null);
+  const [strength, check] = useStrength(pass);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const go = async () => {
+    setErr(null);
+    const rc = code.current();
+    if (rc.replace(/-/g, '').length !== 32) return setErr('Enter all 8 groups of the recovery code.');
+    if ((pass.current?.value ?? '') !== (again.current?.value ?? ''))
+      return setErr("The two passphrases don't match.");
+    if (!strength || strength.score < 3) return setErr('Pick a stronger new passphrase.');
+    const np = take(pass);
+    take(again);
+    setBusy(true);
+    try {
+      await recoverProfile(rc, np);
+    } catch (e) {
+      setErr(describeError(e).startsWith('Wrong') ? "That recovery code didn't work." : describeError(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="view on" id="vRec">
+      <div className="muted small" style={{ marginBottom: 8, textAlign: 'left' }}>
+        Enter the 8-group recovery code you saved when you created your profile. It lets you set a new
+        passphrase.
+      </div>
+      <RecoveryBoxes readRef={code} />
       <PassField
         inputRef={pass}
         id="recPass"
@@ -598,7 +590,13 @@ function RecView({ setView }: { setView: (v: View) => void }) {
       {busy ? (
         <Deriving />
       ) : (
-        <ShinyButton className="block" id="recBtn" style={{ marginTop: 12 }} onClick={() => void go()}>
+        <ShinyButton
+          className="block"
+          icon="shield"
+          id="recBtn"
+          style={{ marginTop: 12 }}
+          onClick={() => void go()}
+        >
           Recover &amp; set new passphrase
         </ShinyButton>
       )}
@@ -612,9 +610,34 @@ function RecView({ setView }: { setView: (v: View) => void }) {
   );
 }
 
+/** The way out of a locked profile. Nothing is deleted except this device's copy of an account. */
+function SwitchAccount() {
+  const use = useProfile((s) => s.use);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <div style={{ marginTop: 14 }}>
+      <button
+        className="linkish"
+        id="switchAccount"
+        onClick={() =>
+          use === 'account'
+            ? void signOut().catch((e: unknown) => setErr(describeError(e)))
+            : void openStart('choose')
+        }
+      >
+        {use === 'account' ? 'Sign out or switch account' : 'Use a PacCrypt account instead'}
+      </button>
+      <Status msg={err} />
+    </div>
+  );
+}
+
 export function UnlockViews({ reason }: { reason: string | null }) {
   const quick = useProfile((s) => s.quick);
+  const use = useProfile((s) => s.use);
   const [view, setView] = useState<View>(quick ? 'pin' : 'pass');
+  // An account's recovery also replaces the sign-in, so it runs on the start screen.
+  const show = (v: View) => (v === 'rec' && use === 'account' ? void openStart('rec') : setView(v));
   return (
     <>
       {reason && (
@@ -622,9 +645,10 @@ export function UnlockViews({ reason }: { reason: string | null }) {
           {reason}
         </p>
       )}
-      {view === 'pass' && <PassView setView={setView} />}
-      {view === 'pin' && <PinView setView={setView} />}
-      {view === 'rec' && <RecView setView={setView} />}
+      {view === 'pass' && <PassView setView={show} />}
+      {view === 'pin' && <PinView setView={show} />}
+      {view === 'rec' && <RecView setView={show} />}
+      <SwitchAccount />
     </>
   );
 }

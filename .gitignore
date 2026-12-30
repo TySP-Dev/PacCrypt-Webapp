@@ -86,6 +86,7 @@ target/
 **/*.rs.bk
 # wasm-pack output copied into the web app at build time
 /web/src/crypto/pkg/
+/packages/client/pkg/
 
 # ----- Build output & release artifacts -----
 dist/
@@ -104,3 +105,4 @@ test-results/
 logs/
 *.tmp
 *.bak
+/data/

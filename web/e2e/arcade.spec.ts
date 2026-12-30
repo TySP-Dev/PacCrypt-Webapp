@@ -44,7 +44,7 @@ test('guests can play but are asked to sign in to post', async ({ page }) => {
     .poll(async () => Number(await page.locator('#arcScore').textContent()), { timeout: 10_000 })
     .toBeGreaterThan(0);
   await page.locator('#arcQuit').click();
-  await expect(page.locator('#arcResult')).toContainText('Sign in to Patchwork to post');
+  await expect(page.locator('#arcResult')).toContainText('Connect Patchwork to post');
 });
 
 test('the game fills its card, and the board fits in the window', async ({ page, isMobile }) => {

@@ -1,5 +1,5 @@
 import { lockNow, useProfile } from '../account/profile';
-import { isMember, usePlatform } from '../patchwork/store';
+import { useMe } from '../account/who';
 import { useWide } from './useWide';
 import { Brand } from './Mascot';
 import { CloudSyncing, GradientBadge } from '../components/rui/effects';
@@ -7,6 +7,7 @@ import { Icon } from './Sprite';
 import { reportBug } from './support';
 import { Face } from '../components/Pix';
 import { FACES } from '../components/pix-art';
+import { useNav } from '../state/nav';
 import { useSync } from '../state/sync';
 import { version } from '../../package.json';
 
@@ -29,10 +30,10 @@ export function AppBrand() {
 export function TopBar() {
   // The profile card is on screen then, with the lock and the sync status in it.
   const wide = useWide();
-  const platform = usePlatform();
+  const me = useMe();
+  const member = me.kind !== 'guest';
   const sync = useSync();
-  const member = isMember(platform);
-  const name = platform.player.username;
+  const go = useNav((s) => s.go);
   return (
     <>
       <header className="top">
@@ -45,6 +46,15 @@ export function TopBar() {
           onClick={() => void reportBug()}
         >
           <Icon id="bug" />
+        </button>
+        <button
+          className="ibtn gear"
+          id="settingsBtn"
+          data-tip="Settings"
+          aria-label="Settings"
+          onClick={() => go('settings')}
+        >
+          <Icon id="sliders" />
         </button>
         {!wide && (
           <button
@@ -59,11 +69,11 @@ export function TopBar() {
         )}
       </header>
       {!wide && (
-        <div className="pwstrip" tabIndex={0} role="region" aria-label="Patchwork status">
+        <div className="pwstrip" tabIndex={0} role="region" aria-label="Account status">
           <span className="chip" id="playerChip">
             <Avatar size="sm" />
-            {member ? <span>@{name}</span> : <span>Guest</span>}
-            {member && <span className="pwlogo">PW</span>}
+            {member ? <span>@{me.username}</span> : <span>Guest</span>}
+            {me.kind === 'patchwork' && <span className="pwlogo">PW</span>}
           </span>
           <CloudSyncing text={sync.label} state={member ? sync.state : 'local'} />
         </div>
@@ -73,11 +83,10 @@ export function TopBar() {
 }
 
 export function Avatar({ size, className }: { size?: 'sm' | 'lg' | 'xl'; className?: string }) {
-  const player = usePlatform((s) => s.player);
-  const signedIn = usePlatform((s) => isMember(s));
+  const me = useMe();
   const emoji = useProfile((s) => s.fields.avatarEmoji);
-  const initials = signedIn
-    ? (player.displayName ?? player.username ?? '?')
+  const initials = me.username
+    ? me.name
         .split(/\s+/)
         .map((w) => w[0])
         .join('')
@@ -88,8 +97,8 @@ export function Avatar({ size, className }: { size?: 'sm' | 'lg' | 'xl'; classNa
     <span className={`avatar ${size ?? ''} me ${className ?? ''}`} data-av aria-hidden="true">
       {typeof emoji === 'string' && emoji in FACES ? (
         <Face id={emoji} />
-      ) : signedIn && player.avatar ? (
-        <img src={player.avatar} alt="" width="100%" height="100%" style={{ borderRadius: '50%' }} />
+      ) : me.avatar ? (
+        <img src={me.avatar} alt="" width="100%" height="100%" style={{ borderRadius: '50%' }} />
       ) : (
         initials
       )}

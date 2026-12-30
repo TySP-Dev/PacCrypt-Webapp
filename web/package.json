@@ -1,10 +1,11 @@
 {
   "name": "paccrypt-web",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "wasm": "wasm-pack build ../crates/paccrypt-wasm --release --target web --out-dir ../../web/src/crypto/pkg",
+    "client": "wasm-pack build ../crates/paccrypt-wasm --release --target web --out-dir ../../packages/client/pkg && tsc -p ../packages/client",
     "dev": "vite",
     "build": "vite build && node scripts/finalize-dist.mjs",
     "preview": "vite preview",
@@ -14,13 +15,15 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:server": "playwright test -c playwright.server.config.ts",
     "test:smoke": "playwright test smoke-all --project=desktop --project=phone",
+    "test:smoke:server": "playwright test -c playwright.server.config.ts smoke --project=desktop",
     "test:features": "playwright test features --project=desktop --project=phone",
     "test:cyber": "playwright test cyber --project=desktop",
     "test:security": "playwright test security --project=desktop",
     "test:ui": "playwright test ui-audit a11y --project=desktop",
     "guard": "node scripts/guard-dist.mjs",
-    "zip": "node scripts/make-zip.mjs"
+    "sdk-bundle": "node scripts/sdk-bundle.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

@@ -1,23 +1,24 @@
-# PacCrypt Plan: React + Rust/WASM on Patchwork Studios
+# PacCrypt Plan: a self-hosted React + Rust app, with Patchwork optional
 
 ## 1. Goal
 
-PacCrypt is a **React front end over a Rust core compiled to WebAssembly**. It runs entirely inside **Patchwork Studios** as a hosted build. All cryptography lives in Rust/WASM. React draws the UI, using animated components from the licensed **Reverse UI** library. It has no server. All encryption happens in the player's browser. Persistence, high scores, achievements, support and **end-to-end encrypted sharing in Patchwork chat** go through the **Patchwork SDK**.
+PacCrypt is a **React front end over a Rust core compiled to WebAssembly**, served by **its own Rust server**. All cryptography a user sees happens on their device. The server stores ciphertext, and it hands out PacCrypt accounts, hosted PacShares, chat between PacCrypt users, and an API.
+
+**Patchwork Labs stays supported** through its external SDK (2.8): someone can use PacCrypt with only a Patchwork account, or link one to a PacCrypt account for its friends, scores and achievements.
+
+Up to 1.x PacCrypt was hosted inside Patchwork and had no server. §2 to §9 describe the encrypted profile, sharing and chat, which work the same in both; §13 describes everything the server added.
 
 ## 2. Platform constraints
 
-These come from [`PatchworkDOCS/api/`](PatchworkDOCS/api/) (SDK 2.7.1). Each one shapes a design decision below.
+PacCrypt runs at its own address. These rules come from its own security policy (`crates/paccrypt-server/src/lib.rs`) and from [Patchwork's external SDK](PatchworkDOCS/api/external.md).
 
 | Constraint | Consequence for PacCrypt |
 |---|---|
-| The build is a static `.zip` with `index.html` at its root, and every path is **relative** | Build with Vite `base: './'`. The WASM module is loaded with `new URL(..., import.meta.url)`. No absolute asset paths |
-| The SDK loads from `/__pw/sdk/v1/patchwork.js` and is **never bundled** | CI fails if `__pw/` ends up in `dist/` |
-| **Network policy:** the app can reach only its own origin | Bundle the fonts, icons and QR rendering; no CDNs, analytics or external APIs |
-| **Sandboxed frame:** `<form>` submit never fires, and there are no `alert`/`confirm`/`prompt` calls or popups | Actions run from `click` and `Enter` handlers; dialogs are drawn in-app |
-| WASM, web workers, `blob:` and `data:` URLs are allowed; service workers are not | Crypto runs in WASM, and large files are handled in a web worker |
-| Unframed, every SDK call rejects with `unavailable` | Fall back to `localStorage` and hide the online UI |
-| **Direct play** (SDK 2.6.0): with `direct` listed in `features`, the app is also served at its own address in a normal tab. Without it, that address answers 403 | PacShare recipients without an account open links there (§7). In direct play the app is the top-level page, so downloads work |
-| Setting values **reach every player's browser** | Settings only tune defaults and never hold secrets |
+| **Strict Content Security Policy:** own files only, no inline script | Fonts, icons and QR rendering are bundled. No CDNs, analytics or external APIs |
+| The Patchwork SDK script runs with full access to the page, and is always the latest version, so it can't be pinned | It is loaded only once someone chooses Patchwork or has linked it, never for others, and never on the admin and approval pages |
+| Patchwork's web SDK gives the page no proof of who the player is | Linking goes through Patchwork's connect flow from our server (§13.3), so **website and native access** must both be on in Dev Login |
+| Patchwork settings **reach every player's browser**, and so does our `/config` | They only tune defaults and never hold secrets |
+| No `<form>` submit, `alert`, `confirm`, `prompt` or `window.open` (`web/scripts/guard-dist.mjs`) | Actions run from `click` and `Enter` handlers, and dialogs are drawn in the page |
 
 ## 3. Feature list
 
@@ -33,6 +34,7 @@ These come from [`PatchworkDOCS/api/`](PatchworkDOCS/api/) (SDK 2.7.1). Each one
 - **Arcade: Bit Heist**, PacCrypt's own maze-chase game (a key collecting bits, glitches guarding the vault) with a leaderboard. The maze and sprites are original.
 
 ### Accounts, sharing and sync
+- **PacCrypt accounts, an API, official apps and an admin page:** §13.
 - **⏱️ TOTP generator**
   - RFC 6238 codes from a base32 secret or an `otpauth://` URI.
   - SHA1, SHA256 or SHA512; 6 or 8 digits; a 30 or 60 second period.
@@ -47,7 +49,7 @@ These come from [`PatchworkDOCS/api/`](PatchworkDOCS/api/) (SDK 2.7.1). Each one
 - **🔐 Encrypted vault**
   - TOTP accounts, RSA keys, chat identity keys and saved logins, plus **secure notes**, **contacts** and an opt-in **private activity history**, each in its own encrypted save slot (§5.4).
   - Patchwork only ever stores ciphertext.
-- **📦 PacShare: share with anyone, no Patchwork account needed**
+- **📦 PacShare: share with anyone, no account needed**
   - Two passwords: a **pickup password** and an **encryption password**. Plus a **sender-held release code**, on by default: it is kept only in the sender's cloud saves, is part of the decryption key and can be revoked. An **authenticator code** stays available as an option.
   - Delivered as a **PacShare link** (the encrypted payload sits in the URL fragment) or a **`.pacshare` file**.
   - Recipients open it through **direct play**, PacCrypt's own public address, in any browser, signed out.
@@ -61,20 +63,22 @@ These come from [`PatchworkDOCS/api/`](PatchworkDOCS/api/) (SDK 2.7.1). Each one
 - **🛟 In-app "Report a bug"** through Patchwork support.
 
 ### Removed
-- REST API (`/api/*`), the admin panel and admin 2FA, server PacShare pickup links, GitHub auto-update, dev/prod control scripts, and the sitemap and robots routes.
+- The first web app's REST API, admin panel and pickup links (version 2.0 has new ones, §13), GitHub auto-update, dev/prod control scripts, and the sitemap and robots routes.
 
 ## 4. Patchwork SDK integration
 
+All of this is for people who use PacCrypt with Patchwork. Someone with only a PacCrypt account never loads the SDK. PacCrypt's `player`, `saves` and `chat` counterparts are in §13.
+
 | SDK | Use in PacCrypt |
 |---|---|
-| `pw.ready()` | Boot: read `framed`, `direct`, `signedIn`, `player` and `settings`, and choose between the cloud and local backends. `direct && !signedIn` starts **PacShare pickup mode** (§7) |
+| `pw.ready()` | Boot: read `framed`, `direct`, `signedIn`, `player` and `settings`, and choose between the cloud and local backends. On our own site `external` is set and `framed` is not |
 | `pw.player.get / onChange / signIn` | Greeting and avatar on the personal home. `username` and `memberSince` **bind** the encrypted profile to the account (§5.1). `onChange` to another account locks immediately and clears keys from memory. Signed out, it offers sign-in or guest mode |
 | `pw.saves.save / load / list / delete` | The 8-slot encrypted layout in §5.4 (`keyring`, `profile`, `vault`, `notes`, `contacts`, `history`, `inbox`, `staging`). `list()` detects changes from other devices. Writes are combined to stay under 30 per minute. Deleting every slot is "delete all my data" |
 | `pw.leaderboards.submitScore / top / around` | `open` board `pacman-high-score` (desc, number) |
 | `pw.achievements.list / unlock / onUnlock` | See the achievements below. Unlocks are idempotent, and the launcher draws its own toast |
 | `pw.stats.add` | `items_encrypted` and `totp_codes_copied`, batched so the 60/min limit is never reached |
-| `pw.settings.get / onChange` | App defaults (see §8) |
-| `pw.support.open({ category, context })` | "Report a bug" button. Context is the app version, the active tool and the algorithm, **never user data** |
+| `pw.settings.get / onChange` | Not used since 2.0: app defaults come from our server's `/config` (§8) |
+| `pw.support.open({ category, context })` | "Report a bug" button, when the admin has set no support link. Context is the app version, the active tool and the algorithm, **never user data** |
 | `pw.friends.list / onChange` | Recipient picker for Secure Chat Share, with presence ("online in PacCrypt" lets a live file transfer start) |
 | `pw.chat.conversations / history / send / onMessage / openDm` | Secure Chat Share: sends key cards and encrypted messages, and reads and decrypts the inbox (§6) |
 | `pw.invites.send / onInvite` | Secure Chat Share: an encrypted file offer (≤ 1 KB payload) that opens PacCrypt on the recipient's side straight into the transfer room |
@@ -102,7 +106,9 @@ These come from [`PatchworkDOCS/api/`](PatchworkDOCS/api/) (SDK 2.7.1). Each one
 
 ## 5. Accounts, encrypted profile and saves
 
-The **Patchwork account is the user's PacCrypt identity**: every signed-in player gets a personal, encrypted PacCrypt profile that follows them to every device. Their tools, secrets, contacts and preferences live in it.
+This section describes the profile for a **Patchwork** user, whose saves hold it. A **PacCrypt account** uses the same keys, slots and rules with our server as the store; §13.2 lists the differences.
+
+The Patchwork account is that user's PacCrypt identity: every signed-in player gets a personal, encrypted PacCrypt profile that follows them to every device. Their tools, secrets, contacts and preferences live in it.
 
 ### 5.1 What "encrypted with something from the account" can mean
 
@@ -200,7 +206,16 @@ Every slot uses the same envelope: `{ v, kind, rev, nonce, ct }`. That lets `pat
 - **Backup and restore:** an encrypted `.pacbackup` export that works outside Patchwork, and import.
 - **Privacy controls:** history on or off, auto-lock, panic lock, **wipe this device**, and **delete all my PacCrypt data**, which deletes every slot.
 
-## 6. Secure Chat Share (end-to-end encrypted sharing in Patchwork chat)
+## 6. Secure Chat Share (end-to-end encrypted sharing)
+
+**Two networks, no bridge** (`web/src/features/share/chat/networks.ts`). Patchwork players chat with Patchwork players through Patchwork chat. PacCrypt accounts chat with PacCrypt accounts through our server. The envelopes, key cards and safety numbers below are the same in both. What differs:
+
+- Each network has its **own identity key** in the vault (`network` on the item; none means Patchwork).
+- A PacCrypt friend is `pc:<username>` in contacts, key cards and signatures. `@fox` in one network is never taken for `@fox` in the other, and a message can't be replayed across.
+- PacCrypt's server takes only lines that start with `PCKEY1.` or `PCMSG1.`, up to 64 at once, between friends. Live transfers use a relay room on the same WebSocket.
+- A Patchwork vault that moves to a PacCrypt account brings its Patchwork identity along, so friends there see no key change.
+
+The rest of this section was written for Patchwork chat.
 
 Send encrypted text or files to another Patchwork player from inside PacCrypt. The message goes through Patchwork chat, but only the recipient's PacCrypt can decrypt it.
 
@@ -280,17 +295,19 @@ These come from the SDK docs, "Social" and "Multiplayer":
 
 The messages scroll inside a panel of one size (420 px, or half the screen on phones), whatever is in it. It opens at the newest message and follows new ones, unless the player has scrolled up. Then **New messages** takes them down. Loading older messages keeps their place.
 
-## 7. PacShare with direct play: sharing with people who have no Patchwork account
+## 7. PacShare: sharing with people who have no account
 
-Secure Chat Share (§6) only works between Patchwork players. **PacShare** covers everyone else, and the recipient needs **no Patchwork account**. It uses **two passwords** and a **sender-held release code** by default, with an optional authenticator code. **Direct play** (SDK 2.6.0) is what lets people without an account open shares.
+Secure Chat Share (§6) only works between friends. **PacShare** covers everyone else, and the recipient needs **no account**. It uses **two passwords** and a **sender-held release code** by default, with an optional authenticator code.
 
-### 7.1 How direct play makes it work
+### 7.1 How a share travels
 
-- Listing `direct` in `features` gives PacCrypt a public address of its own, `https://<slug>.<games domain>/`, which opens in a normal browser tab. Without `direct`, that address answers **403** and the app only runs on the player page.
-- Opened there, `pw.ready()` resolves `{ direct: true }`:
-  - A visitor who is **signed out** gets `signedIn: false`. The app starts in **pickup mode**: no vault, no saves, nothing stored. Only the PacShare opener and a "Get PacCrypt on Patchwork" link are shown.
-  - A **signed-in** player gets the full app, as on the player page.
-- In direct play PacCrypt is the **top-level page**, not the sandboxed player-page frame. Decrypted files can therefore be **downloaded normally**, which avoids the download risk in §11 for pickup.
+| Way | What it is | Who can make it |
+|---|---|---|
+| **Hosted link** `https://<site>/#ps2.<id>` | The encrypted file is on our server, under a random 128-bit id. The server enforces the end date and download limit, which the admin caps (§13.4) | PacCrypt accounts, API keys and integrations |
+| **Self-contained link** `#ps1.<payload>` | Small shares: the encrypted payload is the link | Everyone, also without the server |
+| **`.pacshare` file** | Handed over any other way | Everyone |
+
+A visitor who opens a link gets **pickup mode**: only the PacShare opener, no vault and nothing stored. The fragment is read once and removed from the address bar. Someone with an open vault gets the opener inside the app.
 
 ### 7.2 The three gates
 
@@ -324,7 +341,7 @@ Secure Chat Share (§6) only works between Patchwork players. **PacShare** cover
 
 **Several files** use the kind `files`. The payload is one bundle (`bundle.rs`): `PCB1`, a length, a JSON list of names, types and sizes, then the contents, encrypted as one. The metadata only says "3 files", so the names stay hidden until everything is decrypted. On opening, the sizes must add up exactly, folder parts are removed from names, and duplicate names get a number. A single file is still sent as kind `file`, which older versions open too.
 
-### 7.4 Recipient flow (no account, direct play)
+### 7.4 Recipient flow (no account)
 
 The recipient never needs the sender's saves. Everything they need is in the link or file, or comes from the sender in person.
 
@@ -366,9 +383,11 @@ To send to **another Patchwork player**, PacCrypt suggests **Secure Chat Share**
 - A **login with a 2FA code** follows the normal settings for its expiry and release code. Only the code ends early, after up to 8 hours.
 - In pickup mode there is no vault, so an entry can be viewed and copied. A signed-in player can also save a login or a Wi-Fi network.
 
-## 8. App settings (`patchwork.json`)
+## 8. App settings
 
-Creators and devs tune the defaults from the Patchwork settings menu. Draft manifest:
+Since 2.0 an **admin sets the app's defaults** in the admin page (Settings). They have the keys below and reach every visitor through `/api/v1/config`, so they are never secret. `patchwork.json` keeps the same list, because Patchwork reads its boards, stats and achievements from it. It is uploaded as an SDK bundle (`pnpm sdk-bundle`).
+
+Manifest:
 
 ```json
 {
@@ -418,7 +437,10 @@ PacCrypt/
 │   │   └── tests/known_vectors.rs  # fixed ciphertext that must always open
 │   └── paccrypt-wasm/              # wasm-bindgen bindings over paccrypt-core (built with wasm-pack --target web)
 │       └── src/lib.rs              # small, typed API: opaque handles for keys, no raw key bytes cross into JS
-├── web/                            # React 18 + TypeScript + Vite
+│   └── paccrypt-server/            # axum + PostgreSQL: accounts, vault slots, shares, chat, API, admin (§13)
+├── packages/client/                # the on-device library for official apps (WASM + TypeScript)
+├── docs/api/openapi.yaml           # the API contract, checked against the server's routes by a unit test
+├── web/                            # React 18 + TypeScript + Vite; separate pages for admin and app approval
 │   ├── index.html
 │   ├── vite.config.ts              # base './', sourcemap: false, wasm as asset
 │   ├── src/
@@ -441,7 +463,8 @@ PacCrypt/
   - The lock screen comes first, then the Home, Vault, Share, Tools and Me tabs.
   - **Phones:** a bottom tab bar.
   - **1120px and up:** a floating dock and three columns: quick codes, contacts and notes on the left, the app in the centre, and profile, auto-lock, sync, waiting shares and achievements on the right.
-  - **Header:** at 1120px and up it holds only the logo and the bug button, because the profile card shows the player, the sync status and one padlock button: open while unlocked, closed under the pointer, and it locks when pressed. Below that, the lock button and the player and sync chips are in the header (`app/useWide.ts`).
+  - **Header:** at 1120px and up it holds only the logo, the bug button and the settings button, because the profile card shows the player, the sync status and one padlock button: open while unlocked, closed under the pointer, and it locks when pressed. Below that, the lock button and the player and sync chips are in the header (`app/useWide.ts`).
+  - **Settings** (`features/settings/`) is its own page, opened from the header or from Me, with one tab per section: Account, General, Security, Data, API keys (PacCrypt accounts only) and Privacy. Me keeps the nickname, avatar and activity log. The dock stays at five tabs and marks Me.
   - Keyboard: keys 1–5 switch tabs, and Esc three times locks.
   - **Icons:** anything with an icon in the navigation or header uses that line icon everywhere (`LINE` in `components/Pix.tsx`). Everything else is pixel art.
   - **One of each:** settings buttons, value and secret rows, live codes and QR codes are each one shared component (`components/SettingsButton.tsx`, `SecretRow.tsx`, `LiveCode.tsx`, `features/vault/Qr.tsx`), so they look the same everywhere.
@@ -499,30 +522,22 @@ Candidate crates (RustCrypto first):
 - Utilities: `rand` + `getrandom` (feature `js`), `base64`, `data-encoding` (base32, Crockford), `qrcode`, `zeroize`.
 - Bindings: `wasm-bindgen`, `js-sys`, `wasm-bindgen-test`.
 
-## 10. CI: Gitea Action producing `web.zip`
+## 10. CI: smoke checks only
 
-`.gitea/workflows/build-web-zip.yml`:
+`.gitea/workflows/smoke.yml` runs on pushes to `main`, pull requests and by hand. It builds the server, WASM and web app, runs the dist guards, starts PostgreSQL, and runs the two smoke suites: one without a server and one against the real one. Nothing is published, and there is no `web.zip` any more.
 
-- **Triggers:** `push` to `main` and to tags `v*`, and `workflow_dispatch`. Pull requests run tests only.
-- **Steps:**
-  1. Check out the repo, and check out the private `reverse-ui` repo next to `web/` using the `REVERSE_UI_TOKEN` secret (read-only deploy key).
-  2. Install the Rust stable toolchain, the `wasm32-unknown-unknown` target and a pinned `wasm-pack`. Install Node 20 and pnpm. Cache `~/.cargo`, `target/` and the pnpm store.
-  3. Run `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test -p paccrypt-core` and `wasm-pack test --node crates/paccrypt-wasm`.
-  4. Run `wasm-pack build crates/paccrypt-wasm --release --target web --out-dir ../../web/src/crypto/pkg`.
-  5. In `web/`, run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. Vite uses `base: './'` and writes `web/dist/`.
-  6. Copy `web/patchwork.json` into `web/dist/`.
-  7. **Guards:**
-     - fail if `dist/__pw/` exists
-     - fail if any `*.map` file exists
-     - fail if any `.tsx`/`.ts` source from `reverse-ui` is present
-     - fail if `dist/index.html` or any asset references an absolute path or an external `http(s)://` URL
-     - validate `patchwork.json` as JSON
-     - report the bundle size and fail above a budget, starting at 3 MB gzipped
-  8. Run `cd web/dist && zip -r ../../web.zip .`. `index.html` must sit at the root of the zip.
-  9. Upload `web.zip` as a workflow artifact. On `main`, publish it as a release named after the version in `web/package.json`: `1.0.0` becomes the full release `v1.0.0`, once, and `1.1.0-beta` becomes a pre-release `v1.1.0-beta.N` for every push, where N is the run number. Without a new version, nothing is published. Release notes are a dev log made from the commit messages by `web/scripts/release-notes.mjs`, so write those for readers.
-- **Upload:** upload `web.zip` manually through Patchwork Dev Login.
+The full suites (listed in CLAUDE.md) are run by hand before a release. `pnpm guard` fails the build on an external URL other than Patchwork's SDK, `<form>`, dialogs, `window.open`, `eval`, a source map, the dev SDK mock, or a bundle over 3 MB gzipped.
 
 ## 11. Risks and open questions
+
+- **Running a server:** its owner must update it, back up the database, the share files and `PACCRYPT_SECRET`, and keep HTTPS working. Losing the secret locks every account out of signing in.
+- **The web app comes from the server.** Whoever controls it could serve a changed app that steals passwords. That is true of every web app, and it is why the extension and the phone app, which ship their own code, matter.
+- **Accounts are for one server.** There is no federation: people on two PacCrypt servers can use PacShare but not chat.
+- **Usernames can't change** in this version, because chat signatures include them.
+- **A Patchwork username that changes** breaks the link, since Patchwork gives no permanent id. The user links again.
+
+The points below are from the Patchwork-hosted version. Those about its frame and scanner no longer apply.
+
 
 - **Scanner flags:** "password fields" are flagged for review, and community builds that capture passwords are declined automatically. PacCrypt needs password inputs by design, so it ships as a **studio** game and the reviewer is given a note. UI wording must avoid anything like "log in" or "verify your account".
 - **Downloads in the sandboxed frame:** the frame's allow-list does not mention downloads. Test early whether `blob:` download links work for encrypted files and `.pacshare` packages. Possible fallbacks:
@@ -559,3 +574,51 @@ The detailed, phased checklist, including the outside blockers, is in [CHECKLIST
 - [ ] **M5: Secure Chat Share.** Identity keys in the vault, key cards and contacts with safety numbers, the chunked text envelope, the inbox, inline files, live transfer over `pw.mp` with invites, and recipient-targeted `.pacmsg` packages. Includes cross-device tests with two accounts.
 - [ ] **M6: Arcade.** Bit Heist (canvas, original maze and sprites), the `pacman-high-score` board (id kept), achievements and stats.
 - [ ] **M7: Ship.** Support button, accessibility and mobile pass, review notes, Patchwork submission.
+- [x] **M8: Self-hosted (2.0).** Everything in §13, chat on two networks, and WCAG 2.2 AA work.
+
+## 13. The server, accounts and API
+
+### 13.1 Principles
+
+- The server holds **ciphertext and proofs**. It never receives a master password, a vault key or a recovery code. `web/e2e-server/privacy.spec.ts` uses the real app, then searches every request, the database, the share files and the log for them.
+- **Official apps encrypt on the device.** Only API keys can use the encrypt and decrypt calls, where the server sees the content in memory.
+- It logs no bodies, passwords, tokens or email addresses.
+
+### 13.2 Accounts
+
+| | Patchwork profile (§5) | PacCrypt account |
+|---|---|---|
+| Binding | `username`, `memberSince` | `pc:<random 128-bit account id>`, creation date |
+| Store | `pw.saves` | `/vault/{slot}`, with a revision check: a stale write gets 409, and the app merges and tries again |
+| Reading the keyring | The Patchwork session | A sign-in: password proof, and 2FA if it is on |
+
+One Argon2id run (64 MiB, t=3; the app refuses less) gives `pass_key`. From it come the PMK as in §5.2, and `auth_key = HKDF(pass_key, "paccrypt/auth/v1")`, which proves the password to the server. The server keeps only a peppered Argon2id hash of it. `recovery_auth` does the same for the recovery code.
+
+- `/auth/prelogin` gives the salt. An unknown name gets a stable made-up one.
+- **A new password, a new code or a recovery is one transaction:** keyring, proofs and the end of every other session are saved together or not at all.
+- **Nobody can reset a password**, admins included. An email address is optional and only gets security notices.
+- Two-factor sign-in (TOTP, backup codes), a session list, and a fresh password proof for risky changes.
+- The website uses an `HttpOnly`, `Secure`, `SameSite=Strict` cookie plus a required header. Apps use 15-minute tokens with single-use refresh tokens; reusing one ends the session.
+
+### 13.3 Linking with Patchwork
+
+One vault, whose home is the PacCrypt account. The server runs Patchwork's connect flow, learns the username and member-since date, and throws the token away. Linking starts from either side:
+
+- **From PacCrypt:** Settings → Account, *Link a Patchwork account*.
+- **From Patchwork:** Settings → Account, *Create or connect a PacCrypt account*. The vault moves: opened in WASM, saved to the account, read back and checked, and only then marked as moved in Patchwork's `staging` slot. The old copy stays until the user deletes it.
+
+*Continue with Patchwork* then finds the linked account by name. It is a shortcut and not a proof, so the master password is always needed. Unlinking keeps the vault in PacCrypt.
+
+### 13.4 API, official apps and PacShare hosting
+
+The contract is [docs/api/openapi.yaml](docs/api/openapi.yaml).
+
+- **API keys:** a user asks, saying why and for which permissions. An admin approves all or some of them. The user collects the key once. Only its hash is kept. The vault permission reaches only the owner's vault, as ciphertext.
+- **Official apps** are a list the admin keeps. An app (extension, phone) signs in with the master password on the device. An integration, such as a PDF signer, sends the user to `/authorize` (authorization code with PKCE) and gets PacShare only. Both use `packages/client`.
+- **Hosted shares:** the admin sets the default and longest stay, size, storage per user and download limits. A background job deletes what has ended.
+- **Email:** links can go to recipients through the admin's SMTP server, never with a password or the release code. Every email has a link to stop them.
+- The server offers no RSA (RUSTSEC-2023-0071).
+
+### 13.5 Admin page
+
+`/admin` is a separate page, in the app's design. It needs an admin account with two-factor sign-in, and asks for the password again for risky changes. It covers key requests, users, shares, settings and mail, official apps, and an audit log. Admins can suspend, sign out and delete accounts, and can't read anything encrypted. The first admin is made on the server: `paccrypt-server admin grant <username>`.

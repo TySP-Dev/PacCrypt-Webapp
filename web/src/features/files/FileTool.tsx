@@ -205,7 +205,7 @@ export function FileTool() {
       <p className="tiny dim" style={{ marginTop: 8 }}>
         {mode === 'encrypt'
           ? 'XChaCha20 and AES-GCM take files of any size, AES-CBC up to 512 MB.'
-          : 'Opens .paccrypt and .encrypted files. If no download appears, Patchwork may be blocking downloads: try Direct play.'}
+          : 'Opens .paccrypt and .encrypted files.'}
       </p>
     </div>
   );

@@ -19,6 +19,24 @@ pub struct KdfInfo {
 }
 
 impl KdfInfo {
+    /// Stretches a passphrase with these costs and this salt.
+    pub fn pass_key(&self, passphrase: &str) -> Result<Key32> {
+        keys::pass_key(passphrase, &unb64url(&self.salt)?, self.params()?)
+    }
+
+    /// The least a PacCrypt account accepts. The costs come from a server at sign-in, so without
+    /// this floor a hostile one could ask for a cheap hash of the master password.
+    pub fn check_floor(&self) -> Result<()> {
+        let min = Argon2Params::PROFILE;
+        if self.alg != "argon2id" || self.m < min.m_kib || self.t < min.t || unb64url(&self.salt)?.len() != 16
+        {
+            return Err(Error::invalid(
+                "the server asked for weak key settings; sign-in was stopped",
+            ));
+        }
+        self.params().map(|_| ())
+    }
+
     fn params(&self) -> Result<Argon2Params> {
         if self.alg != "argon2id" {
             return Err(Error::Unsupported(format!("KDF {}", self.alg)));
@@ -82,6 +100,8 @@ pub struct Unlocked {
     pub ak: Key32,
     pub mk: Option<Key32>,
     pub pmk: Option<Key32>,
+    /// Sign-in key for a PacCrypt server (`keys::auth_key`). Present whenever `pmk` is.
+    pub auth: Option<Key32>,
     pub dk: Key32,
     /// Earlier DKs (id, key), newest first.
     pub prev: Vec<(String, Key32)>,
@@ -152,6 +172,7 @@ impl Keyring {
                 ak,
                 mk: Some(mk),
                 pmk: Some(pmk),
+                auth: Some(keys::auth_key(&pk)),
                 dk,
                 prev: vec![],
             },
@@ -197,9 +218,13 @@ impl Keyring {
     }
 
     pub fn unlock_passphrase(&self, b: &Binding, passphrase: &str) -> Result<Unlocked> {
+        self.unlock_pass_key(b, &self.kdf.pass_key(passphrase)?)
+    }
+
+    /// Unlocks with an already stretched passphrase, so signing in and unlocking cost one Argon2id run.
+    pub fn unlock_pass_key(&self, b: &Binding, pk: &Key32) -> Result<Unlocked> {
         let ak = self.ak()?;
-        let pk = keys::pass_key(passphrase, &unb64url(&self.kdf.salt)?, self.kdf.params()?)?;
-        let pmk = keys::pmk(&ak, &pk, b);
+        let pmk = keys::pmk(&ak, pk, b);
         let mk = keys::unwrap32(&pmk, &self.wrap_pmk, &aad("mk/pmk", b))?;
         let dk = self.open_dk(&mk, b)?;
         let prev = self.open_prev(&mk, b);
@@ -207,6 +232,7 @@ impl Keyring {
             ak,
             mk: Some(mk),
             pmk: Some(pmk),
+            auth: Some(keys::auth_key(pk)),
             dk,
             prev,
         })
@@ -222,6 +248,7 @@ impl Keyring {
             ak,
             mk: Some(mk),
             pmk: None,
+            auth: None,
             dk,
             prev,
         })
@@ -242,6 +269,7 @@ impl Keyring {
         u: &Unlocked,
         b: &Binding,
         pmk: Key32,
+        auth: Option<Key32>,
         now: u64,
     ) -> Result<(Unlocked, Zeroizing<String>)> {
         Self::need_mk(u)?;
@@ -273,6 +301,7 @@ impl Keyring {
                 ak: u.ak.clone(),
                 mk: Some(mk),
                 pmk: Some(pmk),
+                auth,
                 dk,
                 prev,
             },
@@ -306,7 +335,7 @@ impl Keyring {
             p: params.p,
             salt: b64url(&salt),
         };
-        self.rekey(u, b, pmk, now)
+        self.rekey(u, b, pmk, Some(keys::auth_key(&pk)), now)
     }
 
     /// New recovery code, and "revoke every device": both re-key everything (see `rekey`).
@@ -317,7 +346,7 @@ impl Keyring {
         now: u64,
     ) -> Result<(Unlocked, Zeroizing<String>)> {
         let pmk = Self::need_pmk(u)?;
-        self.rekey(u, b, pmk, now)
+        self.rekey(u, b, pmk, u.auth.clone(), now)
     }
 
     /// Trusts this device for quick unlock with a PIN. Returns the device secret (to be held by
@@ -391,6 +420,7 @@ impl Keyring {
             ak,
             mk: None,
             pmk: None,
+            auth: None,
             dk,
             prev: vec![],
         })

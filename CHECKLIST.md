@@ -1,13 +1,13 @@
 # PacCrypt Checklist
 
-The phased build checklist for PacCrypt: a React front end over a Rust/WASM core, hosted on Patchwork Studios. The design behind each item is in [PLAN.md](PLAN.md); `§` numbers point there. Phase N maps to milestone M(N−1) in PLAN §12.
+The phased build checklist for PacCrypt: a React front end over a Rust/WASM core. It was hosted on Patchwork up to 1.x (Phases 0 to 9) and has its own server since 2.0 (Phase 10). The design behind each item is in [PLAN.md](PLAN.md); `§` numbers point there. Phase N maps to milestone M(N−1) in PLAN §12.
 
 **How to use it:**
 - Tick items as they land.
 - A phase is finished when its **Done when** line is true, not just when every box is ticked.
 - Phases can overlap. Items marked ⛔ are blocked on an outside decision (see [Blockers](#blockers-outside-confirmations)).
 
-**Status:** the design direction is chosen: **mock 7, Arcade Pocket**. Phase 0 closes once each blocker has an owner. Phase 1 is next.
+**Status:** 2.0.0 is built. What is left needs someone outside the code: the items marked **You:** in Phase 10.
 
 ---
 
@@ -209,6 +209,29 @@ The phased build checklist for PacCrypt: a React front end over a Rust/WASM core
 - [ ] **You:** choose a license. The repo has none, and the crates declare none
 
 **Done when:** PacCrypt is live on Patchwork.
+
+## Phase 10: Self-hosted (M8, PLAN §13)
+
+- [x] Server: Rust and PostgreSQL, migrations, Docker Compose with HTTPS, `smoke.yml` instead of `web.zip`
+- [x] PacCrypt accounts: sign-up, sign-in, recovery, atomic re-key, sessions, two-factor, optional email
+- [x] Patchwork through the external SDK 2.8, linking both ways, and the vault move with a failure tested at every step
+- [x] Hosted PacShares with admin limits, and links by email without passwords
+- [x] API keys (request, approve, collect, revoke), the encrypt, decrypt and PacShare API, official apps, the approval page, `packages/client`, [openapi.yaml](docs/api/openapi.yaml)
+- [x] Admin page
+- [x] Chat between PacCrypt accounts, with live transfers. Patchwork chat stays separate
+- [x] Accessibility (WCAG 2.2 AA): skip link, focus follows the tab, arrow keys, press twice instead of holding, a warning before auto-lock, number keys can be turned off, 320 px width, a statement page. Axe covers every page
+- [x] Settings page for users, and one look on every new screen: the layout and wording audit (`web/e2e/audit.ts`) runs on the account, chat, admin and public pages too
+- [x] Privacy test: nothing readable is sent to or kept by the server
+- [ ] **You:** Dev Login → Use outside the launcher: add the site's address, turn on **native apps** too, and upload `sdk-bundle.zip` (`pnpm sdk-bundle`)
+- [ ] **You:** choose the domain, fill in `.env`, start it, and make the first admin (README)
+- [ ] **You:** set up SMTP in the admin page and send the test email, if you want email
+- [ ] **You:** one check against the real Patchwork: sign in, link, move a vault, chat. The tests use a stand-in
+- [ ] **You:** keep the old Patchwork build up until its share links have ended, and ask guests there to export a backup. Browsers keep their data per address, so it can't be moved for them
+- [ ] **You:** a pass with a screen reader (VoiceOver, NVDA or TalkBack). Automatic checks can't prove ADA compliance
+- [ ] An independent security review of the server
+- [ ] Later: the browser extension and the phone app, on `packages/client`
+
+**Done when:** the site is live and the live Patchwork check has passed.
 
 ---
 

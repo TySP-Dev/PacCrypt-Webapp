@@ -1,5 +1,5 @@
 /**
- * Types for window.Patchwork (SDK 2.7), from PatchworkDOCS/api/sdk.md. The docs leave
+ * Types for window.Patchwork (SDK 2.8), from PatchworkDOCS/api/sdk.md. The docs leave
  * the social and mp shapes vague; those below match what the launcher really sends.
  */
 export type PwErrorCode =
@@ -14,7 +14,9 @@ export type PwErrorCode =
   | 'rate_limited'
   | 'busy'
   | 'error'
-  | 'timeout';
+  | 'timeout'
+  /** Only from PacCrypt's own server: the save was made from an older revision. */
+  | 'conflict';
 
 export interface PwPlayer {
   signedIn: boolean;
@@ -30,6 +32,8 @@ export interface PwPlayer {
 export interface PwReady {
   framed: boolean;
   direct?: boolean;
+  /** Answered on our own website (SDK 2.8). */
+  external?: boolean;
   signedIn: boolean;
   player: PwPlayer;
   settings: Record<string, unknown>;

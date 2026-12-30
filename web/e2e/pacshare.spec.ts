@@ -45,7 +45,7 @@ test('text share via link: pickup password, release code, authenticator, encrypt
   // Recipient: direct play, signed out, no account.
   const r = await browser.newPage();
   const hash = link.slice(link.indexOf('#'));
-  await openApp(r, '?pw=direct-signedout', hash, { profile: false });
+  await openApp(r, '?pw=visitor', hash, { profile: false });
   await expect(r.locator('#pickup')).toBeVisible();
   expect(new URL(r.url()).hash).toBe(''); // fragment removed from the address bar
   await r.locator('#pkPickup').fill('wrong');
@@ -83,7 +83,7 @@ test('a wrong release code cannot open the share, and revoke removes the code', 
   await expect(row.getByRole('button', { name: 'Show release code' })).toHaveCount(0);
 
   const r = await browser.newPage();
-  await openApp(r, '?pw=direct-signedout', link.slice(link.indexOf('#')), { profile: false });
+  await openApp(r, '?pw=visitor', link.slice(link.indexOf('#')), { profile: false });
   await r.locator('#pkPickup').fill('pickup-pass-1');
   await r.locator('#pkOpen').click();
   await r.locator('#pkCode').fill('AAAAA-BBBBB');
@@ -104,7 +104,7 @@ test('file share as .pacshare, two-password mode, opened from the file', async (
   const pkg = await dl.path();
 
   const r = await browser.newPage();
-  await openApp(r, '?pw=direct-signedout', '', { profile: false });
+  await openApp(r, '?pw=visitor', '', { profile: false });
   const [chooser] = await Promise.all([r.waitForEvent('filechooser'), r.locator('#pkFile').click()]);
   await chooser.setFiles(pkg);
   await r.locator('#pkPickup').fill('pickup-pass-1');

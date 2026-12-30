@@ -1,0 +1,12 @@
+{
+  "name": "@paccrypt/client",
+  "private": true,
+  "version": "2.0.0",
+  "description": "PacCrypt on the device: encryption, PacShare and the password vault, for official PacCrypt apps",
+  "type": "module",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./paccrypt.wasm": "./pkg/paccrypt_wasm_bg.wasm"
+  },
+  "files": ["dist", "pkg"]
+}

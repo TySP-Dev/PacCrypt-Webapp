@@ -8,11 +8,17 @@ import { FileDrop } from '../../components/FileDrop';
 import { FileRow } from '../../components/FileRow';
 import { ReadyHead } from '../../components/ReadyHead';
 import { countText, totalOf } from './files';
-import { fmtExpiry } from './fragment';
+import { fmtExpiry, shareFragment } from './fragment';
+import { download, hostedInfo } from './hosted';
 import { ItemCard } from './ItemCard';
 import { Pix } from '../../components/Pix';
 
-type Source = { kind: 'link'; fragment: string } | { kind: 'file'; file: File };
+type Source = { kind: 'link' | 'hosted'; fragment: string } | { kind: 'file'; file: File };
+
+const sourceOf = (fragment: string): Source => ({
+  kind: fragment.startsWith('ps2.') ? 'hosted' : 'link',
+  fragment,
+});
 
 function take(r: React.MutableRefObject<HTMLInputElement | null>) {
   const v = r.current?.value ?? '';
@@ -82,7 +88,7 @@ function Envelope({ meta }: { meta: ShareMeta }) {
  * (+ authenticator code) → encryption password → download. Nothing is stored.
  */
 export function Pickup({ initial }: { initial?: string | null }) {
-  const [source, setSource] = useState<Source | null>(initial ? { kind: 'link', fragment: initial } : null);
+  const [source, setSource] = useState<Source | null>(initial ? sourceOf(initial) : null);
   const [step, setStep] = useState(initial ? 1 : 0);
   const [meta, setMeta] = useState<ShareMeta | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -98,6 +104,9 @@ export function Pickup({ initial }: { initial?: string | null }) {
   const otp = useRef<HTMLInputElement | null>(null);
   const encPw = useRef<HTMLInputElement | null>(null);
   const releaseCode = useRef('');
+  /** A hosted share, downloaded once: a mistyped password mustn't use up another download. */
+  const fetched = useRef<File | null>(null);
+  const [size, setSize] = useState<number | null>(null);
 
   // Drop the opened share from WASM when leaving.
   useEffect(() => () => void (meta && crypto.keyDrop(meta.handle).catch(() => undefined)), [meta]);
@@ -111,7 +120,18 @@ export function Pickup({ initial }: { initial?: string | null }) {
     root.current?.querySelector<HTMLInputElement>('.step.on input')?.focus();
   }, [step]);
 
+  // Says straight away when a link has ended, before anyone looks for the passwords.
+  useEffect(() => {
+    if (source?.kind !== 'hosted') return;
+    hostedInfo(source.fragment).then(
+      (i) => setSize(i.bytes),
+      (e: unknown) => setErr(describeError(e)),
+    );
+  }, [source]);
+
   const reset = () => {
+    fetched.current = null;
+    setSize(null);
     if (meta) void crypto.keyDrop(meta.handle).catch(() => undefined);
     setSource(null);
     setMeta(null);
@@ -142,21 +162,27 @@ export function Pickup({ initial }: { initial?: string | null }) {
   };
 
   const fromLink = () => {
-    const v = (link.current?.value ?? '').trim();
-    const i = v.indexOf('#ps1.');
-    const frag = i >= 0 ? v.slice(i + 1) : v.startsWith('ps1.') ? v : null;
+    const frag = shareFragment(link.current?.value ?? '');
     if (!frag)
-      return setErr('Paste the whole PacShare link (it contains #ps1.), or choose a .pacshare file.');
+      return setErr(
+        'Paste the whole PacShare link (it contains #ps1. or #ps2.), or choose a .pacshare file.',
+      );
     setErr(null);
-    setSource({ kind: 'link', fragment: frag });
+    setSource(sourceOf(frag));
     setStep(1);
   };
 
   const openMeta = () =>
     run(async () => {
+      const pw = take(pickupPw);
+      if (source!.kind === 'hosted') fetched.current ??= await download(source!.fragment);
       const m = await crypto.pacshareOpen(
-        source!.kind === 'link' ? source!.fragment : source!.file,
-        take(pickupPw),
+        source!.kind === 'link'
+          ? source!.fragment
+          : source!.kind === 'file'
+            ? source!.file
+            : fetched.current!,
+        pw,
       );
       if (m.expires && Date.now() > m.expires) {
         void crypto.keyDrop(m.handle);
@@ -308,7 +334,7 @@ export function Pickup({ initial }: { initial?: string | null }) {
         {stepRow(
           0,
           'Link or file',
-          source?.kind === 'file' ? source.file.name : '',
+          source?.kind === 'file' ? source.file.name : size ? fmtBytes(size) : '',
           <>
             <div className="withbtns wideb">
               <input

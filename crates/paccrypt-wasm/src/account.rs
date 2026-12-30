@@ -4,10 +4,12 @@
 use crate::{js_err, to_js, JsResult};
 use paccrypt_core::account::backup;
 use paccrypt_core::account::envelope::{self, Envelope};
-use paccrypt_core::account::keyring::{DeviceWrap, Keyring};
+use paccrypt_core::account::keyring::{DeviceWrap, KdfInfo, Keyring};
+use paccrypt_core::account::keys;
 use paccrypt_core::account::profile::Profile;
 use paccrypt_core::account::Binding;
-use paccrypt_core::kdf::Argon2Params;
+use paccrypt_core::kdf::{Argon2Params, Key32};
+use paccrypt_core::util::b64url;
 use paccrypt_core::Error;
 use serde::Serialize;
 use serde_json::Value;
@@ -18,11 +20,14 @@ thread_local! {
     static PROFILE: RefCell<Option<Profile>> = const { RefCell::new(None) };
     /// Documents carried from a guest profile into an account (never handed to JS).
     static CARRY: RefCell<Option<Value>> = const { RefCell::new(None) };
+    /// The stretched master password between the server's sign-in check and the unlock.
+    static PENDING: RefCell<Option<(KdfInfo, Key32)>> = const { RefCell::new(None) };
 }
 
 pub(crate) fn clear() {
     PROFILE.with(|p| p.borrow_mut().take());
     CARRY.with(|c| c.borrow_mut().take());
+    PENDING.with(|c| c.borrow_mut().take());
     crate::vault::vault_import_cancel();
 }
 
@@ -51,9 +56,75 @@ fn parse_env(json: &str) -> JsResult<Envelope> {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Created {
+struct NewKeys {
     keyring: String,
     recovery_code: String,
+    /// For a PacCrypt server only: proofs of the master password and the recovery code.
+    auth_key: Option<String>,
+    recovery_auth: String,
+}
+
+impl NewKeys {
+    fn of(p: &Profile, code: &str) -> paccrypt_core::Result<NewKeys> {
+        Ok(NewKeys {
+            keyring: p.keyring.to_json(),
+            recovery_code: code.to_string(),
+            auth_key: p.auth_key().map(|k| b64url(k.as_ref())),
+            recovery_auth: b64url(keys::recovery_auth(&keys::parse_recovery_code(code)?).as_ref()),
+        })
+    }
+}
+
+/// Signing in to a PacCrypt account, step 1: stretches the master password with the salt the
+/// server gave and returns the sign-in key. The stretched password stays here for step 2.
+#[wasm_bindgen]
+pub fn account_sign_in(passphrase: &str, kdf: &str) -> JsResult<String> {
+    let kdf: KdfInfo = serde_json::from_str(kdf).map_err(|e| JsError::new(&format!("invalid: {e}")))?;
+    kdf.check_floor().map_err(js_err)?;
+    let pk = kdf.pass_key(passphrase).map_err(js_err)?;
+    let auth = b64url(keys::auth_key(&pk).as_ref());
+    PENDING.with(|p| *p.borrow_mut() = Some((kdf, pk)));
+    Ok(auth)
+}
+
+/// Step 2: opens the profile with the keyring the server released.
+#[wasm_bindgen]
+pub fn account_unlock(keyring: &str, username: &str, member_since: &str, device_id: &str) -> JsResult<()> {
+    let Some((kdf, pk)) = PENDING.with(|p| p.borrow_mut().take()) else {
+        return Err(js_err(Error::Locked("sign in again".into())));
+    };
+    let b = Binding::new(username, member_since);
+    let kr = Keyring::parse(keyring).map_err(js_err)?;
+    if kr.kdf != kdf {
+        return Err(js_err(Error::invalid(
+            "the server's key settings don't match your keyring",
+        )));
+    }
+    let keys = kr.unlock_pass_key(&b, &pk).map_err(js_err)?;
+    set(Profile::new(b, kr, keys, device_id));
+    Ok(())
+}
+
+/// The sign-in key of the unlocked profile: the proof a re-key needs. Absent after a PIN unlock.
+#[wasm_bindgen]
+pub fn account_current_auth() -> JsResult<Option<String>> {
+    with_profile(|p| Ok(p.auth_key().map(|k| b64url(k.as_ref()))))
+}
+
+/// Turns a typed master password into the proof for a risky action. Nothing is kept.
+#[wasm_bindgen]
+pub fn account_prove(passphrase: &str, kdf: &str) -> JsResult<String> {
+    let kdf: KdfInfo = serde_json::from_str(kdf).map_err(|e| JsError::new(&format!("invalid: {e}")))?;
+    kdf.check_floor().map_err(js_err)?;
+    let pk = kdf.pass_key(passphrase).map_err(js_err)?;
+    Ok(b64url(keys::auth_key(&pk).as_ref()))
+}
+
+/// The proof that someone knows the recovery code.
+#[wasm_bindgen]
+pub fn account_recovery_auth(code: &str) -> JsResult<String> {
+    let bytes = keys::parse_recovery_code(code).map_err(js_err)?;
+    Ok(b64url(keys::recovery_auth(&bytes).as_ref()))
 }
 
 #[wasm_bindgen]
@@ -67,11 +138,9 @@ pub fn profile_create(
 ) -> JsResult<JsValue> {
     let b = Binding::new(username, member_since);
     let (kr, keys, code) = Keyring::create(&b, passphrase, params(mem_mib), now as u64).map_err(js_err)?;
-    let out = Created {
-        keyring: kr.to_json(),
-        recovery_code: code.to_string(),
-    };
-    set(Profile::new(b, kr, keys, device_id));
+    let p = Profile::new(b, kr, keys, device_id);
+    let out = NewKeys::of(&p, &code).map_err(js_err)?;
+    set(p);
     to_js(&out)
 }
 
@@ -112,10 +181,7 @@ pub fn profile_unlock_recovery(
     let code = p
         .set_passphrase(new_passphrase, params(mem_mib), now as u64)
         .map_err(js_err)?;
-    let out = NewCode {
-        keyring: p.keyring.to_json(),
-        recovery_code: code.to_string(),
-    };
+    let out = NewKeys::of(&p, &code).map_err(js_err)?;
     set(p);
     to_js(&out)
 }
@@ -296,29 +362,16 @@ pub fn profile_reveal(slot: &str, id: &str, field: &str) -> JsResult<String> {
 pub fn profile_set_passphrase(new_passphrase: &str, mem_mib: u32, now: f64) -> JsResult<JsValue> {
     let out = with_profile(|p| {
         let code = p.set_passphrase(new_passphrase, params(mem_mib), now as u64)?;
-        Ok(NewCode {
-            keyring: p.keyring.to_json(),
-            recovery_code: code.to_string(),
-        })
+        NewKeys::of(p, &code)
     })?;
     to_js(&out)
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct NewCode {
-    keyring: String,
-    recovery_code: String,
 }
 
 #[wasm_bindgen]
 pub fn profile_new_recovery(now: f64) -> JsResult<JsValue> {
     let out = with_profile(|p| {
         let code = p.rekey(now as u64)?;
-        Ok(NewCode {
-            keyring: p.keyring.to_json(),
-            recovery_code: code.to_string(),
-        })
+        NewKeys::of(p, &code)
     })?;
     to_js(&out)
 }
@@ -400,11 +453,30 @@ pub fn profile_backup_import(data: &[u8], password: &str) -> JsResult<JsValue> {
 }
 
 /// Guest → account: keeps the unlocked guest documents inside WASM for `profile_take_carry`.
+/// Opens another profile (a guest's, or one in Patchwork's saves) beside the current one and keeps
+/// its documents for `profile_take_carry`. `slots` maps slot names to envelopes. All or nothing:
+/// a section that doesn't open stops the move, so nothing is ever left behind silently.
 #[wasm_bindgen]
-pub fn profile_carry_out() -> JsResult<()> {
-    let docs = with_profile(|p| Ok(p.export_docs()))?;
-    CARRY.with(|c| *c.borrow_mut() = Some(docs));
-    PROFILE.with(|p| p.borrow_mut().take());
+pub fn profile_carry_from(
+    keyring: &str,
+    username: &str,
+    member_since: &str,
+    passphrase: &str,
+    slots: JsValue,
+) -> JsResult<()> {
+    let slots: std::collections::BTreeMap<String, String> = from_js(slots)?;
+    let b = Binding::new(username, member_since);
+    let kr = Keyring::parse(keyring).map_err(js_err)?;
+    let keys = kr.unlock_passphrase(&b, passphrase).map_err(js_err)?;
+    let mut p = Profile::new(b, kr, keys, "move");
+    for (slot, json) in &slots {
+        p.load(slot, Some(&parse_env(json)?)).map_err(|_| {
+            JsError::new(&format!(
+                "error: The {slot} section couldn't be opened, so nothing was moved."
+            ))
+        })?;
+    }
+    CARRY.with(|c| *c.borrow_mut() = Some(p.export_docs()));
     Ok(())
 }
 

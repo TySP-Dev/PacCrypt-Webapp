@@ -1,6 +1,6 @@
 /**
  * Live file transfer (PLAN §6): the offer, carrying a fresh transfer key, travels as an
- * encrypted chat message; the bytes go through a private pw.mp relay room as ~11 KB
+ * encrypted chat message; the bytes go through a private relay room (networks.ts) as ~11 KB
  * encrypted segments, each acknowledged. Only ciphertext touches the relay.
  * Resume is not supported: a dropped transfer starts again.
  */
@@ -8,11 +8,11 @@ import { create } from 'zustand';
 import { crypto } from '../../../crypto/client';
 import { describeError } from '../../../crypto/rpc';
 import type { ChatOpened } from '../../../crypto/types';
-import { describePwError, pw, sdk, toPwError } from '../../../patchwork/pw';
-import { usePlatform } from '../../../patchwork/store';
+import { toPwError } from '../../../patchwork/pw';
 import { useSettings } from '../../../state/settings';
 import { toast } from '../../../state/toasts';
 import { onLock } from '../../../state/session';
+import { nameOf, netOf, network, NETWORKS, say, type NetId } from './networks';
 
 /** Plaintext per segment: 8 KiB → ~11 KB of base64 ciphertext, under the 16 KB relay cap. */
 const SEG = 8 * 1024;
@@ -67,11 +67,12 @@ function markEnded(xfer: string, state: EndState) {
 
 const isActive = (t: Transfer | undefined) =>
   !!t && ['offered', 'waiting', 'sending', 'receiving'].includes(t.state);
-/** Patchwork gives a player one relay room at a time, so one transfer at a time. */
+/** Both networks give a user one relay room at a time, so one transfer at a time. */
 const inRoom = (t: Transfer | undefined) => !!t && isActive(t) && t.state !== 'offered';
 function needFreeRoom() {
   const t = useTransfers.getState().list.find(inRoom);
-  if (t) throw new Error(`One live transfer at a time: ${t.name} with @${t.peer} isn't finished yet.`);
+  if (t)
+    throw new Error(`One live transfer at a time: ${t.name} with @${nameOf(t.peer)} isn't finished yet.`);
 }
 
 /** Tells `peer` in the encrypted chat that a transfer is over. Set by the chat service. */
@@ -97,19 +98,19 @@ type Wire =
   | { t: 'ack'; xfer: string; i: number }
   | { t: 'abort'; xfer: string; why: string };
 
-let wired = false;
+const wired = new Set<NetId>();
 const handlers = new Map<string, (w: Wire) => void>();
-function wire() {
-  if (wired) return;
-  const s = sdk();
-  if (!s) return;
-  wired = true;
-  s.mp.onMessage((e) => {
-    const w = e.data as Wire;
-    if (w && typeof w === 'object' && typeof w.xfer === 'string') handlers.get(w.xfer)?.(w);
-  });
-  s.mp.onClose(() => {
-    for (const t of useTransfers.getState().list)
+function wire(net: NetId) {
+  if (wired.has(net)) return;
+  wired.add(net);
+  const onData = (d: unknown) => {
+    const w = d as Wire;
+    if (!w || typeof w !== 'object' || typeof w.xfer !== 'string') return;
+    const t = get(w.xfer);
+    if (t && netOf(t.peer) === net) handlers.get(w.xfer)?.(w);
+  };
+  const onClose = () => {
+    for (const t of useTransfers.getState().list.filter((x) => netOf(x.peer) === net))
       // The sender closes the room on the last ack, which can get here before our own send returns.
       if (inRoom(t) && t.blob) finish(t.xfer, 'complete');
       else if (inRoom(t))
@@ -119,7 +120,8 @@ function wire() {
             ? "They didn't accept it in time."
             : 'The connection closed before the transfer finished.',
         );
-  });
+  };
+  NETWORKS[net].room.listen(onData, onClose);
 }
 
 const randomId = () =>
@@ -135,22 +137,21 @@ export async function sendLive(
   post: Post,
 ) {
   const maxMb = useSettings.getState().settings.liveTransferMaxMB;
-  if (file.size > maxMb * 1024 * 1024)
-    throw new Error(`Live transfers are limited to ${maxMb} MB in this game.`);
+  if (file.size > maxMb * 1024 * 1024) throw new Error(`Live transfers are limited to ${maxMb} MB here.`);
   needFreeRoom();
-  wire();
+  const net = network(peer);
+  wire(net.id);
   let room: string;
   try {
-    room = (await pw((s) => s.mp.create({ max: 2, private: true, model: 'relay' }))).code;
+    room = await net.room.create();
   } catch (e) {
-    throw new Error(describePwError(toPwError(e).code), { cause: e });
+    throw new Error(say(net.id, e), { cause: e });
   }
   const xfer = randomId();
   const segs = Math.max(1, Math.ceil(file.size / SEG));
   const meta = JSON.stringify({ room, xfer, size: file.size, mime: file.type, segs });
-  const me = usePlatform.getState().player.username ?? '';
   const max = useSettings.getState().settings.chatMaxChunks;
-  const offer = await crypto.chatOffer(me, peer, rcpt, meta, file.name, max, Date.now());
+  const offer = await crypto.chatOffer(net.me(), peer, rcpt, meta, file.name, max, Date.now());
   useTransfers.setState((s) => ({
     list: [
       ...s.list,
@@ -186,7 +187,7 @@ export async function sendLive(
       const i = next++;
       const plain = new Uint8Array(await file.slice(i * SEG, (i + 1) * SEG).arrayBuffer());
       const ct = await crypto.xferSeal(offer.keyHandle, xfer, i, i === segs - 1, plain);
-      await pw((s) => s.mp.send({ t: 'seg', xfer, i, last: i === segs - 1, d: b64(ct) } satisfies Wire));
+      await net.room.send({ t: 'seg', xfer, i, last: i === segs - 1, d: b64(ct) } satisfies Wire);
       await new Promise((r) => setTimeout(r, GAP_MS));
     }
   };
@@ -213,12 +214,10 @@ export async function sendLive(
     finish(xfer, 'failed');
     throw e;
   }
-  // A nudge outside chat; ignored if invites are refused. Patchwork can read it, so no file name.
-  if (isActive(get(xfer)))
-    void pw((s) => s.invites.send(peer, { app: 'paccrypt', t: 'pcf1' })).catch(() => {});
+  if (isActive(get(xfer))) net.invite?.(peer);
 }
 
-/** A little longer than Patchwork keeps a dropped player's place in the room. */
+/** A little longer than a network keeps a dropped player's place in the room. */
 const QUIET_MS = 70_000;
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 /** Restarts the countdown that ends a transfer when the other side goes silent. */
@@ -247,7 +246,10 @@ function finish(xfer: string, state: EndState) {
   patch(xfer, { state });
   markEnded(xfer, state);
   // An offer that was never accepted has no room to leave, and another transfer may be in one.
-  if (wasIn) void pw((s) => (t.dir === 'out' ? s.mp.close() : s.mp.leave())).catch(() => {});
+  if (wasIn)
+    void network(t.peer)
+      .room.leave(t.dir === 'out')
+      .catch(() => {});
   void crypto.keyDrop(t.keyHandle).catch(() => {});
 }
 
@@ -295,7 +297,7 @@ export function handleOffer(peer: string, c: ChatOpened): boolean {
       },
     ],
   }));
-  if (!stale) toast(`@${peer} wants to send you ${c.name}`, { title: 'Live transfer' });
+  if (!stale) toast(`@${nameOf(peer)} wants to send you ${c.name}`, { title: 'Live transfer' });
   return true;
 }
 
@@ -303,7 +305,8 @@ export async function acceptOffer(xfer: string) {
   const t = get(xfer);
   if (!t || t.state !== 'offered' || !t.room) return;
   needFreeRoom();
-  wire();
+  const net = network(t.peer);
+  wire(net.id);
   patch(xfer, { state: 'receiving' });
   const parts: Uint8Array[] = new Array(t.segs);
   // Claimed before the (async) decrypt, so a segment delivered twice is only counted once.
@@ -331,7 +334,7 @@ export async function acceptOffer(xfer: string) {
                 }
               : { done: got },
           );
-          const ack = pw((s) => s.mp.send({ t: 'ack', xfer, i: contiguous(parts) } satisfies Wire));
+          const ack = net.room.send({ t: 'ack', xfer, i: contiguous(parts) } satisfies Wire);
           if (!all) return void (await ack);
           // The whole file is here, whatever happens to the last ack.
           await ack.catch(() => {});
@@ -339,24 +342,22 @@ export async function acceptOffer(xfer: string) {
         })
         .catch((e) => {
           if (!isActive(get(xfer))) return;
-          void pw((s) =>
-            s.mp.send({ t: 'abort', xfer, why: 'A segment failed its check.' } satisfies Wire),
-          ).catch(() => {});
+          void net.room
+            .send({ t: 'abort', xfer, why: 'A segment failed its check.' } satisfies Wire)
+            .catch(() => {});
           fail(xfer, describeError(e));
         });
     } else if (w.t === 'abort') fail(xfer, w.why);
   });
   try {
-    await pw((s) => s.mp.join(t.room!));
+    await net.room.join(t.room);
     alive(xfer);
-    await pw((s) => s.mp.send({ t: 'ready', xfer } satisfies Wire));
+    await net.room.send({ t: 'ready', xfer } satisfies Wire);
   } catch (e) {
     const code = toPwError(e).code;
     fail(
       xfer,
-      code === 'not_found'
-        ? "This transfer isn't open any more. Ask them to send it again."
-        : describePwError(code),
+      code === 'not_found' ? "This transfer isn't open any more. Ask them to send it again." : say(net.id, e),
     );
   }
 }
@@ -426,6 +427,9 @@ onLock(() => {
   for (const t of timers.values()) clearTimeout(t);
   timers.clear();
   const open = useTransfers.getState().list.find(inRoom);
-  if (open) void pw((s) => (open.dir === 'out' ? s.mp.close() : s.mp.leave())).catch(() => {});
+  if (open)
+    void network(open.peer)
+      .room.leave(open.dir === 'out')
+      .catch(() => {});
   useTransfers.setState({ list: [] });
 });

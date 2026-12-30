@@ -51,7 +51,7 @@ export function ArcadeCard() {
       if (!score) return setResult('No score this run.');
       if (!member)
         return setResult(
-          `You scored ${score.toLocaleString()} (level ${level}). Sign in to Patchwork to post scores.`,
+          `You scored ${score.toLocaleString()} (level ${level}). Connect Patchwork to post scores.`,
         );
       setResult(`Posting ${score.toLocaleString()}…`);
       try {

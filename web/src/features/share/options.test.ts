@@ -3,7 +3,15 @@ import { minutesText } from './attached';
 import { cleanShareOptions } from './options';
 
 describe('PacShare options', () => {
-  const base = { kind: 'file', release: true, totp: false, expiry: 7, keep: 'generated' };
+  const base = {
+    kind: 'file',
+    release: true,
+    totp: false,
+    expiry: 7,
+    keep: 'generated',
+    host: true,
+    downloads: 0,
+  };
   it('falls back to the defaults for anything odd', () => {
     for (const odd of [
       undefined,

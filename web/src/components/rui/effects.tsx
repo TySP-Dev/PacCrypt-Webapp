@@ -76,7 +76,7 @@ export function RandomSequence() {
 }
 
 const SYNC_TIP = {
-  synced: 'Encrypted and saved to Patchwork.',
+  synced: 'Encrypted on this device, then saved to your account.',
   syncing: 'Encrypting and saving your changes.',
   local: 'Saved, encrypted, in this browser only.',
   error: 'Keep this page open until your changes are saved.',

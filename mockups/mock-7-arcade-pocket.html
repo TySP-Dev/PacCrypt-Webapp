@@ -807,6 +807,7 @@
       </div>
     </div>
     <button class="ibtn" id="bugBtn" title="Report a bug" aria-label="Report a bug"><svg class="i"><use href="#i-bug"/></svg></button>
+    <button class="ibtn" data-go="settings" title="Settings" aria-label="Settings"><svg class="i"><use href="#i-tune"/></svg></button>
     <button class="ibtn" id="lockBtn" title="Lock now (or press Esc three times)" aria-label="Lock now"><svg class="i"><use href="#i-lock"/></svg></button>
   </header>
   <div class="pwstrip">
@@ -1249,6 +1250,29 @@
         </div>
 
         <div class="glass card" style="margin-top:16px">
+          <div class="hdr"><h3>Settings</h3><button class="btn sm" data-go="settings">Open</button></div>
+          <p class="small dim">Account, general, security, data, API keys and privacy. In the app each is a tab of the Settings page.</p>
+        </div>
+
+        <div class="glass card" id="logcard">
+          <div class="hdr"><h3>Private activity log</h3><span class="pill vio">🔒 history slot</span></div>
+          <!-- Reverse UI: LogsExplorer (re-implemented) -->
+          <div data-rui="LogsExplorer">
+            <div class="logtools">
+              <div class="seg" id="logFilter"><button class="on" data-f="all">All</button><button data-f="unlock">Unlock</button><button data-f="vault">Vault</button><button data-f="share">Share</button><button data-f="sync">Sync</button></div>
+              <div class="search"><svg class="i s"><use href="#i-search"/></svg><input id="logSearch" placeholder="Filter log" aria-label="Filter log"/></div>
+            </div>
+            <ul class="logs" id="logList"></ul>
+            <div class="tiny dim" style="margin-top:8px" id="logNote">Encrypted with your data key · up to 500 entries · tap a row for details</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SETTINGS ===== -->
+      <section class="sec" id="s-settings">
+        <div class="sechead"><h2 data-px="SETTINGS"></h2><p>How PacCrypt looks, locks and saves for you.</p></div>
+
+        <div class="glass card" style="margin-top:16px">
           <div class="hdr"><h3>Choose your design</h3><span class="dim">syncs to all devices</span></div>
           <div class="themes" id="themes">
             <button class="theme"><div class="sw6" style="background:linear-gradient(135deg,#05060f 45%,#ffd400 45% 60%,#22f3ff 60% 75%,#ff3ea5 75%)"></div>Neo-Arcade</button>
@@ -1301,18 +1325,6 @@
           <div class="tiny dim" style="margin-top:10px">Last export: 2025-12-01 · 1.3 MB</div>
         </div>
 
-        <div class="glass card" id="logcard">
-          <div class="hdr"><h3>Private activity log</h3><span class="pill vio">🔒 history slot</span></div>
-          <!-- Reverse UI: LogsExplorer (re-implemented) -->
-          <div data-rui="LogsExplorer">
-            <div class="logtools">
-              <div class="seg" id="logFilter"><button class="on" data-f="all">All</button><button data-f="unlock">Unlock</button><button data-f="vault">Vault</button><button data-f="share">Share</button><button data-f="sync">Sync</button></div>
-              <div class="search"><svg class="i s"><use href="#i-search"/></svg><input id="logSearch" placeholder="Filter log" aria-label="Filter log"/></div>
-            </div>
-            <ul class="logs" id="logList"></ul>
-            <div class="tiny dim" style="margin-top:8px" id="logNote">Encrypted with your data key · up to 500 entries · tap a row for details</div>
-          </div>
-        </div>
 
         <div class="glass card danger-zone">
           <div class="hdr"><h3 style="color:var(--red)">Privacy</h3></div>
@@ -1662,7 +1674,7 @@ $('#lockNow2').onclick=$('#lockNow3').onclick=()=>lockApp();
 const TABS=['home','vault','share','tools','me'];
 function go(tab){
   $$('.sec').forEach(s=>s.classList.toggle('on',s.id==='s-'+tab));
-  $$('#dock button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  $$('#dock button').forEach(b=>b.classList.toggle('on',b.dataset.tab===(tab==='settings'?'me':tab)));
   paintNI(null);window.scrollTo(0,0);
   if(tab==='share')setTimeout(paintTimeline,40);
   setTimeout(ruiPaint,80);

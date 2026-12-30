@@ -1,0 +1,68 @@
+# PacCrypt with its database and HTTPS. Copy .env.example to .env and fill it in, then:
+#   docker compose up -d --build
+#   docker compose exec paccrypt paccrypt-server admin grant <username>
+services:
+  paccrypt:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://paccrypt:${POSTGRES_PASSWORD:?set it in .env}@db/paccrypt
+      PACCRYPT_ORIGIN: https://${PACCRYPT_DOMAIN:?set it in .env}
+      PACCRYPT_SECRET: ${PACCRYPT_SECRET:?set it in .env}
+      # Only Caddy can reach this container, and it sets X-Forwarded-For itself.
+      PACCRYPT_TRUST_PROXY: "1"
+      PATCHWORK_APP: ${PATCHWORK_APP:-paccrypt}
+    volumes:
+      - shares:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [inside, outside]
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: paccrypt
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: paccrypt
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paccrypt"]
+      interval: 5s
+      retries: 20
+    networks: [inside]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PACCRYPT_DOMAIN: ${PACCRYPT_DOMAIN}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks: [outside]
+
+  # Catches outgoing mail for testing: `docker compose --profile mail up`, then open
+  # http://127.0.0.1:8025 and use host "mail", port 1025, no encryption in the admin page.
+  mail:
+    image: axllent/mailpit:latest
+    profiles: [mail]
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [inside, outside]
+
+volumes:
+  db:
+  shares:
+  caddy:
+
+networks:
+  # No way out, so the database is never reachable from outside.
+  inside:
+    internal: true
+  outside:

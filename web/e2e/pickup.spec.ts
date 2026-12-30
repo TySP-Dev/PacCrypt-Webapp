@@ -92,7 +92,7 @@ test('three files in one share arrive as a list, with identical contents', async
 
   const r = await browser.newPage();
   const errors = watchErrors(r);
-  await openApp(r, '?pw=direct-signedout', hash, { profile: false });
+  await openApp(r, '?pw=visitor', hash, { profile: false });
   await r.locator('#pkPickup').fill('pickup-pass-1');
   await r.locator('#pkPickup').press('Enter');
   // The names stay hidden until everything is decrypted.
@@ -128,7 +128,7 @@ test('one file is still sent the old way, saves itself, and can be saved again',
   await typed(page);
   const hash = await build(page);
   const r = await browser.newPage();
-  await openApp(r, '?pw=direct-signedout', hash, { profile: false });
+  await openApp(r, '?pw=visitor', hash, { profile: false });
   await r.locator('#pkPickup').fill('pickup-pass-1');
   await r.locator('#pkOpen').click();
   await expect(r.locator('#pkMeta')).toContainText('plan.txt');
@@ -180,7 +180,7 @@ test('generated passwords are saved as one login, and they open the share', asyn
   expect(stored).not.toContain(JSON.stringify(pickup).slice(1, -1));
   expect(stored).not.toContain('encrypt-pass-22');
 
-  await openApp(page, '?pw=direct-signedout', hash, { profile: false });
+  await openApp(page, '?pw=visitor', hash, { profile: false });
   await page.locator('#pkPickup').fill(pickup);
   await page.locator('#pkOpen').click();
   await page.locator('#pkEnc').fill('encrypt-pass-22');
@@ -287,7 +287,7 @@ test('pickup page: the app header, its easter egg, errors at their step, copy an
   const ctx = await browser.newContext();
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   const r = await ctx.newPage();
-  await openApp(r, '?pw=direct-signedout', '', { profile: false });
+  await openApp(r, '?pw=visitor', '', { profile: false });
   await expect(r.locator('#pickup .ver')).toBeVisible();
   // All at once: the clicks count only when they are quick.
   await r.locator('#mascot').evaluate((b) => {

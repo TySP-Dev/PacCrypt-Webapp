@@ -51,7 +51,7 @@ export default function ShareTab() {
         <h2>
           <PixelText text="SHARE" px={5} />
         </h2>
-        <p>Send encrypted text and files to friends in Patchwork chat, or to anyone with a link.</p>
+        <p>Send encrypted text and files to friends in chat, or to anyone with a link.</p>
       </div>
       <ChatShare />
       <div className="glass card y" id="pacshare">
@@ -63,8 +63,8 @@ export default function ShareTab() {
                 <Pix id="globe" size={24} />
               </span>
               <div>
-                Recipients open PacCrypt directly in their browser. <b>No account needed.</b> To send to
-                another Patchwork player, Secure Chat Share needs no passwords at all.
+                Recipients open PacCrypt directly in their browser. <b>No account needed.</b> To send to a
+                friend, Secure Chat Share needs no passwords at all.
               </div>
             </div>
             <MyShares />

@@ -5,7 +5,9 @@
  */
 import { crypto } from '../../crypto/client';
 import { mutate, useProfile, type Item } from '../../account/profile';
+import { ApiError } from '../../net/api';
 import { statusOf } from './active';
+import { endHosted } from './hosted';
 
 /** An entry PacShare made: the pickup and encryption passwords of one share. */
 export const isSharePair = (i: Item | null) => !!i?.pickupPassword;
@@ -59,10 +61,16 @@ export function startTidy(): () => void {
   };
 }
 
-/** Revokes a share: its release code and its saved passwords go in the same step. */
-export const revokeShare = (it: Item) =>
-  mutate('vault', async () => {
+/** Revokes a share: its hosted copy, its release code and its saved passwords. */
+export async function revokeShare(it: Item) {
+  // The server's copy first: if that fails, the share stays listed so it can be tried again.
+  if (it.hosted)
+    await endHosted(String(it.hosted)).catch((e: unknown) => {
+      if (!(e instanceof ApiError) || e.code !== 'not_found') throw e;
+    });
+  await mutate('vault', async () => {
     const now = Date.now();
     await crypto.profilePut('vault', { ...it, status: 'revoked', releaseCode: null, otpSecret: null }, now);
     await crypto.profileDropEnded(now);
   });
+}

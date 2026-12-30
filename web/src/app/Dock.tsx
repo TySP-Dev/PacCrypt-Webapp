@@ -1,8 +1,14 @@
 import { useState } from 'react';
-import { TABS, useNav, type Tab } from '../state/nav';
+import { TABS, useNav } from '../state/nav';
 import { Icon } from './Sprite';
 
-const LABEL: Record<Tab, string> = { home: 'Home', vault: 'Vault', share: 'Share', tools: 'Tools', me: 'Me' };
+const LABEL: Record<(typeof TABS)[number], string> = {
+  home: 'Home',
+  vault: 'Vault',
+  share: 'Share',
+  tools: 'Tools',
+  me: 'Me',
+};
 
 /** NavigationIndicator: bottom tab bar on phones, floating dock on desktop. */
 export function Dock() {
@@ -11,14 +17,15 @@ export function Dock() {
   return (
     <nav className="dock glass" id="dock" data-rui="NavigationIndicator" aria-label="Sections">
       {TABS.map((t, i) => {
-        const on = t === tab;
+        // Settings is a page of Me.
+        const on = t === tab || (t === 'me' && tab === 'settings');
         const scale = hover === null ? (on ? 1 : 0.4) : Math.max(1 - 0.2 * Math.abs(i - hover), 0.4);
         return (
           <button
             key={t}
             className={on ? 'on' : ''}
             data-tab={t}
-            aria-current={on ? 'page' : undefined}
+            aria-current={t === tab ? 'page' : on ? 'true' : undefined}
             onClick={() => go(t)}
             onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(i)}
             onPointerLeave={() => setHover(null)}

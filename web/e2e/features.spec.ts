@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { writeFileSync } from 'node:fs';
-import { test, expect, openApp, openTab, createProfile, settledText, PASS } from './fixtures';
+import { test, expect, openApp, openSettings, openTab, createProfile, settledText, PASS } from './fixtures';
 import { addLogin, addNote, addTotp, hold, lock, pane, synced, textShare, unlock } from './helpers';
 
 // Feature tests for behaviour the per-feature specs don't cover.
@@ -86,6 +86,7 @@ test('private history: off by default, records when on, filters by kind', async 
   await addNote(page, 'n', 'b');
   await openTab(page, 'me');
   await expect(page.locator('#logList')).toContainText('History is off');
+  await openSettings(page, 'privacy');
   await page.locator('label:has(#histSw)').click();
   await addLogin(page, 'itch.io', 'fox', 'super-secret-pw');
   await openTab(page, 'me');
@@ -113,7 +114,7 @@ test('pinned tools can be changed and are remembered', async ({ page }) => {
 test('changing the passphrase: the new one works, the old one does not', async ({ page }) => {
   await openApp(page);
   await addNote(page, 'keep me', 'still here');
-  await openTab(page, 'me');
+  await openSettings(page, 'security');
   await page.locator('#passChange').click();
   await page.locator('#passNew').fill('brass comet willow thunder 58');
   await page.locator('#passNew2').fill('brass comet willow thunder 58');
@@ -134,7 +135,7 @@ test('changing the passphrase: the new one works, the old one does not', async (
 
 test('a new recovery code needs a hold, because it cancels the saved one', async ({ page }) => {
   await openApp(page);
-  await openTab(page, 'me');
+  await openSettings(page, 'security');
   await page.locator('#recNew').click();
   await page.waitForTimeout(500);
   await expect(page.locator('#recCode')).toHaveCount(0);
@@ -146,7 +147,7 @@ test('delete all data really empties the saves and starts over', async ({ page }
   await openApp(page);
   await addNote(page, 'n', 'b');
   await synced(page);
-  await openTab(page, 'me');
+  await openSettings(page, 'privacy');
   await hold(page, page.locator('#nuke'));
   await expect(page.locator('#vCreate')).toBeVisible({ timeout: 15_000 });
   const saves = await page.evaluate(() => localStorage.getItem('pwmock:saves:pixelfox'));
@@ -164,7 +165,7 @@ test('delete all data says so when Patchwork refuses, and never claims success',
     const s = (window as unknown as { Patchwork: { saves: { delete: unknown } } }).Patchwork.saves;
     s.delete = () => Promise.reject(Object.assign(new Error('error'), { code: 'error' }));
   });
-  await openTab(page, 'me');
+  await openSettings(page, 'privacy');
   await hold(page, page.locator('#nuke'));
   await expect(page.getByText(/couldn't be deleted|not deleted/i).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('All PacCrypt data for this account was deleted')).toHaveCount(0);
@@ -172,7 +173,7 @@ test('delete all data says so when Patchwork refuses, and never claims success',
 
 test('wiping a guest device removes the guest profile', async ({ page }) => {
   await openApp(page, '?pw=off');
-  await openTab(page, 'me');
+  await openSettings(page, 'privacy');
   await hold(page, page.locator('#wipeDevice'));
   await expect(page.locator('#vCreate')).toBeVisible();
   const keys = await page.evaluate(() => Object.keys(localStorage));
@@ -184,7 +185,7 @@ test('an expired share is refused with a clear reason', async ({ page, browser }
   const hash = await textShare(page, 'too late', { release: false });
   const r = await (await browser.newContext()).newPage();
   await r.clock.install({ time: Date.now() + 8 * 86_400_000 });
-  await openApp(r, '?pw=direct-signedout', hash, { profile: false });
+  await openApp(r, '?pw=visitor', hash, { profile: false });
   await r.locator('#pkPickup').fill('pickup-pass-1');
   await r.locator('#pkOpen').click();
   await expect(r.locator('#pkErr')).toContainText('expired');
@@ -316,7 +317,7 @@ test('an outage at startup never offers to replace an existing profile', async (
   const sdk = readFileSync(resolve(process.cwd(), 'dev/__pw/sdk/v1/patchwork.js'), 'utf8');
   const down = `;(() => { const s = window.Patchwork.saves, load = s.load; window.__up = false;
     s.load = (n) => window.__up ? load(n) : Promise.reject(Object.assign(new Error('x'), { code: 'unavailable' })); })();`;
-  await p.route('**/__pw/sdk/v1/patchwork.js', (r) =>
+  await p.route('https://patchworklabs.app/sdk/v1/patchwork.js', (r) =>
     r.fulfill({ contentType: 'text/javascript', body: sdk + down }),
   );
   await p.goto('./?pw=framed&set.argon2MemoryMiB=16');

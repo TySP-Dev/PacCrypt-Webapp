@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { test, expect, openApp, openTab, settledText, PASS } from './fixtures';
+import { test, expect, openApp, openSettings, openTab, settledText, PASS } from './fixtures';
 
-test('framed: shows the signed-in player and switches tabs with keys 1-5', async ({ page, isMobile }) => {
+test('Patchwork: shows the signed-in player and switches tabs with keys 1-5', async ({ page, isMobile }) => {
   await openApp(page, '?pw=framed');
   await expect(page.locator('#playerChip, #profileCard').first()).toContainText('@pixelfox');
   await expect(page.locator('#syncChip')).toBeVisible();
@@ -20,16 +20,11 @@ test('framed: shows the signed-in player and switches tabs with keys 1-5', async
   }
 });
 
-test('unframed: guest mode, nothing online', async ({ page }) => {
+test('guest: this browser only, nothing online', async ({ page }) => {
   await openApp(page, '?pw=off');
   await expect(page.locator('body')).toHaveClass(/guest/);
   await expect(page.locator('#playerChip, #profileCard').first()).toContainText('Guest');
   await expect(page.locator('#syncChip')).toContainText('this device', { ignoreCase: true });
-});
-
-test('direct play, signed in', async ({ page }) => {
-  await openApp(page, '?pw=direct');
-  await expect(page.locator('#playerChip, #profileCard').first()).toContainText('@pixelfox');
 });
 
 test('lock wipes keys and shows the lock screen; passphrase returns', async ({ page }) => {
@@ -90,6 +85,24 @@ test('hover tips are themed, reachable by keyboard and never the browser’s own
     await openTab(page, t);
     await expect(page.locator('#root [title]')).toHaveCount(0);
   }
+});
+
+test('settings open from the header, follow the arrow keys, and Me leads back', async ({ page }, info) => {
+  await openApp(page);
+  if (info.project.name === 'desktop') await page.locator('#settingsBtn').click();
+  else {
+    await expect(page.locator('#settingsBtn')).toBeHidden();
+    await openSettings(page, 'account');
+  }
+  await expect(page).toHaveTitle(/^Settings/);
+  await expect(page.locator('#patchworkCard')).toBeVisible();
+  await expect(page.locator('#set-tab-keys')).toHaveCount(0); // needs a PacCrypt account
+  await page.locator('#set-tab-account').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#set-tab-general')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#shortcuts')).toBeAttached();
+  await openTab(page, 'me');
+  await expect(page.locator('#s-settings')).toHaveCount(0);
 });
 
 test('the version beside the logo is the one being released', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { test, expect, openApp, openTab, createProfile, PASS } from './fixtures';
+import { test, expect, openApp, openSettings, openTab, createProfile, PASS } from './fixtures';
 import { addNote, addTotp, pane, readSlots, synced, unlock } from './helpers';
 
 test.describe('encrypted profile', () => {
@@ -128,7 +128,7 @@ test.describe('encrypted profile', () => {
 
   test('quick unlock with a PIN; wrong PINs count down', async ({ page }) => {
     await openApp(page);
-    await openTab(page, 'me');
+    await openSettings(page, 'security');
     await page.locator('label:has(#pinSwitch)').click();
     await page.locator('#pinNew').fill('482913');
     await page.locator('#pinNew2').fill('482913');
@@ -158,7 +158,7 @@ test.describe('encrypted profile', () => {
     await page.keyboard.type('482913');
     await expect(page.locator('#dock')).toBeVisible();
     // A PIN unlock has no master key, so key changes ask for the passphrase.
-    await openTab(page, 'me');
+    await openSettings(page, 'security');
     await expect(page.locator('#devicesCard')).toContainText('needs your passphrase');
   });
 
@@ -167,6 +167,7 @@ test.describe('encrypted profile', () => {
     await openTab(page, 'me');
     await page.locator('#nickInput').fill('Backed Up');
     await page.locator('#nickInput').press('Enter');
+    await openSettings(page, 'data');
     await page.locator('#backupExport').click();
     await page.locator('#backupPw').fill('backup-pass-123');
     await page.locator('#backupPw2').fill('backup-pass-123');
@@ -174,8 +175,10 @@ test.describe('encrypted profile', () => {
     expect(dl.suggestedFilename()).toMatch(/^pixelfox-.*\.pacbackup$/);
     const path = await dl.path();
 
+    await openTab(page, 'me');
     await page.locator('#nickInput').fill('Changed');
     await page.locator('#nickInput').press('Enter');
+    await openSettings(page, 'data');
     await page.locator('#backupImport').click();
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
@@ -208,7 +211,7 @@ test.describe('encrypted profile', () => {
 
     // A changes the nickname, B the accent, at the same time.
     await openTab(a, 'me');
-    await openTab(b, 'me');
+    await openSettings(b, 'general');
     await a.locator('#nickInput').fill('Merged Fox');
     await a.locator('#nickInput').press('Enter');
     await b.getByRole('radio', { name: 'Accent #39ff88' }).click();
@@ -226,6 +229,7 @@ test.describe('encrypted profile', () => {
     await a.evaluate(([k, v]) => localStorage.setItem(k!, v!), [KEY, mergeSaves(fromA, fromB)]);
     await a.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(a.locator('#nickInput')).toHaveValue('Merged Fox');
+    await openSettings(a, 'general');
     await expect(a.getByRole('radio', { name: 'Accent #39ff88' })).toHaveAttribute('aria-checked', 'true');
   });
 
@@ -240,7 +244,7 @@ test.describe('encrypted profile', () => {
     await expect(page.locator('#lock .who')).toContainText('@ghostbyte');
   });
 
-  test('guest data moves into the account', async ({ page }) => {
+  test('guest data stays in this browser', async ({ page }) => {
     await openApp(page, '?pw=off');
     await openTab(page, 'me');
     await page.locator('#nickInput').fill('Guest Fox');
@@ -248,12 +252,10 @@ test.describe('encrypted profile', () => {
     await expect(page.locator('#syncChip')).toHaveAttribute('data-status', /device/, { timeout: 15_000 });
     await page.waitForTimeout(3000);
 
-    await openApp(page, '?pw=framed', '', { profile: false });
-    await expect(page.locator('#carryBox')).toBeVisible();
-    await page.locator('#guestPass').fill(PASS);
-    await page.getByRole('button', { name: 'Unlock guest profile' }).click();
-    await expect(page.locator('#vCreate')).toContainText('ready to move');
-    await createProfile(page, 'account fennel zephyr marble 9');
+    // Moving it into an account is in accounts.spec.ts: that needs the real server.
+    await page.locator('#lockBtn').click();
+    await page.locator('#pass').fill(PASS);
+    await page.locator('#unlockBtn').click();
     await openTab(page, 'me');
     await expect(page.locator('#nickInput')).toHaveValue('Guest Fox');
   });

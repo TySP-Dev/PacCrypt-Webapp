@@ -1,4 +1,4 @@
-import { test, expect, openApp, openTab, PASS } from './fixtures';
+import { test, expect, openApp, openSettings, openTab, PASS } from './fixtures';
 import {
   addLogin,
   addNote,
@@ -100,7 +100,7 @@ test.describe('hostile storage', () => {
 
 test('PIN guessing stops at five and destroys the quick-unlock record', async ({ page }) => {
   await openApp(page);
-  await openTab(page, 'me');
+  await openSettings(page, 'security');
   await page.locator('label:has(#pinSwitch)').click();
   await page.locator('#pinNew').fill('482913');
   await page.locator('#pinNew2').fill('482913');
@@ -126,7 +126,7 @@ test.describe('crafted PacShare links', () => {
     const flip = (s: string, i: number) => s.slice(0, i) + (s[i] === 'A' ? 'B' : 'A') + s.slice(i + 1);
     const r = await (await browser.newContext()).newPage();
     const errors = watchErrors(r);
-    await openApp(r, '?pw=direct-signedout', '', { profile: false });
+    await openApp(r, '?pw=visitor', '', { profile: false });
     for (const bad of [
       '#ps1.',
       '#ps1.AAAA',
@@ -139,6 +139,9 @@ test.describe('crafted PacShare links', () => {
     ]) {
       await r.locator('#pkLink').fill(bad);
       await r.getByRole('button', { name: 'Continue', exact: true }).click();
+      // One that isn't a link at all is turned away before asking for a password.
+      await expect(r.locator('#pkErr, #pkPickup').first()).toBeVisible();
+      if (await r.locator('#pkErr').isVisible()) continue;
       await r.locator('#pkPickup').fill('pickup-pass-1');
       await r.locator('#pkOpen').click();
       const stage = r.locator('#pkErr, #pkEnc');
@@ -237,7 +240,7 @@ test('revoking other devices shuts out a stolen copy of the old keyring', async 
   await addNote(page, 'before', 'old');
   await synced(page);
   const stolen = await readSlots(page);
-  await openTab(page, 'me');
+  await openSettings(page, 'security');
   await hold(page, page.locator('#revokeAll'));
   await page.locator('#recCode').waitFor({ timeout: 30_000 });
   const code = (await page.locator('#recCode code').allTextContents()).at(-1)!;

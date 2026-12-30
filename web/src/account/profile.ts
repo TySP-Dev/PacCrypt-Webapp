@@ -7,15 +7,26 @@ import { create } from 'zustand';
 import { crypto, warmCrypto } from '../crypto/client';
 import { CryptoError } from '../crypto/rpc';
 import type { DeviceRecord } from '../crypto/types';
+import type { Rekeyed } from '../crypto/handlers';
 import { describePwError, PwError, toPwError } from '../patchwork/pw';
 import { isMember, usePlatform } from '../patchwork/store';
+import { ApiError } from '../net/api';
+import { accountBinding, getUse, setAccount, setUse, useAccount, type Account, type Use } from './native';
 import { useSession } from '../state/session';
 import { useSettings } from '../state/settings';
 import { useSync } from '../state/sync';
 import { keepSame } from './same';
 import { toast } from '../state/toasts';
 import { unlock as unlockAchievement } from '../app/rewards';
-import { CloudBackend, LocalBackend, guestId, hasGuestProfile, wipeGuest, type Backend } from './storage';
+import {
+  CloudBackend,
+  LocalBackend,
+  ServerBackend,
+  guestId,
+  hasGuestProfile,
+  wipeGuest,
+  type Backend,
+} from './storage';
 import {
   deviceId,
   deviceName,
@@ -31,8 +42,9 @@ import { idbClear } from './idb';
 export const DATA_SLOTS = ['profile', 'vault', 'notes', 'contacts', 'history', 'inbox'] as const;
 export type DataSlot = (typeof DATA_SLOTS)[number];
 
-/** `offline`: Patchwork didn't answer, so we can't tell whether this account has a profile. */
-export type Phase = 'checking' | 'offline' | 'new' | 'locked' | 'unlocked';
+/** `start`: nobody is signed in and no way to use PacCrypt was chosen yet.
+ *  `offline`: the account's service didn't answer, so we can't tell whether it has a profile. */
+export type Phase = 'checking' | 'start' | 'offline' | 'new' | 'locked' | 'unlocked';
 
 export interface ProfileFields {
   nickname?: string;
@@ -58,6 +70,8 @@ export interface Item {
 interface ProfileState {
   phase: Phase;
   backend: 'cloud' | 'local' | null;
+  /** Whose storage this is: our server's, Patchwork's or this browser's. */
+  use: Use | null;
   owner: string | null;
   quick: boolean;
   canManageKeys: boolean;
@@ -66,6 +80,8 @@ interface ProfileState {
   fields: ProfileFields;
   items: Record<Exclude<DataSlot, 'profile'>, Item[]>;
   slotBytes: Record<string, number>;
+  /** The most one section may hold, where this profile is saved. */
+  slotCap: number;
   /** A guest profile exists in this browser and can be moved into the account. */
   guestWaiting: boolean;
   /** Shown once on the lock screen right after creating a profile, then cleared. */
@@ -78,6 +94,7 @@ const emptyItems = () => ({ vault: [], notes: [], contacts: [], history: [], inb
 export const useProfile = create<ProfileState>((set) => ({
   phase: 'checking',
   backend: null,
+  use: null,
   owner: null,
   quick: false,
   canManageKeys: false,
@@ -86,6 +103,7 @@ export const useProfile = create<ProfileState>((set) => ({
   fields: {},
   items: emptyItems(),
   slotBytes: {},
+  slotCap: 2 * 1024 * 1024,
   guestWaiting: false,
   pendingRecovery: null,
   set: (p) => set(p),
@@ -101,9 +119,22 @@ let known: Record<string, string> = {};
 let keyringDirty = false;
 
 const now = () => Date.now();
-const mem = () => useSettings.getState().settings.argon2MemoryMiB;
+const onServer = () => backend instanceof ServerBackend;
+/** Our server's accounts never go below 64 MiB: the core refuses to sign in with less. */
+const mem = () => {
+  const mib = useSettings.getState().settings.argon2MemoryMiB;
+  return onServer() ? Math.max(64, mib) : mib;
+};
+const kindOf = (b: Backend): Use =>
+  b instanceof ServerBackend ? 'account' : b instanceof CloudBackend ? 'patchwork' : 'guest';
+const say = (code: PwError['code']) => describePwError(code, onServer());
 
-function contextFor(): { backend: Backend; binding: typeof binding } {
+/** null: there is nobody to open a profile for, so the start screen shows. */
+function contextFor(): { backend: Backend; binding: typeof binding } | null {
+  const use = getUse();
+  const a = useAccount.getState().account;
+  if (use === 'account') return a && { backend: new ServerBackend(a.id), binding: accountBinding(a) };
+  if (use !== 'patchwork') return use && guestContext();
   const p = usePlatform.getState();
   if (isMember(p) && p.player.username && p.player.memberSince) {
     return {
@@ -111,21 +142,23 @@ function contextFor(): { backend: Backend; binding: typeof binding } {
       binding: { username: p.player.username, memberSince: p.player.memberSince },
     };
   }
-  return { backend: new LocalBackend(), binding: { username: 'guest', memberSince: guestId() } };
+  return null;
 }
+
+const guestContext = () => ({
+  backend: new LocalBackend(),
+  binding: { username: 'guest', memberSince: guestId() },
+});
 
 async function loadKeyring(b: Backend): Promise<string | null> {
   try {
     return await b.load('keyring');
   } catch (e) {
     const err = toPwError(e);
-    if (
-      b instanceof CloudBackend &&
-      ['unavailable', 'timeout', 'error', 'busy', 'rate_limited'].includes(err.code)
-    ) {
+    if (b.cached && ['unavailable', 'timeout', 'error', 'busy', 'rate_limited'].includes(err.code)) {
       const cached = await b.cached('keyring');
       if (cached) {
-        toast("Patchwork can't be reached, so PacCrypt is using this device's encrypted copy.", {
+        toast(`${b.service} can't be reached, so PacCrypt is using this device's encrypted copy.`, {
           kind: 'warn',
         });
         return cached;
@@ -138,9 +171,29 @@ async function loadKeyring(b: Backend): Promise<string | null> {
 /** Codes that mean this account has no cloud saves here at all, so a local profile is right. */
 const NO_SAVES = ['not_verified', 'not_signed_in', 'refused'];
 
+/** Leaves whatever was open and shows the start screen. */
+export function toStart(reason?: string): Phase {
+  backend = null;
+  keyringJson = null;
+  keyringDirty = false;
+  useProfile.setState({
+    phase: 'start',
+    backend: null,
+    use: null,
+    owner: null,
+    quick: false,
+    guestWaiting: hasGuestProfile(),
+    fields: {},
+    items: emptyItems(),
+  });
+  useSession.getState().lock(reason);
+  return 'start';
+}
+
 /** Boot: is there a profile for this account (or guest) yet? */
 export async function detectProfile(): Promise<Phase> {
   const ctx = contextFor();
+  if (!ctx) return toStart();
   backend = ctx.backend;
   binding = ctx.binding;
   known = {};
@@ -150,16 +203,25 @@ export async function detectProfile(): Promise<Phase> {
     phase = keyringJson ? 'locked' : 'new';
   } catch (e) {
     const err = toPwError(e);
+    if (onServer() && err.code === 'not_signed_in') {
+      setAccount(null);
+      return toStart('You were signed out. Sign in again.');
+    }
     // A passing failure must never look like "no profile yet": creating one would replace the
     // account's real keyring and make everything saved under it unreadable.
-    if (backend.kind === 'cloud' && !NO_SAVES.includes(err.code)) {
-      useProfile.setState({ phase: 'offline', backend: 'cloud', owner: backend.owner, quick: false });
+    if (onServer() || (backend.kind === 'cloud' && !NO_SAVES.includes(err.code))) {
+      useProfile.setState({
+        phase: 'offline',
+        backend: 'cloud',
+        use: kindOf(backend),
+        owner: backend.owner,
+        quick: false,
+      });
       return 'offline';
     }
     // not_verified: the account can't use saves yet. Treat as a guest until they confirm.
     if (err.code === 'not_verified') toast(describePwError('not_verified'), { kind: 'warn' });
-    backend = new LocalBackend();
-    binding = { username: 'guest', memberSince: guestId() };
+    ({ backend, binding } = guestContext());
     keyringJson = await backend.load('keyring');
     phase = keyringJson ? 'locked' : 'new';
   }
@@ -169,6 +231,7 @@ export async function detectProfile(): Promise<Phase> {
   useProfile.setState({
     phase,
     backend: backend.kind,
+    use: kindOf(backend),
     owner: backend.owner,
     quick,
     guestWaiting: backend.kind === 'cloud' && phase === 'new' && hasGuestProfile(),
@@ -231,8 +294,9 @@ async function afterUnlock(prepare?: () => Promise<void>, ahead?: Promise<Listin
   await prepare?.();
   await refreshAll();
   applyProfileLook();
+  const waiting = await hasUnsaved();
   useSession.getState().unlock();
-  startSync();
+  startSync(waiting);
 }
 
 /** Slots that failed to open on this device: never sealed, never edited. */
@@ -247,15 +311,9 @@ async function loadAll(ahead?: Promise<Listing>) {
     let env: string | null;
     const info = list?.saves.find((x) => x.slot === slot);
     try {
-      env = list
-        ? info
-          ? await b.load(slot)
-          : null
-        : b instanceof CloudBackend
-          ? await b.cached(slot)
-          : await b.load(slot);
+      env = list ? (info ? await b.load(slot) : null) : b.cached ? await b.cached(slot) : await b.load(slot);
     } catch {
-      env = b instanceof CloudBackend ? await b.cached(slot) : null;
+      env = (await b.cached?.(slot)) ?? null;
     }
     if (info) {
       known[slot] = info.updatedAt;
@@ -279,12 +337,12 @@ async function loadAll(ahead?: Promise<Listing>) {
     known.keyring = kr.updatedAt;
     bytes.keyring = kr.bytes;
   }
-  useProfile.setState({ slotBytes: bytes });
+  useProfile.setState({ slotBytes: bytes, ...(list?.slotBytes ? { slotCap: list.slotBytes } : {}) });
 }
 
 export async function createProfile(passphrase: string): Promise<string> {
   // Keep the backend detectProfile() chose: an unverified member is on this device only.
-  if (!backend) ({ backend, binding } = contextFor());
+  if (!backend) ({ backend, binding } = contextFor() ?? guestContext());
   if (await backend.load('keyring')) {
     await detectProfile();
     throw new CryptoError('invalid', 'You already have a profile. Unlock it with your passphrase.');
@@ -300,7 +358,13 @@ export async function createProfile(passphrase: string): Promise<string> {
   keyringJson = r.keyring;
   known.keyring = (await backend.save('keyring', keyringJson)).updatedAt;
   useProfile.setState({ backend: backend.kind, owner: backend.owner, guestWaiting: false });
-  useProfile.setState({ pendingRecovery: r.recoveryCode });
+  await firstUnlock(r.recoveryCode);
+  return r.recoveryCode;
+}
+
+/** Fills in a profile that was just made. Its keys are already in WASM. */
+async function firstUnlock(recoveryCode: string) {
+  useProfile.setState({ pendingRecovery: recoveryCode });
   // Defaults go in after the (empty) slots load, or loading would reset them.
   await afterUnlock(async () => {
     const s = useSettings.getState().settings;
@@ -312,20 +376,59 @@ export async function createProfile(passphrase: string): Promise<string> {
   });
   await flush();
   void unlockAchievement('vault-created');
-  return r.recoveryCode;
 }
 
-/** Guest → account, step 1: unlock the guest profile and keep its documents in WASM. */
-export async function carryGuest(guestPassphrase: string): Promise<void> {
-  const g = new LocalBackend();
-  const kr = await g.load('keyring');
-  if (!kr) throw new CryptoError('invalid', 'no guest profile on this device');
-  await crypto.profileUnlock(kr, 'guest', guestId(), guestPassphrase, deviceId());
-  const saved = backend;
-  backend = g;
-  await loadAll();
-  backend = saved;
-  await crypto.profileCarryOut();
+/** Opens a PacCrypt account's vault. signin.ts has just put its keys in WASM. */
+export async function enterAccount(
+  a: Account,
+  o: { created?: boolean; recoveryCode?: string } = {},
+): Promise<void> {
+  setAccount(a);
+  setUse('account');
+  const b = new ServerBackend(a.id);
+  backend = b;
+  binding = accountBinding(a);
+  known = {};
+  keyringDirty = false;
+  // Also learns the revision, which later device changes to the keyring need.
+  keyringJson = await b.load('keyring');
+  useProfile.setState({
+    backend: b.kind,
+    use: 'account',
+    owner: b.owner,
+    quick: !!(await getQuick(b.owner)),
+    guestWaiting: false,
+  });
+  if (o.created) return firstUnlock(o.recoveryCode!);
+  if (o.recoveryCode) {
+    await forgetQuick(b.owner);
+    useProfile.setState({ quick: false, pendingRecovery: o.recoveryCode });
+  }
+  // Anything carried out of a guest or Patchwork vault comes along.
+  await afterUnlock(async () => void (await crypto.profileTakeCarry()));
+  if (o.recoveryCode) await setField('recoveryConfirmed', false);
+  await flush();
+}
+
+/** Checks that everything on this device is stored and opens again, by reading it back. */
+export async function verifySaved(): Promise<boolean> {
+  await flushAll();
+  if (await hasUnsaved()) return false;
+  for (const slot of DATA_SLOTS) {
+    if (!known[slot]) continue;
+    const json = await backend!.load(slot);
+    if (!json) return false;
+    // Throws when it can't be opened.
+    if (await crypto.profileMerge(slot, json)) await refresh(slot);
+  }
+  return true;
+}
+
+/** Brings in documents that move.ts left in WASM, and saves them. */
+export async function takeCarried() {
+  for (const slot of await crypto.profileTakeCarry()) await refresh(slot as DataSlot);
+  applyProfileLook();
+  scheduleFlush(0);
 }
 
 export async function unlockWithPassphrase(passphrase: string) {
@@ -421,6 +524,7 @@ export function hardLock(reason: string) {
   stopSync();
   blocked.clear();
   unsaved.clear();
+  editing.clear();
   useProfile.setState({
     phase: keyringJson ? 'locked' : useProfile.getState().phase,
     fields: {},
@@ -441,9 +545,11 @@ const WRITES_PER_MIN = 25;
 /** Slots sealed for a save that hasn't been confirmed. Sealing marks a slot clean in WASM, so
  *  without this a failed save would never be retried. */
 const unsaved = new Set<string>();
+/** Edits still on their way into WASM, which doesn't count them as changes yet. */
+const editing = new Set<symbol>();
 
 async function hasUnsaved(): Promise<boolean> {
-  if (keyringDirty || unsaved.size) return true;
+  if (keyringDirty || unsaved.size || editing.size) return true;
   return (await crypto.profileDirty()).some((slot) => !blocked.has(slot));
 }
 
@@ -529,17 +635,22 @@ async function doFlush() {
     // Locked while saving: the documents are gone, so there is nothing to retry.
     if (useProfile.getState().phase !== 'unlocked') return unsaved.clear();
     const err = e instanceof PwError ? e : toPwError(e);
+    if (err.code === 'conflict') {
+      // Another device saved in between: forget what we knew, so the next pass merges its copy.
+      known = {};
+      return scheduleFlush(300 + Math.random() * 700, true);
+    }
     useSync
       .getState()
       .set({ state: 'error', label: err.code === 'too_large' ? 'Save is full' : 'Not saved yet' });
-    if (err.code === 'too_large') toast(describePwError('too_large'), { kind: 'error' });
+    if (err.code === 'too_large') toast(say('too_large'), { kind: 'error' });
     else if (err.code === 'not_verified') toast(describePwError('not_verified'), { kind: 'warn' });
     else {
       // Waiting won't fix these, so say it out loud once instead of only on the sync chip.
       if (['too_many_slots', 'refused', 'invalid', 'not_signed_in'].includes(err.code) && !warnedUnsaved) {
         warnedUnsaved = true;
         toast(
-          `Your last changes are NOT saved. ${describePwError(err.code)} Keep this page open and export a backup in Me.`,
+          `Your last changes are NOT saved. ${say(err.code)} Keep this page open and export a backup in Settings, under Data.`,
           { kind: 'error' },
         );
       }
@@ -557,10 +668,14 @@ export async function mutate<T>(slot: DataSlot, fn: () => Promise<T>): Promise<T
     );
   const { state, label } = useSync.getState();
   showSaving();
-  const r = await fn().catch((e: unknown) => {
-    useSync.getState().set({ state, label });
-    throw e;
-  });
+  const edit = Symbol(slot);
+  editing.add(edit);
+  const r = await fn()
+    .catch((e: unknown) => {
+      useSync.getState().set({ state, label });
+      throw e;
+    })
+    .finally(() => editing.delete(edit));
   scheduleFlush();
   await refresh(slot);
   return r;
@@ -607,13 +722,15 @@ function applyProfileLook() {
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 const onFocus = () => void pull().catch(() => undefined);
 
-function startSync() {
+/** `waiting`: unlocking itself changed something, such as a new profile's defaults. */
+function startSync(waiting: boolean) {
   stopSync();
   if (backend?.kind !== 'cloud') {
     useSync.getState().set({ state: 'local', label: 'This device only' });
     return;
   }
-  useSync.getState().set({ state: 'synced', label: 'Synced', lastSync: now() });
+  if (waiting) scheduleFlush();
+  else useSync.getState().set({ state: 'synced', label: 'Synced', lastSync: now() });
   pollTimer = setInterval(() => void pull().catch(() => undefined), 60_000);
   window.addEventListener('focus', onFocus);
 }
@@ -629,7 +746,15 @@ function stopSync() {
 /** Checks for changes from other devices and merges them (PLAN §5.5). */
 export async function pull(): Promise<boolean> {
   if (!backend || backend.kind !== 'cloud' || useProfile.getState().phase !== 'unlocked') return false;
-  const list = await backend.list();
+  const list = await backend.list().catch(async (e: unknown) => {
+    // Signed out from another device. With nothing waiting to be saved, lock straight away.
+    if (onServer() && toPwError(e).code === 'not_signed_in' && !(await hasUnsaved())) {
+      hardLock('');
+      setAccount(null);
+      toStart('This device was signed out. Sign in again.');
+    }
+    throw e;
+  });
   let changed = false;
   for (const info of list.saves) {
     if (known[info.slot] === info.updatedAt) continue;
@@ -674,23 +799,54 @@ export async function pull(): Promise<boolean> {
 // ---------------------------------------------------------------- security
 
 /** Re-keys everything (PLAN §5): earlier keyrings, codes and devices stop working. */
-async function afterRekey(r: { keyring: string; recoveryCode: string }) {
+async function rekey(make: () => Promise<Rekeyed>) {
+  const b = backend!;
+  if (!b.rekey) {
+    const r = await make();
+    keyringJson = r.keyring;
+    keyringDirty = true;
+    return afterRekey(r.recoveryCode);
+  }
+  // On our server the keyring, the sign-in proof and the other sessions change in one step, or a
+  // failure could leave a password that signs in but doesn't open the vault.
+  await flushAll();
+  if (await hasUnsaved())
+    throw new CryptoError('unavailable', "Your last changes aren't saved yet. Try again in a moment.");
+  const proof = await crypto.accountCurrentAuth();
+  if (!proof) throw new CryptoError('locked', 'Unlock with your master password first, not the PIN.');
+  const r = await make();
+  try {
+    known.keyring = (await b.rekey(proof, r)).updatedAt;
+  } catch (e) {
+    // WASM holds keys the server may not have. Drop them and go by what the server says.
+    const certain = e instanceof ApiError && e.code !== 'unavailable';
+    hardLock(
+      certain
+        ? `Nothing was changed. ${e.message}`
+        : 'The server stopped answering, so the change may not have been saved. Try your new master password first, then the old one.',
+    );
+    await detectProfile();
+    throw e;
+  }
   keyringJson = r.keyring;
-  keyringDirty = true;
+  return afterRekey(r.recoveryCode);
+}
+
+async function afterRekey(recoveryCode: string) {
   await forgetQuick(backend!.owner);
-  useProfile.setState({ quick: false, pendingRecovery: r.recoveryCode });
+  useProfile.setState({ quick: false, pendingRecovery: recoveryCode });
   await setField('recoveryConfirmed', false);
   await refreshStatus();
   await flush();
 }
 
 export async function changePassphrase(next: string) {
-  await afterRekey(await crypto.profileSetPassphrase(next, mem(), now()));
+  await rekey(() => crypto.profileSetPassphrase(next, mem(), now()));
   logActivity('security', 'Passphrase changed and keys renewed');
 }
 
 export async function newRecoveryCode() {
-  await afterRekey(await crypto.profileNewRecovery(now()));
+  await rekey(() => crypto.profileNewRecovery(now()));
   logActivity('security', 'New recovery code; keys renewed');
 }
 
@@ -721,7 +877,7 @@ export async function disableQuickUnlock() {
 
 /** Re-keys everything: every other device, old keyring copy and old code is shut out. */
 export async function revokeOtherDevices() {
-  await afterRekey(await crypto.profileRotate(now()));
+  await rekey(() => crypto.profileRotate(now()));
   logActivity('security', 'Revoked all devices; keys renewed');
 }
 
@@ -762,14 +918,14 @@ export async function deleteAllData() {
     try {
       await b.remove(slot);
     } catch (e) {
-      startSync();
+      startSync(false); // saving now could bring back a section that was just deleted
       const code = toPwError(e).code;
       if (code === 'not_found') continue;
       throw new CryptoError(
         'error',
         slot === 'keyring'
-          ? `Your data was not deleted. ${describePwError(code)}`
-          : `Some of your data couldn't be deleted. ${describePwError(code)} Hold the button again to finish.`,
+          ? `Your data was not deleted. ${say(code)}`
+          : `Some of your data couldn't be deleted. ${say(code)} Hold the button again to finish.`,
       );
     }
   }
@@ -778,6 +934,24 @@ export async function deleteAllData() {
   keyringJson = null;
   hardLock('All PacCrypt data for this account was deleted.');
   await detectProfile();
+}
+
+/** Signs out: saves, locks, ends the session and removes this device's copy. */
+export async function leave(end: () => Promise<unknown>) {
+  await lockNow('');
+  await end();
+  await forgetAccount();
+}
+
+/** Drops this device's keys and encrypted copy, once the session is over. */
+export async function forgetAccount(reason?: string) {
+  const owner = backend?.owner ?? '';
+  hardLock('');
+  await forgetQuick(owner);
+  await idbClear(`cache:${owner}:`);
+  setAccount(null);
+  setUse(null);
+  toStart(reason);
 }
 
 export function profileBinding() {

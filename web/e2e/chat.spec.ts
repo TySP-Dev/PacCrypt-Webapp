@@ -346,6 +346,6 @@ test.describe('Secure Chat Share', () => {
   test('guests see the account gate', async ({ page }) => {
     await openApp(page, '?pw=off');
     await openTab(page, 'share');
-    await expect(page.locator('#chatShare')).toContainText('needs a Patchwork account');
+    await expect(page.locator('#chatShare')).toContainText('needs an account');
   });
 });

@@ -1,0 +1,73 @@
+# Smoke checks only: everything builds, the server starts against a real Postgres, and the app opens.
+# The full suites are run by hand before a release (CLAUDE.md, "Stack and commands").
+name: smoke
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  WASM_PACK_VERSION: 0.15.2
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: paccrypt
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable -t wasm32-unknown-unknown
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Install wasm-pack
+        run: curl -sSfL "https://github.com/rustwasm/wasm-pack/releases/download/v${WASM_PACK_VERSION}/wasm-pack-v${WASM_PACK_VERSION}-x86_64-unknown-linux-musl.tar.gz" | tar -xz --strip-components=1 -C "$HOME/.cargo/bin" "wasm-pack-v${WASM_PACK_VERSION}-x86_64-unknown-linux-musl/wasm-pack"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: smoke-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the server
+        run: cargo build -p paccrypt-server --profile server --locked
+
+      - name: Build the web app
+        run: |
+          npm install -g pnpm@latest
+          cd web
+          pnpm install --frozen-lockfile
+          pnpm wasm
+          pnpm build
+          pnpm guard
+          pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Smoke tests, without a server
+        working-directory: web
+        run: pnpm test:smoke
+
+      - name: Smoke tests, against the real server
+        working-directory: web
+        env:
+          TEST_DATABASE_URL: postgres://postgres:test@postgres:5432/paccrypt
+        run: pnpm test:smoke:server

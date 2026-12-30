@@ -1,0 +1,129 @@
+/* The admin page: the app's cards and colours, with room for tables. */
+.shell.admin {
+  display: block;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+.admin .card + .card,
+.admin [role='tabpanel'] {
+  margin-top: 16px;
+}
+/* Card titles look like the app's (h3 there). */
+.admin .hdr h2 {
+  margin: 0;
+  font-size: 12.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  font-weight: 800;
+}
+.admin h1.sechead {
+  margin: 18px 4px 14px;
+}
+.admin .top .chip {
+  min-width: 0;
+}
+.admin .top .chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin .top .btn {
+  flex: none;
+}
+.admin .tabs {
+  flex-wrap: wrap;
+}
+.admin .tabs button {
+  min-height: 34px;
+}
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.admin .numbers .card {
+  margin: 0;
+}
+@media (max-width: 700px) {
+  .numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+.num {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.num b {
+  font-size: 22px;
+  color: var(--cyan);
+}
+.num.warn b {
+  color: var(--yellow);
+}
+.num span {
+  font-size: 12px;
+  color: var(--dim);
+}
+.reqcard {
+  padding: 12px 14px;
+  margin-top: 10px;
+}
+.reqcard h3 {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text);
+}
+.reqcard p {
+  overflow-wrap: anywhere;
+}
+ul.plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tablewrap {
+  overflow-x: auto;
+  position: relative; /* or its hidden labels stick out of the page */
+}
+.admin table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.admin th,
+.admin td {
+  padding: 9px 10px;
+  text-align: left;
+  border-top: 1px dashed var(--line);
+  vertical-align: middle;
+}
+.admin thead th {
+  border-top: 0;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.setgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+  margin: 12px 0;
+}
+.setfield {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+.setfield .tiny {
+  margin-top: 4px;
+}
+.savebar {
+  margin: 16px 0 40px;
+}

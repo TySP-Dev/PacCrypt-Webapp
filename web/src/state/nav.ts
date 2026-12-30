@@ -1,13 +1,14 @@
 import { create } from 'zustand';
 
 export const TABS = ['home', 'vault', 'share', 'tools', 'me'] as const;
-export type Tab = (typeof TABS)[number];
+/** The dock's tabs, and the settings page, which opens from the header and from Me. */
+export type Tab = (typeof TABS)[number] | 'settings';
 
 interface NavState {
   tab: Tab;
   /** Element id to scroll to after the tab renders (e.g. "t-pass"). */
   focus: string | null;
-  /** Sub-pane inside a tab (vault: codes/logins/wifi/notes/keys). */
+  /** Sub-pane inside a tab (vault: codes/logins/wifi/notes/keys; settings: its sections). */
   pane: string | null;
   go(tab: Tab, focus?: string | null, pane?: string | null): void;
   consumeFocus(): string | null;

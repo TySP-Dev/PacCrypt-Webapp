@@ -1,0 +1,8 @@
+# HTTPS certificates are fetched and renewed by Caddy itself.
+{$PACCRYPT_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy paccrypt:8080 {
+		# Replaces anything the visitor sent, so rate limits see the real address.
+		header_up X-Forwarded-For {remote_host}
+	}
+}

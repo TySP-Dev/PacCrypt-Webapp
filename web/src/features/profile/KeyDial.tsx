@@ -1,6 +1,8 @@
 import { Fragment } from 'react';
 import { Pix } from '../../components/Pix';
 import type { IconName } from '../../components/Pix';
+import { useWord } from '../../account/LockFlow';
+import { useProfile } from '../../account/profile';
 
 type Node = [name: string, icon: IconName, color: string];
 
@@ -30,13 +32,15 @@ function Step({ name, icon, color, note }: { name: string; icon: IconName; color
 
 /** How the profile is locked: two secrets make the master key, which opens the data key, which opens each section. */
 export function KeyDial({ sections }: { sections: { name: string; icon: IconName }[] }) {
+  const word = useWord();
+  const account = useProfile((s) => s.use === 'account');
   return (
     <>
       <div
         className="orbit"
         data-rui="OrbitRings"
         role="img"
-        aria-label={`Key hierarchy: the account key and passphrase make the master key, which locks the data key, which locks each section: ${sections.map((s) => s.name).join(', ')}`}
+        aria-label={`Key hierarchy: the account key and ${word} make the master key, which locks the data key, which locks each section: ${sections.map((s) => s.name).join(', ')}`}
       >
         <div className="oring r2">
           {sections.map((s, i) => (
@@ -67,9 +71,19 @@ export function KeyDial({ sections }: { sections: { name: string; icon: IconName
       </div>
       <div className="keymap">
         <div className="kgroup">
-          <Step name="Account key" icon="me" color="var(--yellow)" note="private save" />
+          <Step
+            name="Account key"
+            icon="me"
+            color="var(--yellow)"
+            note={account ? 'in your account' : 'private save'}
+          />
           <em>+</em>
-          <Step name="Passphrase" icon="digits" color="var(--magenta)" note="only you" />
+          <Step
+            name={word[0]!.toUpperCase() + word.slice(1)}
+            icon="digits"
+            color="var(--magenta)"
+            note="only you"
+          />
         </div>
         <em className="kdown">
           <Pix id="right" />

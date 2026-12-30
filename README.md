@@ -7,17 +7,17 @@
 Encrypt anything. Keep your codes, logins, Wi-Fi and notes in a vault only you can open.<br>
 Share secrets that stay locked until **you** say so. Then go raid a vault in **Bit Heist**.
 
-<img src="art/icons/stick.svg" width="24" alt=""> **[Play it on Patchwork](https://patchworklabs.app/games/paccrypt)** · [Releases](https://git.tysstech.com/Patchwork_Labs/PacCrypt-Webapp/releases) · [Security](SECURITY.md) · [Build it](#develop)
+<img src="art/icons/stick.svg" width="24" alt=""> **[Run your own](#run-your-own)** · [API](docs/api/openapi.yaml) · [Security](SECURITY.md) · [Build it](#develop)
 
 </div>
 
 > [!TIP]
-> Keep your recovery code and a backup file somewhere safe: nobody can reset your passphrase for you. What changed in each version is on the [releases page](https://git.tysstech.com/Patchwork_Labs/PacCrypt-Webapp/releases).
+> Keep your recovery code and a backup file somewhere safe: nobody can reset your master password for you, not even an admin.
 
 ## <img src="art/icons/lock.svg" width="24" alt=""> Why you'll want it
 
-- **It opens for you and nobody else.** Everything is encrypted on your device before it's saved. Patchwork only stores scrambled data.
-- **It follows you.** Your vault syncs to every device you sign in on.
+- **It opens for you and nobody else.** Everything is encrypted on your device before it's saved. The server only stores scrambled data.
+- **It follows you.** Your vault syncs to every device you sign in on, with a PacCrypt account, a Patchwork account, or both linked together.
 - **It locks fast.** Auto-lock, an optional PIN, and a panic lock: press Esc three times.
 - **It doesn't look like a spreadsheet.** Neon, pixels, 11 achievements and an arcade game.
 
@@ -55,7 +55,7 @@ Just need a sign-in code once? Paste the secret into **Quick 2FA code**. It's ne
 
 ### Share it, and keep the last key
 
-**PacShare** sends files or a message to anyone, with no account needed to open it. It takes two passwords and a **release code** that only you hold. Changed your mind before handing the code out? Revoke it, and the share stays shut.
+**PacShare** sends files or a message to anyone, with no account needed to open it. The encrypted file gets a short link, which you can also send by email. It takes two passwords and a **release code** that only you hold. Changed your mind before handing the code out? Revoke it, and the share stays shut.
 
 Everything about a share is behind one **Settings** button. When it's ready, you see what to send, in order: the link or QR code, the passwords, then the release code. Generated passwords are saved in your vault while the share lasts, and deleted when it expires or you revoke it.
 
@@ -75,7 +75,7 @@ A **2FA code** is shared for as long as you choose, from a few minutes to a few 
 
 ### Chat that only two people can read
 
-**Secure Chat Share** puts end-to-end encrypted messages and files inside Patchwork chat. Compare safety numbers with your friend once, and PacCrypt warns you if their key ever changes. Big files go as a live transfer, with accept, deny and progress right in the conversation.
+**Secure Chat Share** sends end-to-end encrypted messages and files to your friends: between PacCrypt accounts, or inside Patchwork chat. Compare safety numbers with your friend once, and PacCrypt warns you if their key ever changes. Big files go as a live transfer, with accept, deny and progress right in the conversation.
 
 Your normal Patchwork messages show up too, clearly marked **Not encrypted**. Whatever you send from PacCrypt is always encrypted.
 
@@ -132,15 +132,16 @@ Psst: try poking the skull. Five times.
 | **Secure Chat Share** | Encrypted messages, small files in chat, live transfers for big ones, and `.pacmsg` packages for later |
 | **Passwords** | A generator with a strength estimate and synced settings, in Tools, in the login and Wi-Fi forms and in a share's password boxes |
 | **Quick 2FA code** | A code from a pasted secret or `otpauth://` link, without saving it |
-| **Safety net** | A recovery code, encrypted backups and device management |
+| **Your account** | Two-factor sign-in, a list of sessions, a recovery code, encrypted backups and device management |
+| **For other services** | An API with keys that an admin approves, and an on-device library for official apps |
 | **For everyone** | Phone and desktop, full keyboard control, screen reader support, reduced motion |
 
 ## <img src="art/icons/shield.svg" width="24" alt=""> How it stays private
 
 - Encryption runs in a **Rust core compiled to WebAssembly**, inside your browser. Keys and passphrases stay in there.
-- Opening your profile takes your passphrase and a random key from your private Patchwork saves.
-- PacCrypt has no server of its own, no ads and no analytics. It only talks to its own files and Patchwork.
-- **Nobody can reset your passphrase.** If you lose both it and your recovery code, your vault is gone. Save the code.
+- The server gets proofs of your master password, never the password or a key. It has no ads and no analytics, and Patchwork's code loads only if you choose Patchwork.
+- The exception is the encrypt and decrypt **API** for other services: there the server works on the text in memory, and keeps nothing.
+- **Nobody can reset your master password.** If you lose both it and your recovery code, your vault is gone. Save the code.
 
 PacCrypt hasn't had an independent security audit. The details, including known limits, are in [SECURITY.md](SECURITY.md), and the full design is in [PLAN.md](PLAN.md).
 
@@ -151,27 +152,67 @@ PacCrypt hasn't had an independent security audit. The details, including known 
 [![Main repo](https://img.shields.io/badge/Main%20Repo-git.tysstech.com-blue?logo=gitea)](https://git.tysstech.com/Patchwork_Labs/PacCrypt-Webapp)
 [![Mirror](https://img.shields.io/badge/Mirror%20Repo-github.com-blue?logo=github)](https://github.com/TySP-Dev/PacCrypt-Webapp)
 
-PacCrypt is a React front end over the Rust core, hosted entirely by Patchwork, which provides accounts, saves, chat, leaderboards and achievements. Notes for Patchwork reviewers are in [REVIEWER-NOTES.md](REVIEWER-NOTES.md).
+PacCrypt is a React front end over a Rust core, with a Rust and PostgreSQL server. [Patchwork Labs](https://patchworklabs.app) accounts, scores and achievements are optional. Notes for Patchwork reviewers are in [REVIEWER-NOTES.md](REVIEWER-NOTES.md).
+
+## Run your own
+
+You need a server with Docker, and a domain that points to it.
+
+```bash
+cp .env.example .env                    # fill in the domain and the two secrets, as described there
+docker compose up -d --build            # the site, its database, and HTTPS through Caddy
+```
+
+Create an account on your site, turn on two-factor sign-in in **Settings → Account**, and make yourself an admin:
+
+```bash
+docker compose exec paccrypt paccrypt-server admin grant <username>
+```
+
+The admin page is at `/admin`. There you set limits, sign-ups and SMTP, approve API keys, and list official apps.
+
+**Back up** the `db` and `shares` volumes, and keep `PACCRYPT_SECRET` somewhere else. Without that secret nobody can sign in.
+
+To support Patchwork accounts, open your app in Patchwork's Dev Login, choose **Use outside the launcher**, add your site's address and turn on native apps. `pnpm sdk-bundle` packs the boards and achievements to upload there.
+
+## Use the API
+
+Ask for a key under **Settings → API keys**. Once an admin approves it, collect it there.
+
+```bash
+curl https://<your site>/api/v1/encrypt/text \
+  -H "Authorization: Bearer $PACCRYPT_KEY" -H "Content-Type: application/json" \
+  -d '{"text": "hello", "password": "a long password"}'
+```
+
+Everything else is in [openapi.yaml](docs/api/openapi.yaml). A browser extension, a phone app or an integration should use [packages/client](packages/client/src/index.ts) instead, which encrypts on the device.
 
 ## Develop
 
 You need Rust stable with the `wasm32-unknown-unknown` target (`rust-toolchain.toml` pins it), `wasm-pack`, Node 22+ and pnpm.
 
 ```bash
-cargo test --workspace --release        # crypto core, including fixed test vectors
+cargo test -p paccrypt-core -p paccrypt-wasm --release   # crypto core, including fixed test vectors
 cd web
 pnpm install
 pnpm wasm                               # builds the Rust core into web/src/crypto/pkg
-pnpm dev                                # http://localhost:5173/?pw=framed
+pnpm dev                                # http://localhost:5173
 ```
 
-The dev server serves a **mock of the Patchwork SDK**, so the app works without Patchwork. You can change its mode with the query string:
+For accounts, also start the server. It needs a database, such as the test one below:
 
-- `?pw=framed`: signed in. This is the default.
-- `?pw=off`: not framed, so the app runs as a local guest.
-- `?pw=signedout`
-- `?pw=direct`: direct play, signed in.
-- `?pw=direct-signedout`: PacShare pickup.
+```bash
+docker run -d --rm --name paccrypt-test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD=test -e POSTGRES_DB=paccrypt postgres:18-alpine
+export DATABASE_URL=postgres://postgres:test@127.0.0.1:55432/paccrypt PACCRYPT_ORIGIN=http://localhost:5173
+export PACCRYPT_SECRET=$(cargo run -q -p paccrypt-server -- secret)
+cargo run -p paccrypt-server            # port 8080; `pnpm dev` passes /api on to it
+```
+
+Without the server, PacCrypt works as a guest or with the dev server's **mock of the Patchwork SDK**, whose player you can change with the query string:
+
+- nothing, or `?pw=framed`: signed in to Patchwork once you choose it
+- `?pw=signedout`: Patchwork asks you to connect first
+- `?pw=off`: Patchwork can't be reached
 
 To try chat between two players, open two tabs with `?as=pixelfox` and `?as=ghostbyte`.
 
@@ -179,18 +220,23 @@ Checks:
 
 ```bash
 pnpm lint && pnpm format:check && pnpm typecheck && pnpm test
-pnpm build && pnpm guard && pnpm zip    # dist/ → guards → ../web.zip for Patchwork
-pnpm e2e                                # Playwright, phone and desktop, including accessibility
+pnpm build && pnpm guard
+pnpm e2e                                # Playwright without a server, phone and desktop
+cargo test -p paccrypt-server           # with the test database running
+pnpm client && cargo build -p paccrypt-server --profile server && pnpm e2e:server
 ```
 
-The Gitea workflow `.gitea/workflows/build-web-zip.yml` runs the same steps, then publishes a release with `web.zip` and a dev log. The version comes from `web/package.json` (keep `Cargo.toml` the same). Raise it to make a new release, or add `-beta` for a test build.
+The Gitea workflow `.gitea/workflows/smoke.yml` runs only the smoke tests. Run the rest before a release. The version is in `web/package.json`, `packages/client/package.json`, `Cargo.toml` and `Cargo.lock`.
 
 ## Repository layout
 
 ```
 crates/paccrypt-core/   Rust crypto: text and file formats, profile and keyring, TOTP, Wi-Fi codes, PacShare, chat envelopes, shared vault entries
 crates/paccrypt-wasm/   wasm-bindgen bindings; secrets stay behind handles
-web/                    React app, Patchwork wrapper, dev SDK mock, Playwright tests, patchwork.json
+crates/paccrypt-server/ the server: accounts, encrypted storage, shares, chat, API, admin
+packages/client/        on-device library for official apps
+docs/api/               the API contract
+web/                    React app, admin page, Patchwork wrapper, dev SDK mock, tests, patchwork.json
 art/                    the cover, badges and screenshots, with the scripts that draw them
 mockups/                mock 7, Arcade Pocket: the visual spec
 PatchworkDOCS/          Patchwork SDK reference

@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["crates/paccrypt-core", "crates/paccrypt-wasm"]
+members = ["crates/paccrypt-core", "crates/paccrypt-wasm", "crates/paccrypt-server"]
 
 [workspace.package]
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
 publish = false
 rust-version = "1.80"
@@ -30,6 +30,15 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.digest]
 opt-level = 3
+
+# The server must survive a panic in one request, so it can't use `panic = "abort"`.
+# Build it with `cargo build --profile server -p paccrypt-server`.
+[profile.server]
+inherits = "release"
+panic = "unwind"
+opt-level = 3
+lto = "thin"
+codegen-units = 16
 
 # Argon2id and PBKDF2 at 200k are painfully slow unoptimised; keep tests usable.
 [profile.dev.package."*"]

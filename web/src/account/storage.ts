@@ -1,9 +1,10 @@
 /**
- * Where encrypted slots live. Members: Patchwork cloud saves, with an IndexedDB copy of the
- * ciphertext for offline use. Guests: this browser's localStorage. Either way only envelopes
- * (ciphertext) and the keyring are stored, never plaintext.
+ * Where encrypted slots live. PacCrypt accounts: our server. Patchwork-only players: Patchwork
+ * cloud saves. Both keep an IndexedDB copy of the ciphertext for offline use. Guests: this
+ * browser's localStorage. Everywhere, only envelopes (ciphertext) and the keyring are stored.
  */
-import { pw } from '../patchwork/pw';
+import { pw, PwError, toPwError } from '../patchwork/pw';
+import { api } from '../net/api';
 import { idb } from './idb';
 
 export interface SlotInfo {
@@ -20,6 +21,12 @@ export interface Backend {
   load(slot: string): Promise<string | null>;
   save(slot: string, json: string): Promise<SlotInfo>;
   remove(slot: string): Promise<void>;
+  /** The offline copy, where there is one. */
+  cached?(slot: string): Promise<string | null>;
+  /** What to call it in messages. */
+  service: string;
+  /** Replaces the keys and the sign-in proof in one step. Only on PacCrypt's server. */
+  rekey?(proof: string, k: { keyring: string; authKey: string; recoveryAuth: string }): Promise<SlotInfo>;
 }
 
 type Envelope = Record<string, unknown>;
@@ -41,6 +48,7 @@ const codeOf = (e: unknown) => (e as { code?: string }).code;
  */
 export class CloudBackend implements Backend {
   kind = 'cloud' as const;
+  service = 'Patchwork';
   private limits = { slots: 0, slotBytes: 0 };
   /** Every real slot except the keyring, as last seen. */
   private docs = new Map<string, { updatedAt: string; doc: Doc }>();
@@ -179,9 +187,100 @@ export class CloudBackend implements Backend {
   async remove(slot: string) {
     await pw((s) => s.saves.delete(slot));
     this.docs.delete(slot);
+    await this.unpack(slot);
     await idb.del(`cache:${this.owner}:${slot}`).catch(() => undefined);
   }
   /** Offline copy, used when Patchwork can't be reached. */
+  cached(slot: string) {
+    return idb.get<string>(`cache:${this.owner}:${slot}`).then((v) => v ?? null);
+  }
+}
+
+/** Like `api`, with the error type the sync already handles. */
+const call = <T>(method: string, path: string, body?: unknown) =>
+  api<T>(method, path, body, 30_000).catch((e: unknown) => {
+    throw toPwError(e);
+  });
+
+/**
+ * A PacCrypt account's vault. Each save names the revision it was made from, so the server refuses
+ * one that would overwrite a change this device hasn't seen (`conflict`); the sync then merges it.
+ */
+export class ServerBackend implements Backend {
+  kind = 'cloud' as const;
+  service = 'The PacCrypt server';
+  /** The revision of each section this device last loaded or wrote. */
+  private revs = new Map<string, number>();
+  owner: string;
+  constructor(accountId: string) {
+    this.owner = `pc:${accountId}`;
+  }
+
+  private keep(slot: string, json: string) {
+    void idb.set(`cache:${this.owner}:${slot}`, json).catch(() => undefined);
+  }
+
+  async list() {
+    const r = await call<{ slots: { slot: string; rev: number; bytes: number }[]; slotBytes: number }>(
+      'GET',
+      '/vault',
+    );
+    // The revision is what tells versions apart, so it takes the place of the time.
+    const saves = r.slots.map((s) => ({ slot: s.slot, updatedAt: `r${s.rev}`, bytes: s.bytes }));
+    return { saves, slots: 20, slotBytes: r.slotBytes };
+  }
+
+  async load(slot: string) {
+    try {
+      const r = await call<{ rev: number; data: string }>('GET', `/vault/${slot}`);
+      this.revs.set(slot, r.rev);
+      this.keep(slot, r.data);
+      return r.data;
+    } catch (e) {
+      if (e instanceof PwError && e.code === 'not_found') {
+        this.revs.delete(slot);
+        return null;
+      }
+      throw e;
+    }
+  }
+
+  async save(slot: string, json: string) {
+    const r = await call<{ rev: number; bytes: number }>('PUT', `/vault/${slot}`, {
+      baseRev: this.revs.get(slot) ?? 0,
+      data: json,
+    });
+    return this.wrote(slot, json, r.rev);
+  }
+
+  private wrote(slot: string, json: string, rev: number): SlotInfo {
+    this.revs.set(slot, rev);
+    this.keep(slot, json);
+    return { slot, updatedAt: `r${rev}`, bytes: json.length };
+  }
+
+  async rekey(proof: string, k: { keyring: string; authKey: string; recoveryAuth: string }) {
+    const { keyring, authKey, recoveryAuth } = k;
+    const r = await call<{ rev: number }>('POST', '/account/rekey', {
+      proof,
+      keyring,
+      authKey,
+      recoveryAuth,
+    });
+    return this.wrote('keyring', keyring, r.rev);
+  }
+
+  /** After sign-up or recovery the server already holds this keyring. */
+  adopt(json: string, rev: number) {
+    return this.wrote('keyring', json, rev);
+  }
+
+  async remove(slot: string) {
+    await call('DELETE', `/vault/${slot}`);
+    this.revs.delete(slot);
+    await idb.del(`cache:${this.owner}:${slot}`).catch(() => undefined);
+  }
+
   cached(slot: string) {
     return idb.get<string>(`cache:${this.owner}:${slot}`).then((v) => v ?? null);
   }
@@ -191,6 +290,7 @@ const LS = 'paccrypt:guest:';
 
 export class LocalBackend implements Backend {
   kind = 'local' as const;
+  service = 'this browser';
   owner = 'guest';
   async list() {
     const saves: SlotInfo[] = [];

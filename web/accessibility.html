@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" type="image/svg+xml" href="./src/logo.svg" />
+    <title>Accessibility · PacCrypt</title>
+    <link rel="stylesheet" href="./src/theme/arcade.css" />
+    <link rel="stylesheet" href="./src/theme/app.css" />
+    <link rel="stylesheet" href="./src/pages/page.css" />
+  </head>
+  <body>
+    <div class="bgfx" aria-hidden="true"></div>
+    <div class="shell pickuppage">
+      <header class="top">
+        <a class="brandlink" href="./"><img src="./src/logo.svg" alt="" width="32" height="32" /> PacCrypt</a>
+      </header>
+      <main class="glass card y">
+        <h1 class="pagetitle">Accessibility</h1>
+        <p>
+          We want everyone to be able to use PacCrypt. We build it to meet the
+          <b>Web Content Accessibility Guidelines (WCAG) 2.2, level AA</b>.
+        </p>
+        <h2>What you can expect</h2>
+        <ul>
+          <li>Everything works with a keyboard alone, and the focused control is always outlined.</li>
+          <li>Screen readers get a name for every control and hear results and errors as they happen.</li>
+          <li>Text and controls keep enough contrast, and nothing is shown by color alone.</li>
+          <li>Pages work at 200% zoom and on screens 320 pixels wide.</li>
+          <li>Animations stop when your device asks for reduced motion, or in Settings, under General.</li>
+          <li>PacCrypt warns you before it locks and lets you stay unlocked.</li>
+          <li>Buttons you press and hold can also be pressed twice.</li>
+        </ul>
+        <h2>What isn't there yet</h2>
+        <ul>
+          <li>
+            The arcade game, Bit Heist, is a fast visual game. It can be played with a keyboard but not with a
+            screen reader. Nothing else in PacCrypt depends on it.
+          </li>
+          <li>QR codes are pictures. The link or secret they hold is always written next to them.</li>
+          <li>Patchwork Labs' own windows, such as its sign-in card, are made by Patchwork Labs.</li>
+        </ul>
+        <h2>Tell us about a problem</h2>
+        <p id="contact">
+          If something doesn't work for you, tell whoever runs this site. Say which page it was, what you
+          tried and what you use, such as your browser and screen reader.
+        </p>
+        <a class="btn sm" href="./">Back to PacCrypt</a>
+      </main>
+    </div>
+    <script type="module" src="./src/pages/accessibility.ts"></script>
+  </body>
+</html>

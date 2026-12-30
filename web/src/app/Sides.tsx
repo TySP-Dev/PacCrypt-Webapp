@@ -4,9 +4,11 @@ import { deviceId, deviceName } from '../account/device';
 import { totpItems } from '../features/vault/codes';
 import { MAX_QUICK, starred } from '../features/vault/favourites';
 import { CodeRow } from '../features/vault/Authenticator';
+import { nameOf } from '../features/share/chat/networks';
 import { presenceText, useChat } from '../features/share/chat/service';
 import { statusOf, useShares } from '../features/share/active';
-import { isMember, usePlatform } from '../patchwork/store';
+import { initials as initialsOf } from '../features/share/chat/FriendPick';
+import { useMe } from '../account/who';
 import { useNav } from '../state/nav';
 import { ago, fmtBytes } from './download';
 import { useSync } from '../state/sync';
@@ -127,9 +129,9 @@ function Contacts() {
           return (
             <Row
               key={c.id}
-              initials={String(c.username).slice(0, 2).toUpperCase()}
+              initials={initialsOf(nameOf(String(c.username)))}
               color="var(--cyan)"
-              title={`@${String(c.username)}`}
+              title={`@${nameOf(String(c.username))}`}
               sub={`${c.pending ? 'Key changed, check it' : c.verified ? 'Verified' : 'Not verified yet'}${at ? ` · ${at}` : ''}`}
               onClick={() => go('share', 'chatShare')}
             />
@@ -223,8 +225,8 @@ export function LeftSide() {
 }
 
 function ProfileCard() {
-  const platform = usePlatform();
-  const member = isMember(platform);
+  const me = useMe();
+  const member = me.kind !== 'guest';
   const nick = useProfile((s) => s.fields.nickname);
   const sync = useSync();
   const wide = useWide();
@@ -242,14 +244,13 @@ function ProfileCard() {
       </button>
       <Avatar size="lg" className="center" />
       <h3 className="nick" style={{ color: 'var(--yellow)', letterSpacing: '.08em', marginTop: 10 }}>
-        {(typeof nick === 'string' && nick) ||
-          (member ? (platform.player.displayName ?? platform.player.username) : 'Guest')}
+        {(typeof nick === 'string' && nick) || me.name}
       </h3>
       <div className="small dim who" style={{ marginTop: 4 }}>
         {member ? (
           <>
-            <span>@{platform.player.username}</span>
-            <span>Member since {platform.player.memberSince}</span>
+            <span>@{me.username}</span>
+            <span>Member since {me.since}</span>
           </>
         ) : (
           'Not signed in'
@@ -308,7 +309,7 @@ function Protection() {
           color={s.done ? 'var(--green)' : 'var(--orange)'}
           title={s.title}
           sub={s.done ? s.yes : s.no}
-          onClick={() => go('me', s.to)}
+          onClick={() => go('settings', s.to, s.to === 'backupCard' ? 'data' : 'security')}
         />
       ))}
     </div>
@@ -343,6 +344,7 @@ function Shares() {
 
 function SavedOn() {
   const cloud = useProfile((s) => s.backend === 'cloud');
+  const use = useProfile((s) => s.use);
   const devices = useProfile((s) => s.devices);
   const bytes = useProfile((s) => s.slotBytes);
   const total = Object.values(bytes).reduce((a, b) => a + b, 0);
@@ -351,7 +353,9 @@ function SavedOn() {
     <div className="glass card">
       <div className="hdr">
         <h3>Saved to</h3>
-        <span className={`pill ${cloud ? 'ok' : 'warn'}`}>{cloud ? 'Patchwork' : 'this browser'}</span>
+        <span className={`pill ${cloud ? 'ok' : 'warn'}`}>
+          {!cloud ? 'this browser' : use === 'account' ? 'PacCrypt' : 'Patchwork'}
+        </span>
       </div>
       <Row icon="laptop" color="var(--cyan)" title={deviceName()} sub="this device · now" />
       {others.slice(0, 2).map((d) => (

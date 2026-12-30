@@ -1,0 +1,29 @@
+[package]
+name = "paccrypt-server"
+description = "PacCrypt's own server: accounts, encrypted vault storage, PacShare hosting, the API and the admin page"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+paccrypt-core.workspace = true
+axum = { version = "0.8", features = ["ws", "multipart"] }
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["io"] }
+futures-util = "0.3"
+tower-http = { version = "0.7", features = ["fs", "set-header"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "migrate", "macros", "json", "chrono"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "ring", "webpki-roots", "hostname"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hmac = "0.12"
+zeroize = { version = "1", features = ["serde"] }
+url = "2"
+
+[dev-dependencies]
+futures-util = "0.3"
+tokio-tungstenite = "0.28"
+reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "cookies", "rustls"] }

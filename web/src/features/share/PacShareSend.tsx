@@ -7,7 +7,10 @@ import { logActivity, mutate, putItem, reveal, useProfile, type Item } from '../
 import { copyText } from '../../app/clipboard';
 import { fmtBytes, saveBlob } from '../../app/download';
 import { unlock as unlockAchievement } from '../../app/rewards';
-import { isMember, usePlatform } from '../../patchwork/store';
+import { useMe } from '../../account/who';
+import { useAccount } from '../../account/native';
+import { canHost, upload, type Hosted } from './hosted';
+import { toast } from '../../state/toasts';
 import { useSettings } from '../../state/settings';
 import { GeneratorOptions } from '../passwords/GeneratorOptions';
 import { PasswordField, usePasswordField } from '../passwords/PasswordField';
@@ -17,7 +20,7 @@ import { revokeShare } from './ended';
 import { isExpired, statusOf, useShares } from './active';
 import { attach, codeOnly, minutesText, useAttached, useCodeRelease, type Attached } from './attached';
 import { fmtExpiry, shareBase } from './fragment';
-import { EXPIRIES, setShareOptions, useShareOptions } from './options';
+import { DOWNLOADS, EXPIRIES, setShareOptions, useShareOptions } from './options';
 import { ShareReady, untilText, type MadeShare } from './ShareReady';
 import { FileDrop } from '../../components/FileDrop';
 import { FileRow } from '../../components/FileRow';
@@ -37,6 +40,8 @@ function PacShareSettings({ entry, onGenerator }: { entry: Attached | null; onGe
   const [codeRelease, setCodeRelease] = useCodeRelease();
   const timed = codeOnly(entry);
   const release = timed ? codeRelease : o.release;
+  const account = useMe().kind === 'account';
+  const maxHours = useAccount((s) => s.config?.share.maxHours);
   return (
     <div className="sub settings" id="psSettings">
       {!entry && (
@@ -58,6 +63,54 @@ function PacShareSettings({ entry, onGenerator }: { entry: Attached | null; onGe
                 onClick={() => setShareOptions({ kind: k })}
               >
                 {k === 'file' ? 'File' : 'Text'}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {account && (
+        <div className="set">
+          <span className="e">
+            <Pix id="link" size={24} />
+          </span>
+          <div className="grow">
+            <b>Keep it on PacCrypt&apos;s server</b>
+            <span>
+              Encrypted on this device first. Gives a short link for any size
+              {maxHours ? `, for up to ${Math.round(maxHours / 24)} days` : ''}
+            </span>
+          </div>
+          <label className="sw">
+            <input
+              type="checkbox"
+              id="psHost"
+              checked={o.host}
+              onChange={(e) => setShareOptions({ host: e.target.checked })}
+              aria-label="Keep the share on PacCrypt's server"
+            />
+            <span />
+          </label>
+        </div>
+      )}
+      {account && o.host && (
+        <div className="set">
+          <span className="e">
+            <Pix id="down" size={24} />
+          </span>
+          <div className="grow">
+            <b>Downloads</b>
+            <span>The link stops working after this many</span>
+          </div>
+          <div className="seg" role="radiogroup" aria-label="Downloads">
+            {DOWNLOADS.map((n) => (
+              <button
+                key={n}
+                role="radio"
+                aria-checked={o.downloads === n}
+                className={o.downloads === n ? 'on' : ''}
+                onClick={() => setShareOptions({ downloads: n })}
+              >
+                {n || 'any'}
               </button>
             ))}
           </div>
@@ -183,15 +236,14 @@ function PacShareSettings({ entry, onGenerator }: { entry: Attached | null; onGe
 
 /** `header` draws the card's header with the Settings button in it. */
 export function PacShareSend({ header }: { header: (settings?: ReactNode) => ReactNode }) {
-  const platform = usePlatform();
-  const member = isMember(platform);
+  const me = useMe();
   const nick = useProfile((s) => s.fields.nickname);
   const mib = useSettings((s) => s.settings.argon2MemoryMiB);
   const o = useShareOptions();
   const entry = useAttached((s) => s.entry);
   const [codeRelease] = useCodeRelease();
   const [files, setFiles] = useState<File[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | false>(false);
   const [err, setErr] = useState<string | null>(null);
   const [made, setMade] = useState<MadeShare | null>(null);
   const text = useRef<HTMLTextAreaElement | null>(null);
@@ -230,7 +282,7 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
       { label: 'Pickup password', pw: pickup, made: p1.generated },
       { label: 'Encryption password', pw: enc, made: p2.generated },
     ].filter((k) => k.made);
-    setBusy(true);
+    setBusy('Encrypting…');
     try {
       const now = Date.now();
       const minutes = entry?.minutes ?? 0;
@@ -248,9 +300,7 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
         name: entry ? '' : name,
         mime: entry ? '' : kind === 'text' ? 'text/plain' : (one?.type ?? ''),
         note: note.current?.value ?? '',
-        sender:
-          (typeof nick === 'string' && nick) ||
-          (member ? (platform.player.displayName ?? platform.player.username ?? '') : 'A PacCrypt user'),
+        sender: (typeof nick === 'string' && nick) || (me.kind === 'guest' ? 'A PacCrypt user' : me.name),
         label: label.current?.value || (!entry && kind === 'text' ? 'Message' : name),
         pickupPassword: pickup,
         encryptionPassword: enc,
@@ -271,9 +321,24 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
               now,
             ),
       );
-      const link = r.fragment ? `${shareBase()}#${r.fragment}` : '';
+      let hosted: Hosted | null = null;
+      if (o.host && canHost()) {
+        setBusy('Uploading…');
+        try {
+          hosted = await upload(r.blob, expires, o.downloads);
+          const it = useProfile.getState().items.vault.find((i) => i.id === r.itemId);
+          if (it)
+            await putItem('vault', { ...it, delivery: 'link', hosted: hosted.id }).catch(() => undefined);
+        } catch (e) {
+          // The share itself is fine: it goes out the way it does without a server.
+          toast(`It isn't on the server: ${describeError(e)} Send it as shown here instead.`, {
+            kind: 'warn',
+          });
+        }
+      }
+      const link = hosted?.url ?? (r.fragment ? `${shareBase()}#${r.fragment}` : '');
       const qr = link && link.length < 1500 ? await crypto.qrMatrix(link) : null;
-      if (!r.fragment) saveBlob(r.blob, `${r.shareId}.pacshare`);
+      if (!link) saveBlob(r.blob, `${r.shareId}.pacshare`);
       p1.take();
       p2.take();
       setFiles([]);
@@ -284,6 +349,7 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
         link,
         qr,
         release,
+        hosted,
         until: untilText(expires, codeOnly(entry)),
         codeUntil: entry?.codeId ? untilText(now + minutes * 60_000, true) : null,
         kept,
@@ -387,7 +453,7 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
               title={files.length ? 'Add more files' : 'Drop files or choose them'}
               hint="Up to 256 MB in all"
               slim={files.length > 0}
-              disabled={busy}
+              disabled={!!busy}
               onFiles={(more) => {
                 const r = addFiles(files, more);
                 setFiles(r.files);
@@ -432,9 +498,9 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
             maxLength={500}
           />
         </div>
-        {!member && release && (
+        {me.kind === 'guest' && release && (
           <p className="tiny warntext">
-            Guest mode: release codes are kept in this browser only. Sign in to keep them in your cloud saves.
+            Guest mode: release codes are kept in this browser only. Create an account to keep them safe.
           </p>
         )}
         <div className="row wrap">
@@ -442,10 +508,10 @@ export function PacShareSend({ header }: { header: (settings?: ReactNode) => Rea
             className="btn rainbow shiny"
             id="psBuild"
             data-rui="RainbowShineButton"
-            disabled={busy}
+            disabled={!!busy}
             onClick={() => void build()}
           >
-            {!busy && <Pix id="share" />} {busy ? 'Encrypting…' : 'Create share'}
+            {!busy && <Pix id="share" />} {busy || 'Create share'}
           </button>
         </div>
         {err && (
@@ -533,12 +599,12 @@ function ShareRow({ it, now }: { it: Item; now: number }) {
               Mark released
             </button>
           )}
-          {it.release && status === 'waiting' ? (
+          {(it.release && status === 'waiting') || it.hosted ? (
             <HoldButton
               className="btn sm danger"
               onHeld={() => {
                 setCode(null);
-                void revokeShare(it);
+                void revokeShare(it).catch((e: unknown) => toast(describeError(e), { kind: 'error' }));
                 logActivity('share', `Revoked share ${String(it.shareId)}`);
               }}
             >
@@ -593,10 +659,11 @@ export function MyShares() {
         </>
       )}
       <div className="tiny dim" style={{ marginTop: 8 }}>
-        Release or revoke from any of your devices. Revoke only works before you hand the code out. Passwords
-        saved in your vault are deleted when their share expires or is revoked. An expiry date can't be
-        changed once a share is sent, so make a new share to give someone more time. If you lose both your
-        passphrase and your recovery code, shares that are still waiting can never be opened.
+        Release or revoke from any of your devices. Revoking a share on PacCrypt&apos;s server deletes it
+        there. Any other share can only be revoked before you hand the code out. Passwords saved in your vault
+        are deleted when their share expires or is revoked. An expiry date can't be changed once a share is
+        sent, so make a new share to give someone more time. If you lose both your password and your recovery
+        code, shares that are still waiting can never be opened.
       </div>
     </>
   );

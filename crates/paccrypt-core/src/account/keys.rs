@@ -78,6 +78,17 @@ pub fn pmk(ak: &Key32, pass_key: &Key32, b: &Binding) -> Key32 {
     )
 }
 
+/// What a PacCrypt server checks at sign-in. It comes from the same Argon2id run as the PMK but
+/// under its own label, so the server can check a sign-in and still can't derive the PMK.
+pub fn auth_key(pass_key: &Key32) -> Key32 {
+    hkdf_sha256(pass_key.as_ref(), b"paccrypt/auth", b"paccrypt/auth/v1")
+}
+
+/// Proves to the server that someone holds the recovery code, without revealing it.
+pub fn recovery_auth(code: &[u8]) -> Key32 {
+    hkdf_sha256(code, b"paccrypt/recovery-auth", b"paccrypt/recovery-auth/v1")
+}
+
 /// The recovery key needs both the recovery code and the account (AK).
 pub fn recovery_key(code: &[u8], ak: &Key32, b: &Binding) -> Key32 {
     hkdf_sha256(
@@ -144,6 +155,24 @@ mod tests {
         let c = pmk(&ak, &pk, &Binding::new("pixelfox", "2025-06-03"));
         assert_ne!(*a, *b);
         assert_ne!(*a, *c);
+    }
+
+    /// Fixed values: a change here would lock every PacCrypt account out.
+    #[test]
+    fn server_auth_keys_are_stable_and_separate() {
+        let pk: Key32 = Zeroizing::new([7u8; 32]);
+        let ak: Key32 = Zeroizing::new([9u8; 32]);
+        assert_eq!(
+            b64url(auth_key(&pk).as_ref()),
+            "g762nltwb5j-tPrurwEsgdf3_fN_hPVEnYpHs28HEMM"
+        );
+        assert_eq!(
+            b64url(recovery_auth(&[7u8; 20]).as_ref()),
+            "od9n3cqLWqDiOCOzyIvDvrR11B5y3_co1FIB56kr6T4"
+        );
+        let b = Binding::new("pc:0123", "2026-12-29");
+        assert_ne!(*auth_key(&pk), *pmk(&ak, &pk, &b));
+        assert_ne!(*recovery_auth(&[7u8; 20]), *recovery_key(&[7u8; 20], &ak, &b));
     }
 
     #[test]

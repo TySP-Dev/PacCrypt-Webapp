@@ -2,7 +2,7 @@ import { AppBrand } from '../../app/TopBar';
 import { SmsToasts } from '../../components/rui/effects';
 import { useToasts } from '../../state/toasts';
 import { PixelText } from '../../theme/PixelText';
-import { SignInButton } from '../home/HomeTab';
+import { SignInButton } from '../../account/SignInButton';
 import { Pickup } from './Pickup';
 
 /** Direct play, signed out (PLAN §7.1): only the PacShare opener. No vault, no saves. */

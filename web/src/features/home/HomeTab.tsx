@@ -1,4 +1,6 @@
-import { isMember, usePlatform } from '../../patchwork/store';
+import { useWord } from '../../account/LockFlow';
+import { useMe } from '../../account/who';
+import { SignInButton } from '../../account/SignInButton';
 import { useState } from 'react';
 import { useNav, type Tab } from '../../state/nav';
 import { setField, useProfile } from '../../account/profile';
@@ -220,7 +222,7 @@ function Recent() {
         <p className="tiny dim">
           {on
             ? 'Nothing yet.'
-            : 'History is off. Turn it on in Me → Privacy to see what you did, on any device.'}
+            : 'History is off. Turn it on in Settings → Privacy to see what you did, on any device.'}
         </p>
       )}
       <div className="row between wrap" style={{ marginTop: 8 }}>
@@ -275,32 +277,29 @@ function Devices() {
 
 export default function HomeTab() {
   const go = useNav((s) => s.go);
-  const platform = usePlatform();
-  const member = isMember(platform);
+  const me = useMe();
   const f = useProfile((s) => s.fields);
-  const name =
-    (typeof f.nickname === 'string' && f.nickname) ||
-    (member ? (platform.player.displayName ?? platform.player.username) : 'Guest');
+  const word = useWord();
+  const name = (typeof f.nickname === 'string' && f.nickname) || me.name;
   return (
     <section className="sec on" id="s-home">
-      {!member && (
+      {me.kind === 'guest' && (
         <div className="upgrade" style={{ display: 'block' }}>
           <h3>You're in guest mode</h3>
           <div className="small" style={{ marginBottom: 12 }}>
-            {platform.mode === 'local'
-              ? 'Your profile works, but it only lives in this browser. Open PacCrypt on Patchwork to keep it encrypted in your private saves and use it on every device.'
-              : 'Your profile works, but it only lives in this browser. Sign in to keep it encrypted in your private Patchwork saves; your guest data comes with you.'}
+            Your profile works, but it only lives in this browser. Create an account to keep it encrypted on
+            every device; your guest data comes with you.
           </div>
-          {platform.mode !== 'local' && <SignInButton />}
+          <SignInButton />
         </div>
       )}
       {f.recoveryConfirmed === false && (
         <div className="upgrade" style={{ display: 'block' }}>
           <h3>Save your recovery code</h3>
           <div className="small" style={{ marginBottom: 12 }}>
-            Without it, a forgotten passphrase means losing your data.
+            Without it, a forgotten {word} means losing your data.
           </div>
-          <button className="btn sm y" onClick={() => go('me', 'securityCard')}>
+          <button className="btn sm y" onClick={() => go('settings', 'securityCard', 'security')}>
             Make a new code
           </button>
         </div>
@@ -324,18 +323,5 @@ export default function HomeTab() {
       <Recent />
       <Devices />
     </section>
-  );
-}
-
-export function SignInButton() {
-  return (
-    <button
-      className="btn sm y"
-      onClick={() => {
-        void window.Patchwork?.player.signIn().catch(() => undefined);
-      }}
-    >
-      Sign in to Patchwork
-    </button>
   );
 }

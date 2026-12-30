@@ -66,6 +66,28 @@ pub fn profile_pacshare_create(
     create(data, &options(opts)?, mem_mib, link_max, now)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Sealed<'a> {
+    share_id: &'a str,
+    /// Shown to the sender once. It isn't in the share.
+    release_code: Option<&'a str>,
+}
+
+/// Builds a share without a vault, for integrations (`packages/client`). Nothing is recorded, so
+/// the caller must show the release code. The bytes come from `pacshare_take_bytes`.
+#[wasm_bindgen]
+pub fn pacshare_seal(data: &[u8], opts: JsValue, mem_mib: u32, now: f64) -> JsResult<JsValue> {
+    let o = options(opts)?;
+    let c = build(data, &o, mem_mib, now)?;
+    let out = to_js(&Sealed {
+        share_id: &c.share_id,
+        release_code: c.release_code.as_deref().map(|s| s.as_str()),
+    });
+    LAST.with(|l| *l.borrow_mut() = Some(c.bytes));
+    out
+}
+
 fn options(opts: JsValue) -> JsResult<CreateOpts> {
     serde_wasm_bindgen::from_value(opts).map_err(|e| JsError::new(&format!("invalid: {e}")))
 }
@@ -102,9 +124,9 @@ pub fn profile_pacshare_create_item(
     create(&entry.to_bytes().map_err(js_err)?, &o, mem_mib, link_max, now)
 }
 
-fn create(data: &[u8], o: &CreateOpts, mem_mib: u32, link_max: u32, now: f64) -> JsResult<JsValue> {
+fn build(data: &[u8], o: &CreateOpts, mem_mib: u32, now: f64) -> JsResult<pacshare::Created> {
     let alg = Algorithm::parse(&o.alg).map_err(js_err)?;
-    let c = pacshare::create(
+    pacshare::create(
         data,
         &Options {
             kind: &o.kind,
@@ -122,7 +144,11 @@ fn create(data: &[u8], o: &CreateOpts, mem_mib: u32, link_max: u32, now: f64) ->
             now: now as u64,
         },
     )
-    .map_err(js_err)?;
+    .map_err(js_err)
+}
+
+fn create(data: &[u8], o: &CreateOpts, mem_mib: u32, link_max: u32, now: f64) -> JsResult<JsValue> {
+    let c = build(data, o, mem_mib, now)?;
     let fragment = pacshare::to_link_fragment(&c.bytes);
     let delivery = if fragment.len() <= link_max as usize {
         "link"

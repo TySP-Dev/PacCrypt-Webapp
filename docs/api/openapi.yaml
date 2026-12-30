@@ -1,0 +1,2460 @@
+openapi: 3.1.0
+info:
+  title: PacCrypt API
+  version: 2.0.0
+  description: |
+    The API of a PacCrypt server. Everything is under `/api/v1`.
+
+    ## Which way in?
+
+    | You are | Sign in with | Encryption happens |
+    |---|---|---|
+    | Another service | an **API key** (`Authorization: Bearer pck_…`) | on the server, for `encrypt`, `decrypt`, `/shares/create` and `/shares/{id}/open` |
+    | PacCrypt's own extension or app | the user's account: `/auth/login` with your `clientId` | on the device |
+    | An official integration, such as a PDF signer | the approval page (`/authorize`), then `/oauth/token`. PacShare only | on the device |
+
+    **API keys.** A signed-in user asks for one under Settings, API keys, and says what it is for. An admin
+    approves it, with all or some of the permissions, and the user then collects it. It is shown once.
+
+    **Official apps** are added by an admin. Use the on-device library in `packages/client`, which does
+    the cryptography and every call below that an app needs. A client id is not a secret and doesn't
+    prove that an app is genuine: the master password and the approval page are what protect a user.
+
+    ## What the server can see
+
+    Vault sections, hosted shares and chat are ciphertext made on the device. The server refuses
+    anything that isn't. With an API key, `encrypt`, `decrypt` and the two share calls send text, files
+    and passwords to the server, which uses them in memory and doesn't store or log them. If that isn't
+    acceptable for your data, encrypt on your side with `packages/client`.
+
+    ## Errors
+
+    Every error is `{"error": {"code": "…", "message": "…"}}`. Go by the code; the message is for people.
+    `rate_limited` (429): wait before trying again.
+servers:
+  - url: /api/v1
+tags:
+  - name: Encrypt and decrypt
+    description: For API keys only.
+  - name: PacShare
+  - name: Vault
+    description: Encrypted sections. An API key reaches only its owner's vault and gets only ciphertext.
+  - name: Sign in
+  - name: Account
+  - name: API keys
+  - name: Integrations
+  - name: Chat
+    description: Friends and ciphertext between PacCrypt accounts.
+  - name: Admin
+    description: Used by the admin page. Needs an admin's browser session with two-factor sign-in.
+  - name: Server
+security:
+  - apiKey: []
+  - appToken: []
+  - browser: []
+paths:
+  /encrypt/text:
+    post:
+      tags: [Encrypt and decrypt]
+      operationId: encryptText
+      summary: "Encrypt a text"
+      security: [{ "apiKey": ["encrypt"] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "text": { "type": "string" },
+                        "password":
+                          {
+                            "type": "string",
+                            "description": "Up to 1,024 bytes",
+                          },
+                        "algorithm":
+                          {
+                            "type": "string",
+                            "description": "Left out: aes_gcm to encrypt. To decrypt, every algorithm that fits is tried.",
+                            "enum": ["aes_gcm", "xchacha", "aes_cbc"],
+                          },
+                      },
+                    "required": ["text", "password"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Opens in PacCrypt too, under Tools",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "ciphertext": { "type": "string" },
+                            "algorithm": { "type": "string" },
+                          },
+                        "required": ["ciphertext", "algorithm"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /decrypt/text:
+    post:
+      tags: [Encrypt and decrypt]
+      operationId: decryptText
+      summary: "Decrypt a text"
+      security: [{ "apiKey": ["decrypt"] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "ciphertext": { "type": "string" },
+                        "password": { "type": "string" },
+                        "algorithm":
+                          {
+                            "type": "string",
+                            "description": "Left out: aes_gcm to encrypt. To decrypt, every algorithm that fits is tried.",
+                            "enum": ["aes_gcm", "xchacha", "aes_cbc"],
+                          },
+                      },
+                    "required": ["ciphertext", "password"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "The text",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "text": { "type": "string" },
+                            "algorithm": { "type": "string" },
+                          },
+                        "required": ["text", "algorithm"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /encrypt/file:
+    post:
+      tags: [Encrypt and decrypt]
+      operationId: encryptFile
+      summary: "Encrypt a file"
+      security: [{ "apiKey": ["encrypt"] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "multipart/form-data":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "file": { "type": "string", "format": "binary" },
+                        "password": { "type": "string" },
+                        "algorithm":
+                          {
+                            "type": "string",
+                            "description": "",
+                            "enum": ["xchacha", "aes_gcm"],
+                          },
+                      },
+                    "required": ["file", "password"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "The encrypted file (PCF2)",
+            "content":
+              {
+                "application/octet-stream":
+                  { "schema": { "type": "string", "format": "binary" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /decrypt/file:
+    post:
+      tags: [Encrypt and decrypt]
+      operationId: decryptFile
+      summary: "Decrypt a file"
+      security: [{ "apiKey": ["decrypt"] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "multipart/form-data":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "file": { "type": "string", "format": "binary" },
+                        "password": { "type": "string" },
+                      },
+                    "required": ["file", "password"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "The file",
+            "content":
+              {
+                "application/octet-stream":
+                  { "schema": { "type": "string", "format": "binary" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /shares:
+    get:
+      tags: [PacShare]
+      operationId: listShares
+      summary: "My shares"
+      security:
+        [{ "apiKey": ["pacshare:read"] }, { "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "The shares that are still up",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "shares":
+                              {
+                                "type": "array",
+                                "items":
+                                  { "$ref": "#/components/schemas/Share" },
+                              },
+                          },
+                        "required": ["shares"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    post:
+      tags: [PacShare]
+      operationId: uploadShare
+      summary: "Upload an encrypted share"
+      description: "The body is a finished .pacshare file, made on your side with packages/client. Anything that isn't one is refused."
+      security:
+        [
+          { "apiKey": ["pacshare:write"] },
+          { "appToken": [] },
+          { "browser": [] },
+        ]
+      parameters:
+        - {
+            "name": "hours",
+            "in": "query",
+            "description": "How long it stays up. Left out: the server's default. Limited by the admin.",
+            "schema": { "type": "integer" },
+          }
+        - {
+            "name": "maxDownloads",
+            "in": "query",
+            "description": "It ends after this many downloads.",
+            "schema": { "type": "integer" },
+          }
+      requestBody:
+        required: true
+        content:
+          {
+            "application/octet-stream":
+              { "schema": { "type": "string", "format": "binary" } },
+          }
+      responses:
+        "200":
+          {
+            "description": "Its link",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Share" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /shares/create:
+    post:
+      tags: [PacShare]
+      operationId: createShare
+      summary: "Make a share on the server"
+      description: "For API keys. Send either file or text. The release code is only in this answer: keep it back until you want the share opened."
+      security: [{ "apiKey": ["pacshare:write"] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "multipart/form-data":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "file": { "type": "string", "format": "binary" },
+                        "text": { "type": "string" },
+                        "pickupPassword": { "type": "string" },
+                        "encryptionPassword":
+                          {
+                            "type": "string",
+                            "description": "Different from the pickup password",
+                          },
+                        "releaseCode":
+                          {
+                            "type": "string",
+                            "description": "Send off for a share that needs only the two passwords",
+                            "enum": ["on", "off"],
+                          },
+                        "note":
+                          {
+                            "type": "string",
+                            "description": "Shown after the pickup password",
+                          },
+                        "hours": { "type": "integer" },
+                        "maxDownloads": { "type": "integer" },
+                        "algorithm":
+                          {
+                            "type": "string",
+                            "description": "Left out: aes_gcm to encrypt. To decrypt, every algorithm that fits is tried.",
+                            "enum": ["aes_gcm", "xchacha", "aes_cbc"],
+                          },
+                      },
+                    "required": ["pickupPassword", "encryptionPassword"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Its link and release code",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "allOf":
+                          [
+                            { "$ref": "#/components/schemas/Share" },
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "releaseCode": { "type": ["string", "null"] },
+                                },
+                            },
+                          ],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /shares/{id}:
+    parameters:
+      - {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    get:
+      tags: [PacShare]
+      operationId: shareInfo
+      summary: "Size and end of a share"
+      description: "Doesn't count as a download."
+      security: []
+      responses:
+        "200":
+          {
+            "description": "It is still up",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "bytes": { "type": "integer" },
+                            "expiresAt":
+                              { "$ref": "#/components/schemas/Time" },
+                          },
+                        "required": ["bytes", "expiresAt"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    delete:
+      tags: [PacShare]
+      operationId: endShare
+      summary: "End a share"
+      security:
+        [
+          { "apiKey": ["pacshare:write"] },
+          { "appToken": [] },
+          { "browser": [] },
+        ]
+      responses:
+        "200":
+          {
+            "description": "The file was deleted",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /shares/{id}/data:
+    parameters:
+      - {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    get:
+      tags: [PacShare]
+      operationId: downloadShare
+      summary: "Download the encrypted file"
+      description: "Counts as one download."
+      security: []
+      responses:
+        "200":
+          {
+            "description": "The .pacshare file",
+            "content":
+              {
+                "application/octet-stream":
+                  { "schema": { "type": "string", "format": "binary" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /shares/{id}/open:
+    parameters:
+      - {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    post:
+      tags: [PacShare]
+      operationId: openShare
+      summary: "Open a share on the server"
+      description: "For API keys. Counts as one download. Text and single files only."
+      security: [{ "apiKey": ["pacshare:read"] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "pickupPassword": { "type": "string" },
+                        "encryptionPassword": { "type": "string" },
+                        "releaseCode": { "type": "string" },
+                      },
+                    "required": ["pickupPassword", "encryptionPassword"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "A text as JSON. A file comes back as application/octet-stream",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "kind": { "const": "text" },
+                            "text": { "type": "string" },
+                            "sender": { "type": "string" },
+                            "note": { "type": "string" },
+                          },
+                        "required": ["kind", "text"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /shares/{id}/email:
+    parameters:
+      - {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    post:
+      tags: [PacShare]
+      operationId: emailShare
+      summary: "Email the link"
+      description: "The email has the link, the sender's name, the end date and how to open it. It never has a password or the release code. Addresses are not kept."
+      security:
+        [
+          { "apiKey": ["pacshare:write"] },
+          { "appToken": [] },
+          { "browser": [] },
+        ]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "to":
+                          {
+                            "type": "array",
+                            "items": { "type": "string", "format": "email" },
+                            "minItems": 1,
+                            "maxItems": 10,
+                          },
+                      },
+                    "required": ["to"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Who it couldn't be sent to is in failed",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "sent": { "type": "integer" },
+                            "failed":
+                              {
+                                "type": "array",
+                                "items": { "type": "string" },
+                              },
+                          },
+                        "required": ["sent", "failed"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /email/block:
+    post:
+      tags: [PacShare]
+      operationId: blockEmail
+      summary: "Stop these emails"
+      description: "The token is in the link at the end of each email."
+      security: []
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties": { "token": { "type": "string" } },
+                    "required": ["token"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /vault:
+    get:
+      tags: [Vault]
+      operationId: listVault
+      summary: "List the sections"
+      security:
+        [{ "apiKey": ["vault:read"] }, { "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Section names, revisions and sizes",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "slots":
+                              {
+                                "type": "array",
+                                "items":
+                                  { "$ref": "#/components/schemas/SlotInfo" },
+                              },
+                            "slotBytes": { "type": "integer" },
+                          },
+                        "required": ["slots", "slotBytes"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /vault/{slot}:
+    parameters:
+      - {
+          "name": "slot",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    get:
+      tags: [Vault]
+      operationId: readVault
+      summary: "Read a section"
+      description: "slot is keyring, profile, vault, notes, contacts, history or inbox."
+      security:
+        [{ "apiKey": ["vault:read"] }, { "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "The encrypted section",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "allOf":
+                          [
+                            { "$ref": "#/components/schemas/SlotInfo" },
+                            {
+                              "type": "object",
+                              "properties":
+                                {
+                                  "data":
+                                    {
+                                      "type": "string",
+                                      "description": "An envelope: ciphertext and public details",
+                                    },
+                                },
+                              "required": ["data"],
+                            },
+                          ],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    put:
+      tags: [Vault]
+      operationId: writeVault
+      summary: "Write a section"
+      description: "baseRev is the revision your change was made from, 0 for a new section. conflict (409) means another device saved first: read, merge and try again. API keys can't write the keyring."
+      security:
+        [{ "apiKey": ["vault:write"] }, { "appToken": [] }, { "browser": [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "baseRev": { "type": "integer" },
+                        "data": { "type": "string" },
+                      },
+                    "required": ["baseRev", "data"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Saved, with its new revision",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/SlotInfo" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    delete:
+      tags: [Vault]
+      operationId: deleteVault
+      summary: "Delete a section"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties": { "deleted": { "type": "boolean" } },
+                        "required": ["deleted"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /auth/prelogin:
+    post:
+      tags: [Sign in]
+      operationId: prelogin
+      summary: "Get the salt for a username"
+      description: "A name without an account gets a made-up salt, so this doesn't say which names exist. Refuse costs under 64 MiB and 3 passes: packages/client does."
+      security: []
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "username": { "type": "string" },
+                        "patchworkUsername":
+                          {
+                            "type": "string",
+                            "description": "Instead of username: finds the account linked to this Patchwork player",
+                          },
+                      },
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Argon2id settings",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties": { "kdf": { "type": "object" } },
+                        "required": ["kdf"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /auth/login:
+    post:
+      tags: [Sign in]
+      operationId: login
+      summary: "Sign in"
+      description: "authKey is derived from the master password on the device. needs_code (401): the account has two-factor sign-in, so send code as well."
+      security: []
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "username": { "type": "string" },
+                        "patchworkUsername":
+                          {
+                            "type": "string",
+                            "description": "Instead of username: finds the account linked to this Patchwork player",
+                          },
+                        "authKey": { "type": "string" },
+                        "code": { "type": "string" },
+                        "clientId":
+                          {
+                            "type": "string",
+                            "description": "From the admin page. Left out only by the website, which gets a cookie instead",
+                          },
+                        "device":
+                          {
+                            "type": "string",
+                            "description": "Shown in the list of sessions",
+                          },
+                      },
+                    "required": ["authKey"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Signed in",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "account":
+                              { "$ref": "#/components/schemas/Account" },
+                            "tokens": { "$ref": "#/components/schemas/Tokens" },
+                            "keyring": { "type": "string" },
+                          },
+                        "required": ["account", "keyring"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /auth/signup:
+    post:
+      tags: [Sign in]
+      operationId: signup
+      summary: "Create an account"
+      description: "The id, keys and proofs are made on the device."
+      security: []
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "id": { "type": "string" },
+                        "username": { "type": "string" },
+                        "createdOn": { "type": "string", "format": "date" },
+                        "keyring": { "type": "string" },
+                        "authKey": { "type": "string" },
+                        "recoveryAuth": { "type": "string" },
+                        "clientId":
+                          {
+                            "type": "string",
+                            "description": "From the admin page. Left out only by the website, which gets a cookie instead",
+                          },
+                        "device":
+                          {
+                            "type": "string",
+                            "description": "Shown in the list of sessions",
+                          },
+                      },
+                    "required":
+                      [
+                        "id",
+                        "username",
+                        "createdOn",
+                        "keyring",
+                        "authKey",
+                        "recoveryAuth",
+                      ],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Created and signed in",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "account":
+                              { "$ref": "#/components/schemas/Account" },
+                            "tokens": { "$ref": "#/components/schemas/Tokens" },
+                          },
+                        "required": ["account"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /auth/refresh:
+    post:
+      tags: [Sign in]
+      operationId: refresh
+      summary: "Get new tokens"
+      description: "Each refresh token works once. Using an old one ends the session."
+      security: []
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties": { "refreshToken": { "type": "string" } },
+                    "required": ["refreshToken"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "New tokens",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Tokens" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /auth/logout:
+    post:
+      tags: [Sign in]
+      operationId: logout
+      summary: "Sign out"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /auth/confirm:
+    post:
+      tags: [Sign in]
+      operationId: confirm
+      summary: "Prove the master password again"
+      description: "Risky calls answer confirm (403) when the last proof is older than five minutes."
+      security: [{ "appToken": [] }, { "browser": [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "authKey": { "type": "string" },
+                        "code": { "type": "string" },
+                      },
+                    "required": ["authKey"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /auth/recover:
+    post:
+      tags: [Sign in]
+      operationId: recover
+      summary: "Recovery, step 1"
+      security: []
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "username": { "type": "string" },
+                        "recoveryAuth": { "type": "string" },
+                        "code": { "type": "string" },
+                      },
+                    "required": ["username", "recoveryAuth"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "The keyring, which the recovery code opens on the device",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "id": { "type": "string" },
+                            "createdOn": { "type": "string" },
+                            "keyring": { "type": "string" },
+                            "ticket": { "type": "string" },
+                          },
+                        "required": ["id", "createdOn", "keyring", "ticket"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /auth/recover/finish:
+    post:
+      tags: [Sign in]
+      operationId: recoverFinish
+      summary: "Recovery, step 2"
+      security: []
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "ticket": { "type": "string" },
+                        "keyring": { "type": "string" },
+                        "authKey": { "type": "string" },
+                        "recoveryAuth": { "type": "string" },
+                        "clientId":
+                          {
+                            "type": "string",
+                            "description": "From the admin page. Left out only by the website, which gets a cookie instead",
+                          },
+                        "device":
+                          {
+                            "type": "string",
+                            "description": "Shown in the list of sessions",
+                          },
+                      },
+                    "required":
+                      ["ticket", "keyring", "authKey", "recoveryAuth"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "New keys are saved and every other session has ended",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "account":
+                              { "$ref": "#/components/schemas/Account" },
+                            "tokens": { "$ref": "#/components/schemas/Tokens" },
+                          },
+                        "required": ["account"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /account:
+    get:
+      tags: [Account]
+      operationId: account
+      summary: "Who is signed in"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "The account",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "account":
+                              { "$ref": "#/components/schemas/Account" },
+                          },
+                        "required": ["account"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    delete:
+      tags: [Account]
+      operationId: deleteAccount
+      summary: "Delete the account"
+      description: "Everything it holds goes with it. Needs a fresh proof."
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /account/rekey:
+    post:
+      tags: [Account]
+      operationId: rekey
+      summary: "Change the master password or recovery code"
+      description: "The keyring, both proofs and the end of every other session are saved together or not at all."
+      security: [{ "appToken": [] }, { "browser": [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "proof":
+                          {
+                            "type": "string",
+                            "description": "The current authKey",
+                          },
+                        "keyring": { "type": "string" },
+                        "authKey": { "type": "string" },
+                        "recoveryAuth": { "type": "string" },
+                      },
+                    "required": ["proof", "keyring", "authKey", "recoveryAuth"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /account/sessions:
+    get:
+      tags: [Account]
+      operationId: sessions
+      summary: "List sessions"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Where the account is signed in",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "sessions":
+                              {
+                                "type": "array",
+                                "items": { "type": "object" },
+                              },
+                          },
+                        "required": ["sessions"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /account/sessions/{id}:
+    parameters:
+      - {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    delete:
+      tags: [Account]
+      operationId: endSession
+      summary: "End a session"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /account/2fa:
+    post:
+      tags: [Account]
+      operationId: totpStart
+      summary: "Start two-factor sign-in"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "For the authenticator app",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "secret": { "type": "string" },
+                            "uri": { "type": "string" },
+                          },
+                        "required": ["secret", "uri"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    delete:
+      tags: [Account]
+      operationId: totpOff
+      summary: "Turn two-factor sign-in off"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /account/2fa/confirm:
+    post:
+      tags: [Account]
+      operationId: totpConfirm
+      summary: "Finish turning it on"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties": { "code": { "type": "string" } },
+                    "required": ["code"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Backup codes, shown once",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /account/email:
+    post:
+      tags: [Account]
+      operationId: setEmail
+      summary: "Set or remove the email address"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties": { "email": { "type": "string" } },
+                    "required": ["email"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /account/email/confirm:
+    post:
+      tags: [Account]
+      operationId: confirmEmail
+      summary: "Confirm the email address"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties": { "code": { "type": "string" } },
+                    "required": ["code"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /account/patchwork:
+    post:
+      tags: [Account]
+      operationId: linkPatchwork
+      summary: "Start linking a Patchwork account"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Show the code and open the address",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "userCode": { "type": "string" },
+                            "url": { "type": "string" },
+                            "expiresIn": { "type": "integer" },
+                          },
+                        "required": ["userCode", "url", "expiresIn"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    get:
+      tags: [Account]
+      operationId: linkStatus
+      summary: "Did they approve it?"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "linked or pending",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    delete:
+      tags: [Account]
+      operationId: unlinkPatchwork
+      summary: "Unlink"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /keys:
+    get:
+      tags: [API keys]
+      operationId: keys
+      summary: "My keys and requests"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Without the keys themselves",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "keys":
+                              {
+                                "type": "array",
+                                "items": { "type": "object" },
+                              },
+                          },
+                        "required": ["keys"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    post:
+      tags: [API keys]
+      operationId: requestKey
+      summary: "Ask for a key"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "name": { "type": "string" },
+                        "reason":
+                          {
+                            "type": "string",
+                            "description": "What it is for, 10 to 1,000 characters",
+                          },
+                        "scopes":
+                          {
+                            "type": "array",
+                            "items":
+                              {
+                                "type": "string",
+                                "description": "",
+                                "enum":
+                                  [
+                                    "encrypt",
+                                    "decrypt",
+                                    "pacshare:read",
+                                    "pacshare:write",
+                                    "vault:read",
+                                    "vault:write",
+                                  ],
+                              },
+                          },
+                      },
+                    "required": ["name", "reason", "scopes"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Waiting for an admin",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /keys/{id}:
+    parameters:
+      - {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    delete:
+      tags: [API keys]
+      operationId: revokeKey
+      summary: "Revoke a key, or withdraw a request"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /keys/{id}/claim:
+    parameters:
+      - {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    post:
+      tags: [API keys]
+      operationId: claimKey
+      summary: "Collect an approved key"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "The key. It is not shown again",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties": { "key": { "type": "string" } },
+                        "required": ["key"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /oauth/app:
+    get:
+      tags: [Integrations]
+      operationId: oauthApp
+      summary: "The app an approval is for"
+      security: []
+      parameters:
+        - {
+            "name": "clientId",
+            "in": "query",
+            "description": "",
+            "schema": { "type": "string" },
+          }
+        - {
+            "name": "redirectUri",
+            "in": "query",
+            "description": "",
+            "schema": { "type": "string" },
+          }
+      responses:
+        "200":
+          {
+            "description": "Its name",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties": { "name": { "type": "string" } },
+                        "required": ["name"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /oauth/approve:
+    post:
+      tags: [Integrations]
+      operationId: oauthApprove
+      summary: "The user said yes"
+      description: "Called by the approval page at /authorize?client_id=…&redirect_uri=…&code_challenge=…&state=… (PKCE, S256)."
+      security: [{ "browser": [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "clientId": { "type": "string" },
+                        "redirectUri": { "type": "string" },
+                        "codeChallenge": { "type": "string" },
+                        "state": { "type": "string" },
+                      },
+                    "required": ["clientId", "redirectUri", "codeChallenge"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Where to send the user",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties": { "redirect": { "type": "string" } },
+                        "required": ["redirect"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /oauth/token:
+    post:
+      tags: [Integrations]
+      operationId: oauthToken
+      summary: "Swap the code for tokens"
+      description: "The code works once, for two minutes. The tokens reach PacShare only."
+      security: []
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "code": { "type": "string" },
+                        "clientId": { "type": "string" },
+                        "redirectUri": { "type": "string" },
+                        "codeVerifier": { "type": "string" },
+                      },
+                    "required":
+                      ["code", "clientId", "redirectUri", "codeVerifier"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Tokens",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Tokens" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /chat/friends:
+    get:
+      tags: [Chat]
+      operationId: friends
+      summary: "Friends, requests and blocks"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Only friends show who is online",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "friends":
+                              {
+                                "type": "array",
+                                "items":
+                                  {
+                                    "type": "object",
+                                    "properties":
+                                      {
+                                        "username": { "type": "string" },
+                                        "displayName": { "type": "string" },
+                                        "state":
+                                          {
+                                            "type": "string",
+                                            "description": "",
+                                            "enum":
+                                              [
+                                                "friends",
+                                                "incoming",
+                                                "asked",
+                                                "blocked",
+                                              ],
+                                          },
+                                        "online": { "type": "boolean" },
+                                      },
+                                    "required":
+                                      [
+                                        "username",
+                                        "displayName",
+                                        "state",
+                                        "online",
+                                      ],
+                                  },
+                              },
+                          },
+                        "required": ["friends"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    post:
+      tags: [Chat]
+      operationId: befriend
+      summary: "Ask someone, or accept their request"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties": { "username": { "type": "string" } },
+                    "required": ["username"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "asked or friends",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties": { "state": { "type": "string" } },
+                        "required": ["state"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /chat/friends/{name}:
+    parameters:
+      - {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    delete:
+      tags: [Chat]
+      operationId: unfriend
+      summary: "Remove, decline, cancel or unblock"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /chat/block:
+    post:
+      tags: [Chat]
+      operationId: block
+      summary: "Block someone"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties": { "username": { "type": "string" } },
+                    "required": ["username"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              {
+                "application/json":
+                  { "schema": { "$ref": "#/components/schemas/Ok" } },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /chat/with/{name}:
+    parameters:
+      - {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    get:
+      tags: [Chat]
+      operationId: history
+      summary: "Read a conversation"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      parameters:
+        - {
+            "name": "before",
+            "in": "query",
+            "description": "Only lines before this id",
+            "schema": { "type": "integer" },
+          }
+      responses:
+        "200":
+          {
+            "description": "Up to 50 lines, oldest first",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "messages":
+                              {
+                                "type": "array",
+                                "items":
+                                  {
+                                    "type": "object",
+                                    "properties":
+                                      {
+                                        "id": { "type": "integer" },
+                                        "mine": { "type": "boolean" },
+                                        "text":
+                                          {
+                                            "type": "string",
+                                            "description": "PCKEY1.… (a key card) or PCMSG1.… (part of a message)",
+                                          },
+                                        "at":
+                                          {
+                                            "type": "integer",
+                                            "description": "Milliseconds since 1970",
+                                          },
+                                      },
+                                    "required": ["id", "mine", "text", "at"],
+                                  },
+                              },
+                            "more": { "type": "boolean" },
+                          },
+                        "required": ["messages", "more"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    post:
+      tags: [Chat]
+      operationId: sendLines
+      summary: "Send lines"
+      description: "Between friends only. Lines that aren't PacCrypt ciphertext are refused."
+      security: [{ "appToken": [] }, { "browser": [] }]
+      requestBody:
+        required: true
+        content:
+          {
+            "application/json":
+              {
+                "schema":
+                  {
+                    "type": "object",
+                    "properties":
+                      {
+                        "lines":
+                          {
+                            "type": "array",
+                            "items": { "type": "string", "maxLength": 500 },
+                            "maxItems": 64,
+                          },
+                      },
+                    "required": ["lines"],
+                  },
+              },
+          }
+      responses:
+        "200":
+          {
+            "description": "Sent",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties":
+                          {
+                            "messages":
+                              {
+                                "type": "array",
+                                "items":
+                                  {
+                                    "type": "object",
+                                    "properties":
+                                      {
+                                        "id": { "type": "integer" },
+                                        "mine": { "type": "boolean" },
+                                        "text":
+                                          {
+                                            "type": "string",
+                                            "description": "PCKEY1.… (a key card) or PCMSG1.… (part of a message)",
+                                          },
+                                        "at":
+                                          {
+                                            "type": "integer",
+                                            "description": "Milliseconds since 1970",
+                                          },
+                                      },
+                                    "required": ["id", "mine", "text", "at"],
+                                  },
+                              },
+                          },
+                        "required": ["messages"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /chat/ticket:
+    post:
+      tags: [Chat]
+      operationId: chatTicket
+      summary: "Get a ticket for the live connection"
+      security: [{ "appToken": [] }, { "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Works once, for 30 seconds",
+            "content":
+              {
+                "application/json":
+                  {
+                    "schema":
+                      {
+                        "type": "object",
+                        "properties": { "ticket": { "type": "string" } },
+                        "required": ["ticket"],
+                      },
+                  },
+              },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /chat/ws:
+    get:
+      tags: [Chat]
+      operationId: chatSocket
+      summary: "Live connection (WebSocket)"
+      description: 'Events: message, friends, room_joined, room_message, room_closed. Requests: {"t": "room_create" | "room_join" | "room_send" | "room_leave", "id": n, …}, answered with {"t": "re", "id": n, "result" or "error"}. A room relays ciphertext between two people for a live file transfer.'
+      security: []
+      parameters:
+        - {
+            "name": "ticket",
+            "in": "query",
+            "description": "",
+            "schema": { "type": "string" },
+          }
+      responses:
+        "101": { "description": "Switching protocols" }
+        default: { "$ref": "#/components/responses/Error" }
+  /admin/overview:
+    get:
+      tags: [Admin]
+      operationId: adminOverview
+      summary: "Numbers for the first page"
+      security: [{ "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /admin/keys:
+    get:
+      tags: [Admin]
+      operationId: adminKeys
+      summary: "API keys and requests"
+      security: [{ "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /admin/keys/{id}:
+    parameters:
+      - {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    post:
+      tags: [Admin]
+      operationId: adminKey
+      summary: "Approve, deny or revoke a key"
+      security: [{ "browser": [] }]
+      requestBody:
+        required: true
+        content: { "application/json": { "schema": { "type": "object" } } }
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /admin/users:
+    get:
+      tags: [Admin]
+      operationId: adminUsers
+      summary: "Find users"
+      security: [{ "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /admin/users/{id}:
+    parameters:
+      - {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    post:
+      tags: [Admin]
+      operationId: adminUser
+      summary: "Suspend, restore, sign out, delete or change a role"
+      security: [{ "browser": [] }]
+      requestBody:
+        required: true
+        content: { "application/json": { "schema": { "type": "object" } } }
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /admin/shares:
+    get:
+      tags: [Admin]
+      operationId: adminShares
+      summary: "Hosted shares, without their contents"
+      security: [{ "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /admin/shares/{id}:
+    parameters:
+      - {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    delete:
+      tags: [Admin]
+      operationId: adminEndShare
+      summary: "End a share"
+      security: [{ "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /admin/settings:
+    get:
+      tags: [Admin]
+      operationId: adminSettings
+      summary: "Read the settings"
+      security: [{ "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    put:
+      tags: [Admin]
+      operationId: adminSaveSettings
+      summary: "Save the settings"
+      security: [{ "browser": [] }]
+      requestBody:
+        required: true
+        content: { "application/json": { "schema": { "type": "object" } } }
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /admin/test-mail:
+    post:
+      tags: [Admin]
+      operationId: adminTestMail
+      summary: "Send a test email"
+      security: [{ "browser": [] }]
+      requestBody:
+        required: true
+        content: { "application/json": { "schema": { "type": "object" } } }
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /admin/apps:
+    get:
+      tags: [Admin]
+      operationId: adminApps
+      summary: "Official apps"
+      security: [{ "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+    post:
+      tags: [Admin]
+      operationId: adminSaveApp
+      summary: "Add or change an official app"
+      security: [{ "browser": [] }]
+      requestBody:
+        required: true
+        content: { "application/json": { "schema": { "type": "object" } } }
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /admin/apps/{id}:
+    parameters:
+      - {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" },
+        }
+    delete:
+      tags: [Admin]
+      operationId: adminDeleteApp
+      summary: "Remove an official app"
+      security: [{ "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /admin/audit:
+    get:
+      tags: [Admin]
+      operationId: adminAudit
+      summary: "Audit log"
+      security: [{ "browser": [] }]
+      responses:
+        "200":
+          {
+            "description": "Done",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /config:
+    get:
+      tags: [Server]
+      operationId: config
+      summary: "What this server offers"
+      security: []
+      responses:
+        "200":
+          {
+            "description": "Limits and public settings",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+  /health:
+    get:
+      tags: [Server]
+      operationId: health
+      summary: "Is it up?"
+      security: []
+      responses:
+        "200":
+          {
+            "description": "It is, and so is its database",
+            "content":
+              { "application/json": { "schema": { "type": "object" } } },
+          }
+        default: { "$ref": "#/components/responses/Error" }
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: "`pck_…`, approved by an admin. The needed permission is listed with each call."
+    appToken:
+      type: http
+      scheme: bearer
+      description: An official app's access token. It lasts 15 minutes; `/auth/refresh` gives a new one.
+    browser:
+      type: apiKey
+      in: cookie
+      name: __Host-paccrypt
+      description: The website's session. Calls also need the header `x-paccrypt`.
+  responses:
+    Error:
+      description: It didn't work
+      content:
+        {
+          "application/json":
+            { "schema": { "$ref": "#/components/schemas/Error" } },
+        }
+  schemas:
+    Ok:
+      {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean" } },
+        "required": ["ok"],
+      }
+    Time: { "type": "string", "format": "date-time" }
+    Error:
+      {
+        "type": "object",
+        "properties":
+          {
+            "error":
+              {
+                "type": "object",
+                "properties":
+                  {
+                    "code":
+                      {
+                        "type": "string",
+                        "description": "",
+                        "examples":
+                          [
+                            "invalid",
+                            "not_signed_in",
+                            "bad_password",
+                            "needs_code",
+                            "bad_code",
+                            "confirm",
+                            "needs_2fa",
+                            "refused",
+                            "not_found",
+                            "conflict",
+                            "too_large",
+                            "rate_limited",
+                            "expired",
+                            "unavailable",
+                            "error",
+                          ],
+                      },
+                    "message": { "type": "string" },
+                  },
+                "required": ["code", "message"],
+              },
+          },
+        "required": ["error"],
+      }
+    Share:
+      {
+        "type": "object",
+        "properties":
+          {
+            "id": { "type": "string" },
+            "url":
+              {
+                "type": "string",
+                "description": "The link to send. Send the passwords another way",
+              },
+            "bytes": { "type": "integer" },
+            "createdAt": { "$ref": "#/components/schemas/Time" },
+            "expiresAt": { "$ref": "#/components/schemas/Time" },
+            "maxDownloads": { "type": ["integer", "null"] },
+            "downloads": { "type": "integer" },
+          },
+        "required": ["id", "url", "bytes", "expiresAt"],
+      }
+    SlotInfo:
+      {
+        "type": "object",
+        "properties":
+          {
+            "slot": { "type": "string" },
+            "rev": { "type": "integer" },
+            "bytes": { "type": "integer" },
+            "updatedAt": { "$ref": "#/components/schemas/Time" },
+          },
+        "required": ["slot", "rev"],
+      }
+    Tokens:
+      {
+        "type": "object",
+        "properties":
+          {
+            "accessToken": { "type": "string" },
+            "refreshToken": { "type": "string" },
+            "expiresIn": { "type": "integer", "description": "Seconds" },
+          },
+        "required": ["accessToken", "refreshToken", "expiresIn"],
+        "description": "null for the website, which uses a cookie",
+      }
+    Account:
+      {
+        "type": "object",
+        "properties":
+          {
+            "id": { "type": "string" },
+            "username": { "type": "string" },
+            "displayName": { "type": "string" },
+            "createdOn": { "type": "string", "format": "date" },
+            "email": { "type": ["string", "null"] },
+            "twoFactor": { "type": "boolean" },
+            "backupCodesLeft": { "type": "integer" },
+            "admin": { "type": "boolean" },
+            "patchwork": { "type": ["object", "null"] },
+          },
+        "required": ["id", "username", "createdOn"],
+      }

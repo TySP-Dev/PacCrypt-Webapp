@@ -1,7 +1,7 @@
 import type { Item } from '../../account/profile';
 import { rsaItems } from './Keys';
 import { totpItems } from './codes';
-import { wifiItems } from './wifi';
+import { wifiItems } from './wifiItems';
 
 export interface Found {
   codes: Item[];

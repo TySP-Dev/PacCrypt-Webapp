@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useProfile, type Item } from '../../account/profile';
 import { Pix } from '../../components/Pix';
 import { describeError } from '../../crypto/rpc';
-import { isMember, usePlatform } from '../../patchwork/store';
 import { useNav } from '../../state/nav';
 import { toast } from '../../state/toasts';
 import { attach, minutesText } from '../share/attached';
@@ -10,6 +9,7 @@ import { CodePick } from './CodePick';
 import { totpItems } from './codes';
 import { codeFor } from './matchCode';
 import { FriendPick } from '../share/chat/FriendPick';
+import { nameOf, netOf, NETWORKS, useNets } from '../share/chat/networks';
 import { isOnline, pubOf, sendItem, startChat, useChat } from '../share/chat/service';
 
 const TIMES = [5, 15, 60, 240];
@@ -133,7 +133,7 @@ export function ShareItem({ it, title, onDone }: { it: Item; title: string; onDo
       ) : (
         <>
           <p className="tiny dim">
-            For anyone, with or without a Patchwork account. You set two passwords next, and they need both.
+            For anyone, with or without an account. You set two passwords next, and they need both.
           </p>
           <div className="row formacts">
             <button
@@ -178,16 +178,19 @@ function ToFriend({
   ready: boolean;
   onDone: () => void;
 }) {
-  const member = usePlatform((s) => isMember(s));
+  const nets = useNets();
   const contacts = useProfile((s) => s.items.contacts);
-  const { status, error, friends } = useChat();
+  const states = useChat((s) => s.nets);
+  const friends = useChat((s) => s.friends).filter((f) => nets.includes(netOf(f.username)));
+  const loading = nets.some((n) => ['idle', 'loading'].includes(states[n].status));
+  const errors = nets.flatMap((n) => states[n].error ?? []);
   const [to, setTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    if (member) void startChat();
-  }, [member]);
+    if (nets.length) void startChat();
+  }, [nets]);
 
   const send = async () => {
     if (!to) return;
@@ -195,7 +198,7 @@ function ToFriend({
     setErr(null);
     try {
       await sendItem(to, it.id, codeId, minutes, title);
-      toast(`Sent ${title} to @${to}, encrypted.`, { kind: 'ok' });
+      toast(`Sent ${title} to @${nameOf(to)}, encrypted.`, { kind: 'ok' });
       onDone();
     } catch (e) {
       setErr(describeError(e));
@@ -207,7 +210,7 @@ function ToFriend({
     const c = contacts.find((x) => x.username === u);
     return { ok: !!pubOf(c) && !c?.pending, c };
   };
-  const list = [...friends].sort(
+  const list = friends.sort(
     (a, b) =>
       Number(keyOf(b.username).ok) - Number(keyOf(a.username).ok) ||
       Number(isOnline(b)) - Number(isOnline(a)) ||
@@ -216,18 +219,19 @@ function ToFriend({
 
   return (
     <>
-      {!member ? (
-        <p className="small dim">Encrypted chat needs a Patchwork account. PacShare works without one.</p>
-      ) : status === 'refused' || status === 'unavailable' ? (
-        <p className="small warntext" role="status">
-          {error}
+      {errors.map((e) => (
+        <p className="small warntext" role="status" key={e}>
+          {e}
         </p>
-      ) : status !== 'ready' ? (
+      ))}
+      {!nets.length ? (
+        <p className="small dim">Encrypted chat needs an account. PacShare works without one.</p>
+      ) : loading && !list.length ? (
         <p className="small dim" role="status">
           Loading friends…
         </p>
-      ) : list.length === 0 ? (
-        <p className="small dim">No Patchwork friends yet. PacShare works for anyone.</p>
+      ) : !list.length ? (
+        !errors.length && <p className="small dim">No friends yet. PacShare works for anyone.</p>
       ) : (
         <div className="friendlist" role="group" aria-label="Send to">
           {list.map((f) => {
@@ -241,13 +245,14 @@ function ToFriend({
                   onPick={() => setTo(f.username)}
                   cls={!ok ? 'x' : c?.verified ? 'v' : ''}
                   sub={
-                    ok
+                    (ok
                       ? c?.verified
                         ? 'verified'
                         : 'key pinned'
                       : c?.pending
                         ? 'key changed: check it in Share first'
-                        : 'no PacCrypt key yet'
+                        : 'no PacCrypt key yet') +
+                    (nets.length > 1 ? ` · ${NETWORKS[netOf(f.username)].label}` : '')
                   }
                 />
               </div>

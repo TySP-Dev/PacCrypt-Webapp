@@ -9,8 +9,8 @@ const devDir = fileURLToPath(new URL('./dev', import.meta.url));
 
 /**
  * Serves web/dev/__pw/** during `vite dev` only, so the local mock SDK is reachable at
- * /__pw/sdk/v1/patchwork.js exactly like on a Patchwork game address. It is never copied
- * into dist/ (CI fails the build if it is).
+ * /__pw/sdk/v1/patchwork.js (boot.ts loads the real one from Patchwork in a build). It is never copied
+ * into dist/ (`pnpm guard` fails the build if it is).
  */
 function devPatchworkSdk(): Plugin {
   return {
@@ -40,9 +40,16 @@ export default defineConfig({
     target: 'es2022',
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 900,
+    // The admin and approval pages are separate, so their code isn't in the app and the other way round.
+    rollupOptions: { input: ['index.html', 'admin.html', 'authorize.html', 'accessibility.html'] },
   },
   worker: { format: 'es' },
-  server: { port: 5173, strictPort: false },
+  server: {
+    port: 5173,
+    strictPort: false,
+    // `cargo run -p paccrypt-server` with PACCRYPT_ORIGIN=http://localhost:5173 (CLAUDE.md).
+    proxy: { '/api': { target: 'http://127.0.0.1:8080', ws: true } },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

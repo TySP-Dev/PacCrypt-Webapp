@@ -25,6 +25,7 @@ const KNOWN: PwErrorCode[] = [
   'busy',
   'error',
   'timeout',
+  'conflict',
 ];
 
 export function toPwError(e: unknown): PwError {
@@ -89,8 +90,24 @@ export async function ready(timeoutMs = 5000): Promise<PwReady> {
   }
 }
 
+/** The same codes when PacCrypt's own server gave them. */
+const SERVER_SAYS: Partial<Record<PwErrorCode, string>> = {
+  unavailable: "The PacCrypt server can't be reached.",
+  not_signed_in: 'You were signed out. Sign in again.',
+  refused: "The PacCrypt server didn't allow that.",
+  rate_limited: 'Too many requests. PacCrypt will try again in a moment.',
+  busy: 'The PacCrypt server is busy. Try again in a moment.',
+  too_large: 'This part of your vault is full. Remove some items or attachments.',
+  timeout: "The PacCrypt server didn't answer in time.",
+  invalid: 'The PacCrypt server rejected that as invalid.',
+  not_found: 'Not found.',
+  error: 'Something went wrong on the PacCrypt server. Try again.',
+};
+
 /** What to tell the player for each error code (CLAUDE.md: handle every code). */
-export function describePwError(code: PwErrorCode): string {
+export function describePwError(code: PwErrorCode, server = false): string {
+  const said = server && SERVER_SAYS[code];
+  if (said) return said;
   switch (code) {
     case 'unavailable':
       return 'Patchwork is not available here, so PacCrypt is working on this device only.';
@@ -110,6 +127,8 @@ export function describePwError(code: PwErrorCode): string {
       return 'Every save slot is in use.';
     case 'timeout':
       return "Patchwork didn't answer in time.";
+    case 'conflict':
+      return 'Another device saved first. PacCrypt will merge the changes and try again.';
     case 'invalid':
       return 'Patchwork rejected that request as invalid.';
     case 'not_found':

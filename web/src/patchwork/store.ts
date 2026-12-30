@@ -1,11 +1,11 @@
-/** Platform state: where we run and who is signed in. Public data only. */
+/** Patchwork state: whether its SDK is loaded here and who is signed in to it. Public data only. */
 import { create } from 'zustand';
 import type { PwPlayer } from './types';
 
-export type RunMode = 'framed' | 'direct' | 'local';
+/** `external`: Patchwork answered on our site. `local`: its SDK isn't loaded, or didn't answer. */
+export type RunMode = 'external' | 'local';
 
 interface PlatformState {
-  booted: boolean;
   mode: RunMode;
   signedIn: boolean;
   player: PwPlayer;
@@ -14,7 +14,6 @@ interface PlatformState {
 }
 
 export const usePlatform = create<PlatformState>((set) => ({
-  booted: false,
   mode: 'local',
   signedIn: false,
   player: { signedIn: false },
@@ -22,12 +21,7 @@ export const usePlatform = create<PlatformState>((set) => ({
   set: (p) => set(p),
 }));
 
-/** Signed-in Patchwork member (cloud saves, chat) vs guest (this device only). */
+/** Connected to Patchwork: its chat, scores and achievements work. */
 export function isMember(s: { mode: RunMode; signedIn: boolean }): boolean {
   return s.mode !== 'local' && s.signedIn;
-}
-
-/** Direct play, signed out: PacShare pickup mode only (PLAN §7.1). */
-export function isPickupMode(s: { mode: RunMode; signedIn: boolean }): boolean {
-  return s.mode === 'direct' && !s.signedIn;
 }

@@ -14,7 +14,7 @@ import { colorFor } from './codes';
 import { clearOpen, peekOpen } from './open';
 import { Qr } from './Qr';
 import { ShareItem } from './ShareItem';
-import { nameFits, SECURITIES, securityName, wifiItems, type Security } from './wifi';
+import { nameFits, SECURITIES, securityName, wifiItems, type Security } from './wifiItems';
 
 function WifiForm({ item, onDone }: { item: Item | null; onDone: () => void }) {
   const name = useRef<HTMLInputElement | null>(null);

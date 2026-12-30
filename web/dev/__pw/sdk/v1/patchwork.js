@@ -1,14 +1,12 @@
 /*
  * PacCrypt DEV-ONLY mock of the Patchwork SDK (window.Patchwork), written from the public
- * SDK 2.7 reference in PatchworkDOCS/api/. It is served by `vite dev` at /__pw/sdk/v1/patchwork.js
+ * SDK 2.8 reference in PatchworkDOCS/api/. It is served by `vite dev` at /__pw/sdk/v1/patchwork.js
  * and is NEVER part of a build: CI fails if dist/ contains __pw/.
  *
  * Pick a mode with the query string:
- *   ?pw=framed            (default) framed, signed in
- *   ?pw=off               not framed: every call rejects with `unavailable`
- *   ?pw=signedout         framed, signed out
- *   ?pw=direct            direct play, signed in
- *   ?pw=direct-signedout  direct play, signed out (PacShare pickup mode)
+ *   ?pw=framed            (default) on our own site, connected
+ *   ?pw=off               Patchwork doesn't answer: every call rejects with `unavailable`
+ *   ?pw=signedout         not connected yet: signIn() connects
  *   ?as=ghostbyte         sign in as another sample persona (open two tabs to test chat)
  *   &unverified=1         signed in but email not confirmed
  *   &friends=15           pad the friends list out to this many
@@ -26,7 +24,6 @@
   var q = new URLSearchParams(location.search);
   var mode = q.get('pw') || 'framed';
   var framed = mode !== 'off';
-  var direct = mode.indexOf('direct') === 0;
   var personas = {
     pixelfox: { displayName: 'Pixel Fox', memberSince: '2025-06-02' },
     ghostbyte: { displayName: 'Ghost Byte', memberSince: '2025-09-14' },
@@ -545,7 +542,7 @@
   var api = {
     version: '2.7.1-devmock',
     ready: function () {
-      return delay({ framed: framed, direct: framed && direct, signedIn: signedIn, player: player(), settings: framed ? Object.assign({}, settingsDefaults) : {} });
+      return delay({ framed: false, direct: false, external: framed, signedIn: signedIn, player: player(), settings: framed ? Object.assign({}, settingsDefaults) : {} });
     },
     player: {
       get: call(false, false, player),
@@ -558,7 +555,10 @@
         };
       },
       signIn: call(false, false, function () {
-        console.info('[pw mock] signIn(): reload with ?pw=framed to be signed in');
+        // The real one shows a card and waits for a Patchwork tab. Here the player says yes.
+        setTimeout(function () {
+          api.__mock.switchPlayer(me);
+        }, 50);
         return null;
       }),
       openProfile: call(false, false, function () {

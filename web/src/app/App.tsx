@@ -1,23 +1,30 @@
 import { useEffect, useState } from 'react';
-import { bootPatchwork } from '../patchwork/boot';
-import { isMember, isPickupMode, usePlatform } from '../patchwork/store';
+import { onPatchworkPlayer, startPatchwork } from '../patchwork/boot';
+import { getUse, loadAccount, loadConfig, useAccount } from '../account/native';
+import { StartScreen, START_TITLE } from '../account/StartScreen';
+import { showStart, useStart } from '../account/start';
+import { SureDialog } from '../account/Sure';
+import { useMe } from '../account/who';
 import { onShareFragment, takeShareFragment } from '../features/share/fragment';
+import { NoEmail } from '../features/share/NoEmail';
 import { PickupScreen } from '../features/share/PickupScreen';
 import { useSession } from '../state/session';
 import { useSettings } from '../state/settings';
-import { detectProfile, hardLock, useProfile } from '../account/profile';
+import { detectProfile, hardLock, toStart, useProfile } from '../account/profile';
+import { isMember, usePlatform } from '../patchwork/store';
 import { startAutoLock } from '../account/autolock';
 import { CreateView, OfflineView, RecoveryShow, UnlockViews } from '../account/LockFlow';
 import { Tips } from '../components/Tips';
 import { Sprite } from './Sprite';
 import { Shell } from './Shell';
 import { LockScreen } from './LockScreen';
+import { LockWarning } from './LockWarning';
 import '../theme/arcade.css';
 import '../theme/app.css';
 
 /** Keeps the body classes the Arcade Pocket CSS keys off (locked, guest) in step with state. */
 function useBodyClasses(showLock: boolean) {
-  const guest = usePlatform((s) => !isMember(s));
+  const guest = useMe().kind === 'guest';
   const accent = useSettings((s) => s.settings.accent);
   useEffect(() => {
     document.body.classList.toggle('locked', showLock);
@@ -26,6 +33,26 @@ function useBodyClasses(showLock: boolean) {
   useEffect(() => {
     if (/^#[0-9a-f]{6}$/i.test(accent)) document.documentElement.style.setProperty('--accent', accent);
   }, [accent]);
+}
+
+/** Loads settings, then whatever this browser was last used with. */
+async function boot() {
+  const config = await loadConfig();
+  useSettings.getState().apply(config?.settings);
+  const use = getUse();
+  if (use === 'account' && !(await loadAccount())) showStart('in');
+  if (use === 'patchwork') {
+    if (!(await startPatchwork(config?.patchworkApp)))
+      return void toStart(
+        "Patchwork can't be reached right now. Your vault is safe there; try again in a moment.",
+      );
+    if (!isMember(usePlatform.getState()))
+      return void toStart('Connect to Patchwork again to open your vault.');
+  }
+  await detectProfile();
+  // Scores, achievements and Patchwork friends for a linked account. The vault doesn't need them.
+  if (use === 'account' && useAccount.getState().account?.patchwork)
+    void startPatchwork(config?.patchworkApp);
 }
 
 export function App() {
@@ -37,7 +64,8 @@ export function App() {
   const reason = useSession((s) => s.lockReason);
   const phase = useProfile((s) => s.phase);
   const showLock = locked || phase !== 'unlocked' || recovery !== null;
-  const pickupMode = usePlatform((s) => isPickupMode(s));
+  const startView = useStart((s) => s.view);
+  const use = useProfile((s) => s.use);
   // A #ps1. link opens the share first, whatever the mode (it was already removed from the URL).
   const [fragment, setFragment] = useState<string | null>(() => takeShareFragment());
   useBodyClasses(showLock);
@@ -46,15 +74,17 @@ export function App() {
 
   useEffect(() => {
     const stopAuto = startAutoLock();
-    void bootPatchwork((prev, next) => {
-      // A different account (or sign-out) must never see, or write over, the previous account's data.
+    onPatchworkPlayer((prev, next) => {
+      // A PacCrypt account's vault doesn't depend on who is signed in to Patchwork.
+      if (useProfile.getState().use !== 'patchwork') return;
+      // A different player (or a sign-out) must never see, or write over, the previous one's data.
       if (prev.username !== next.username) {
         hardLock('Account changed, so PacCrypt locked.');
         setRecovery(null);
         void detectProfile();
       }
-    })
-      .then(() => (isPickupMode(usePlatform.getState()) ? undefined : detectProfile()))
+    });
+    void boot()
       .catch(() => useProfile.setState({ phase: 'offline' }))
       .finally(() => setBooted(true));
     return stopAuto;
@@ -72,25 +102,34 @@ export function App() {
     <>
       <Sprite />
       <Tips />
+      <SureDialog />
       <div className="bgfx" aria-hidden="true" />
-      {pickupMode ? (
-        <PickupScreen key={fragment} fragment={fragment} />
+      {fragment?.startsWith('noemail.') ? (
+        <NoEmail token={fragment.slice('noemail.'.length)} onContinue={() => setFragment(null)} />
       ) : fragment ? (
         <PickupScreen key={fragment} fragment={fragment} onContinue={() => setFragment(null)} />
+      ) : phase === 'start' && startView === 'pickup' ? (
+        <PickupScreen fragment={null} onContinue={() => showStart('choose')} />
       ) : showLock ? (
         <LockScreen
           title={
-            phase === 'new'
-              ? 'CREATE YOUR PROFILE'
-              : phase === 'offline'
-                ? "CAN'T REACH PATCHWORK"
-                : recovery
-                  ? 'SAVE YOUR RECOVERY CODE'
-                  : undefined
+            phase === 'start'
+              ? START_TITLE[startView]
+              : phase === 'new'
+                ? 'CREATE YOUR PROFILE'
+                : phase === 'offline'
+                  ? use === 'account'
+                    ? "CAN'T REACH THE SERVER"
+                    : "CAN'T REACH PATCHWORK"
+                  : recovery
+                    ? 'SAVE YOUR RECOVERY CODE'
+                    : undefined
           }
         >
           {recovery ? (
             <RecoveryShow code={recovery} onDone={() => setRecovery(null)} />
+          ) : phase === 'start' ? (
+            <StartScreen />
           ) : phase === 'new' ? (
             <>
               {reason && (
@@ -113,7 +152,10 @@ export function App() {
           )}
         </LockScreen>
       ) : (
-        <Shell />
+        <>
+          <Shell />
+          <LockWarning />
+        </>
       )}
     </>
   );

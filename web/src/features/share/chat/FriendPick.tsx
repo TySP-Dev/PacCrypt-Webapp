@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { PwFriend } from '../../../patchwork/types';
+import { nameOf } from './networks';
 import { isOnline } from './service';
 
 export const initials = (u: string) =>
@@ -26,6 +27,7 @@ export function FriendPick({
   pressed?: boolean;
   onPick: () => void;
 }) {
+  const name = nameOf(f.username);
   return (
     <button
       className="pick"
@@ -34,12 +36,12 @@ export function FriendPick({
       aria-pressed={pressed}
       onClick={onPick}
     >
-      <span className="avatar sm c" style={{ ['--av' as string]: hue(f.username) }}>
-        {initials(f.username)}
+      <span className="avatar sm c" style={{ ['--av' as string]: hue(name) }}>
+        {initials(name)}
         <em className={isOnline(f) ? 'on' : ''} />
       </span>
       <span className="who">
-        <span>@{f.username}</span>
+        <span>@{name}</span>
         <small className={cls}>{sub}</small>
       </span>
     </button>

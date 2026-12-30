@@ -104,7 +104,13 @@ test('a tab opens at the top at once, and a chosen card is still scrolled to', a
     .getByRole('button', { name: /Backup file/ })
     .click();
   await expect
-    .poll(() => page.locator('#backupCard').evaluate((e) => Math.abs(e.getBoundingClientRect().top) < 300))
+    .poll(() =>
+      page.locator('#backupCard').evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        // It is the last card, so it can't reach the top, but it has to clear the dock.
+        return r.top >= 0 && r.bottom <= document.getElementById('dock')!.getBoundingClientRect().top;
+      }),
+    )
     .toBe(true);
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });

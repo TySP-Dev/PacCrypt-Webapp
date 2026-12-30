@@ -9,7 +9,7 @@ import { SecretRow, ValueRow } from '../../components/SecretRow';
 import { onLock } from '../../state/session';
 import { toast } from '../../state/toasts';
 import { Qr } from '../vault/Qr';
-import { securityName } from '../vault/wifi';
+import { securityName } from '../vault/wifiItems';
 
 const WHAT = { login: 'Login', wifi: 'Wi-Fi network', code: '2FA code' } as const;
 const ICON = { login: 'key', wifi: 'wifi', code: 'clock' } as const;

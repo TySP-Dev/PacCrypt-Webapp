@@ -1,4 +1,4 @@
-import { test, expect, openApp, openTab, PASS } from './fixtures';
+import { test, expect, openApp, openSettings, openTab, PASS } from './fixtures';
 import { addLogin, addNote, addTotp, dumpStorage, lock, pane, synced, textShare, unlock } from './helpers';
 
 // Security tests: the promises in SECURITY.md, checked from the outside.
@@ -25,7 +25,7 @@ test('nothing secret is stored, requested, logged or put in the URL', async ({ p
   page.on('framenavigated', (f) => seen.push(f.url()));
   await openApp(page);
   await fillProfile(page);
-  await openTab(page, 'me');
+  await openSettings(page, 'security');
   await page.locator('label:has(#pinSwitch)').click();
   await page.locator('#pinNew').fill(SECRET.pin);
   await page.locator('#pinNew2').fill(SECRET.pin);
@@ -154,7 +154,7 @@ test('hostile text is shown as text everywhere it can appear', async ({ page, br
   };
   await clean(page);
   const r = await (await browser.newContext()).newPage();
-  await openApp(r, '?pw=direct-signedout', hash, { profile: false });
+  await openApp(r, '?pw=visitor', hash, { profile: false });
   await r.locator('#pkPickup').fill('pickup-pass-1');
   await r.locator('#pkOpen').click();
   await expect(r.locator('#pkMeta')).toContainText('<img src=x');

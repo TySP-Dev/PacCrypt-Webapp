@@ -1,0 +1,36 @@
+/* Text pages: the app's own look, with room to read. */
+main {
+  font-size: 14px;
+  line-height: 1.6;
+}
+main h2 {
+  margin: 22px 0 8px;
+  font-size: 12.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+main p,
+main ul {
+  margin: 0 0 12px;
+  color: var(--mut);
+}
+main ul {
+  padding-left: 20px;
+}
+main li {
+  margin: 6px 0;
+}
+main p a {
+  color: var(--cyan);
+}
+.brandlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--yellow);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}

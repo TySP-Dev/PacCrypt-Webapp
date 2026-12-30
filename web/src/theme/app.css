@@ -447,3 +447,213 @@ svg.pix.face {
 #vaultResults [data-group] ~ [data-group] {
   margin-top: 16px;
 }
+
+/* ---- the start screen and account cards ---- */
+.view.startlist.on {
+  display: grid;
+  gap: 10px;
+}
+.startlist .or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.startlist .or::before,
+.startlist .or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--line2);
+}
+.startfield {
+  margin-bottom: 10px;
+  text-align: left;
+}
+.startfield .tiny {
+  margin-top: 4px;
+}
+.lock .label,
+.lock #passStrength {
+  text-align: left;
+}
+.lockfoot {
+  justify-content: center;
+}
+code {
+  font-family: inherit;
+}
+.sub.inline {
+  padding: 12px;
+  margin: 6px 0 10px;
+}
+.sub.inline > p:first-child {
+  margin-top: 0;
+}
+.sub.inline .qr + .cred,
+.sub.inline .qrpanel + .cred {
+  margin-top: 10px;
+}
+/* The heading's own margin already sets the first row apart. */
+.hdr + .set {
+  border-top: 0;
+}
+select.field {
+  min-height: 50px;
+  padding-right: 38px;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--cyan) 50%),
+    linear-gradient(135deg, var(--cyan) 50%, transparent 50%);
+  background-position:
+    right 20px center,
+    right 14px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+}
+.bigcode {
+  margin: 10px 0;
+  font-size: 26px;
+  letter-spacing: 0.12em;
+  color: var(--yellow);
+}
+ul.codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+  color: var(--cyan);
+}
+.scopes {
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 6px;
+}
+.scope {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 28px;
+  font-size: 13px;
+}
+.scope input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  display: grid;
+  place-items: center;
+  appearance: none;
+  border: 2px solid var(--dim);
+  border-radius: 6px;
+  background: #050716;
+  cursor: pointer;
+}
+.scope input:checked {
+  border-color: var(--yellow);
+  background: var(--yellow);
+}
+.scope input:checked::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: #05060f;
+  clip-path: polygon(14% 46%, 0 62%, 40% 100%, 100% 22%, 84% 8%, 38% 68%);
+}
+.scope input:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .scope input {
+    appearance: auto;
+  }
+}
+dialog.sure {
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  margin: auto;
+  color: inherit;
+  text-align: left;
+}
+dialog.sure::backdrop {
+  background: rgba(2, 3, 14, 0.8);
+}
+dialog.sure h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+#sessions h4 {
+  margin: 14px 0 4px;
+  font-size: 13px;
+}
+.pagetitle {
+  margin: 0 0 12px;
+  font-size: 19px;
+  color: var(--yellow);
+}
+.lockwarn {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  z-index: 60;
+  width: min(420px, calc(100vw - 24px));
+  transform: translateX(-50%);
+}
+.lockwarn p {
+  margin: 0 0 10px;
+}
+
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: var(--r3);
+  background: var(--cyan);
+  color: #05060f;
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+.skip:focus {
+  transform: none;
+}
+main:focus,
+h2:focus:not(:focus-visible),
+h3:focus:not(:focus-visible) {
+  outline: none;
+}
+.field:focus-visible,
+.search:focus-within {
+  outline: 2px solid var(--cyan);
+  outline-offset: 1px;
+}
+.field::placeholder,
+.search input::placeholder {
+  color: var(--dim);
+}
+
+/* ---- the settings page ---- */
+#s-settings .tabs {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+#s-settings .tabs button {
+  min-height: 34px;
+}
+@media (max-width: 479px) {
+  /* No room next to the lock: Me leads there. */
+  .top .gear {
+    display: none;
+  }
+}
+
+a.btn {
+  text-decoration: none;
+}

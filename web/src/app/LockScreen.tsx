@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
-import { isMember, usePlatform } from '../patchwork/store';
+import { useMe } from '../account/who';
+import { useProfile } from '../account/profile';
 import { PixelText } from '../theme/PixelText';
 import { Avatar } from './TopBar';
 import { Icon } from './Sprite';
 
 /** The lock screen frame from mock 7. The unlock form itself is passed in as children. */
 export function LockScreen({ children, title }: { children: ReactNode; title?: ReactNode }) {
-  const platform = usePlatform();
-  const member = isMember(platform);
+  const me = useMe();
+  const start = useProfile((s) => s.phase === 'start');
   return (
     <div className="lock" id="lock">
       <div className="lockcard glass">
@@ -20,39 +21,46 @@ export function LockScreen({ children, title }: { children: ReactNode; title?: R
             <div className="orb" />
             <div className="orb2" />
           </div>
-          <Avatar size="xl" />
+          {start ? (
+            <span className="avatar xl me" aria-hidden="true">
+              <Icon id="logo" />
+            </span>
+          ) : (
+            <Avatar size="xl" />
+          )}
         </div>
         <h1>
           {title ?? (
             <>
               WELCOME BACK,{' '}
               <span className="nick" style={{ color: 'var(--yellow)' }}>
-                {member ? (platform.player.displayName ?? platform.player.username) : 'Guest'}
+                {me.name}
               </span>
             </>
           )}
         </h1>
         <div className="who">
-          {member
-            ? `@${platform.player.username} · Patchwork member since ${platform.player.memberSince}`
-            : 'Guest profile · stored on this device only'}
+          {start
+            ? 'Encrypt, share and store. Only you hold the keys.'
+            : me.kind === 'guest'
+              ? 'Guest profile · stored on this device only'
+              : `@${me.username} · ${me.kind === 'account' ? 'PacCrypt' : 'Patchwork'} member since ${me.since}`}
         </div>
         {children}
         <div className="lockfoot">
-          <span className="chip np">
-            <span className="pwlogo">PW</span>
-            <span>
-              {platform.mode === 'local'
-                ? 'Not in Patchwork'
-                : member
-                  ? 'Signed in to Patchwork'
-                  : 'Signed out'}
+          {me.kind === 'patchwork' && (
+            <span className="chip np">
+              <span className="pwlogo">PW</span>
+              <span>Connected to Patchwork</span>
             </span>
-          </span>
+          )}
           <span className="chip np">
             <Icon id="shield" small style={{ color: 'var(--green)' }} /> Nothing leaves this device
             unencrypted
           </span>
+          <a className="linkish" href="./accessibility">
+            Accessibility
+          </a>
         </div>
       </div>
     </div>

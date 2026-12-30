@@ -1,6 +1,8 @@
 # PacCrypt: notes for Patchwork reviewers
 
-PacCrypt is a privacy toolkit with a small arcade game. All cryptography runs in your browser, in a WebAssembly module inside a web worker. PacCrypt has **no server of its own** and makes **no network requests** beyond its own files and the Patchwork SDK.
+PacCrypt is a privacy toolkit with a small arcade game. All cryptography runs in your browser, in a WebAssembly module inside a web worker.
+
+**Since 2.0, PacCrypt runs at its own address** and uses Patchwork through the external SDK, from the website and from its server (native connect, only to learn which player is linking). It has its own accounts and server, which get ciphertext only. The Patchwork SDK is loaded once a visitor chooses Patchwork, and never for others.
 
 This page explains each scanner flag you will see, what data goes where, and how to test the build in about 10 minutes.
 
@@ -8,10 +10,11 @@ This page explains each scanner flag you will see, what data goes where, and how
 
 ### Password fields
 
-PacCrypt has password and secret inputs in eight places:
+PacCrypt has password and secret inputs in these places:
 
 | Where | What the password is for |
 |---|---|
+| Start screen, and the admin and approval pages | The master password of a **PacCrypt account**. It stays in the browser; PacCrypt's server gets a proof derived from it. |
 | Lock screen (create, unlock, recovery) | The player's **PacCrypt passphrase**. It derives the key (Argon2id) that encrypts their profile. |
 | Encrypt / Decrypt and Files | The password that encrypts **this text or file**. |
 | Share → PacShare | The **pickup and encryption passwords** of a share. **Generate** fills them with random ones and shows them. Generated ones are also saved in the player's own encrypted vault, unless they turn that off in Settings, and deleted again when the share expires or is revoked. |
@@ -19,11 +22,11 @@ PacCrypt has password and secret inputs in eight places:
 | Vault → Logins | An entry in the player's own **password vault**, stored encrypted. **Generate** fills it with a random password and shows it. |
 | Vault → Wi-Fi | The password of a **Wi-Fi network** the player saves, stored encrypted. PacCrypt never connects to a network. It only shows a QR code that a phone can scan. |
 | Tools → Quick 2FA code | An **authenticator secret** the player pastes to see its current code. It is never saved. |
-| Me → Backup | The password of an **encrypted backup file**. |
+| Settings → Data | The password of an **encrypted backup file**. |
 
-None of these passwords is sent anywhere. None is a Patchwork password, and nothing asks for one: PacCrypt never shows "log in" or "verify your account" prompts. A password typed into PacCrypt goes straight to the WebAssembly worker, and the input field is cleared.
+None of these passwords is sent anywhere. None is a Patchwork password, and nothing asks for one. PacCrypt has its own sign-in, always labelled as a PacCrypt account; signing in to Patchwork happens only in Patchwork's own window. A password typed into PacCrypt goes straight to the WebAssembly worker, and the input field is cleared.
 
-What leaves the browser is only ciphertext, in the player's own private Patchwork saves. Without the passphrase, those saves can't be read by Patchwork, by us, or by anyone else.
+What leaves the browser is only ciphertext, in the player's own private Patchwork saves or in their PacCrypt account. Without the passphrase, it can't be read by Patchwork, by us, or by anyone else.
 
 ### Clipboard access
 
@@ -43,7 +46,7 @@ Vault → Logins → **Import** reads a file the player exported from their old 
 
 Encrypted files, decrypted files, PacShare packages and backups are saved with a normal `<a download>` link. A share with several files has **Save all**, which starts one download per file. Downloads are always served as `application/octet-stream`, so a decrypted file is never shown inside the page.
 
-There is no `window.open`, no popup and no external URL.
+There is no `window.open` and no popup, and the only external script is Patchwork's SDK.
 
 ## SDK features used
 
@@ -53,9 +56,9 @@ There is no `window.open`, no popup and no external URL.
 | `leaderboards`, `achievements`, `stats` | The arcade game (Bit Heist) posts to the `open` board `pacman-high-score`. Feature milestones unlock 11 achievements. Two counters (`items_encrypted`, `totp_codes_copied`) are batched well under the rate limits. |
 | `support` | "Report a bug" sends the app version and the current tab. It never sends any player data. |
 | `friends`, `dm`, `invites`, `multiplayer` | **Secure Chat Share**, end-to-end encrypted sharing with friends (see below). |
-| `direct` | Lets someone without a Patchwork account open a PacShare link and pick it up. In direct-play mode, PacCrypt shows only the pickup screen. |
+| `direct` | Used by version 1.x, for PacShare pickup. Its old links need that build until they end. |
 
-`patchwork.json` holds only tuning values: KDF defaults, chat chunk limits, the transfer size cap, the accent colour and the arcade switch. Settings reach every player, so **none of them is secret**.
+`patchwork.json` holds only tuning values. Since 2.0 the app takes its defaults from its own server instead. Settings reach every player, so **none of them is secret**.
 
 ## End-to-end encrypted chat (Secure Chat Share)
 
@@ -71,13 +74,13 @@ What this means for moderation:
 
 - Patchwork sees ciphertext and metadata (who talked to whom, when, and how big).
 - The recipient sees the plaintext, inside PacCrypt only. If a player reports a conversation, the report contains the ciphertext lines.
-- PacCrypt has no access to plaintext either: there is no server and no escrow key.
+- PacCrypt's makers have no access to plaintext either: Patchwork chat doesn't pass through PacCrypt's server, and there is no escrow key.
 
 The first friends or chat call shows Patchwork's consent prompt. If the player refuses, PacCrypt explains why the feature needs it and offers "Ask again". Guests (not signed in) don't get Chat Share at all.
 
 ## How to test (about 10 minutes, as `@patchwork_tester`)
 
-1. **Create a profile:** open the game. Type a passphrase of four or more words, twice, then press **Create**. Note the recovery code, type its last four characters, and press **Done**.
+1. **Create a profile:** open the site, choose **Continue with Patchwork** and connect. Type a passphrase of four or more words, twice, then press **Create**. Note the recovery code, type its last four characters, and press **Done**.
 2. **Encrypt:** on Tools → Encrypt, type some text and a password (or press **Fill** to use the generated one, after copying it from the generator above), then press **Encrypt**. Copy the ciphertext, switch to **Decrypt**, paste it, and decrypt it with the same password.
 3. **Authenticator:** on Vault → Codes, press **Enter secret**, paste `JBSWY3DPEHPK3PXP` and press **Add**. A 6-digit code appears and refreshes every 30 s.
 4. **Quick 2FA code:** on Tools, paste the same secret into **Quick 2FA code** and press **Get code**. It shows the same code as the vault.
@@ -86,15 +89,15 @@ The first friends or chat call shows Patchwork's consent prompt. If the player r
 7. **Arcade:** on Tools → Arcade, press **Play**. Use the arrow keys, swipe, or the on-screen pad. Press **End run** to post a score.
 8. **Chat Share** needs two accounts that are friends. It can be skipped in a single-account review.
 
-## Checks we run on every build
+## Checks we run
 
 - `scripts/guard-dist.mjs` fails the build if any of these show up:
-  - an external URL
+  - an external URL other than the Patchwork SDK
   - `<form>`
   - `alert`, `confirm`, `prompt` or `window.open`
   - `eval` or `new Function`
   - a source map
   - the dev SDK mock
-  - an invalid `patchwork.json`, checked against the SDK 2.7 rules
-- Automated accessibility checks (axe, WCAG 2.1 A/AA) run on every tab, on phone and desktop.
+  - an invalid `patchwork.json`, checked against the SDK rules
+- Automated accessibility checks (axe, WCAG 2.2 A/AA) run on every tab, on phone and desktop.
 - Security invariants are listed in [SECURITY.md](SECURITY.md).

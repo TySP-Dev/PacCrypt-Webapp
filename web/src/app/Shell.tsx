@@ -1,6 +1,6 @@
 import { startTidy } from '../features/share/ended';
 import { startCodes } from '../features/vault/codes';
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useNav, type Tab } from '../state/nav';
 import { useToasts } from '../state/toasts';
 import { SmsToasts } from '../components/rui/effects';
@@ -17,12 +17,22 @@ const LOAD: Record<Tab, () => Promise<{ default: () => React.JSX.Element }>> = {
   share: () => import('../features/share/ShareTab'),
   tools: () => import('../features/tools/ToolsTab'),
   me: () => import('../features/profile/MeTab'),
+  settings: () => import('../features/settings/SettingsTab'),
 };
 const LAZY = Object.fromEntries(
   Object.entries(LOAD).map(([t, load]) => [t, lazy(load)]),
 ) as unknown as Record<Tab, React.LazyExoticComponent<() => React.JSX.Element>>;
 /** Tabs that are here already: drawn at once, with no "Loading…" in between. */
 const loaded: Partial<Record<Tab, () => React.JSX.Element>> = {};
+
+const NAME: Record<Tab, string> = {
+  home: 'Home',
+  vault: 'Vault',
+  share: 'Share',
+  tools: 'Tools',
+  me: 'Me',
+  settings: 'Settings',
+};
 
 /** Fetches the other tabs once the first one is up, so opening them never waits. */
 function preload() {
@@ -65,15 +75,46 @@ export function Shell() {
     tick();
   }, [tab, focus]);
 
+  // Someone who opened a tab without a mouse continues in it, and a screen reader says where they are.
+  const last = useRef(tab);
+  useEffect(() => {
+    document.title = `${NAME[tab]} · PacCrypt`;
+    if (last.current === tab) return;
+    last.current = tab;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const h = document.querySelector<HTMLElement>(`#s-${tab} h2, #s-${tab} h3`);
+      // Never pull the focus out of something already in use on the new tab.
+      if (document.getElementById('main')?.contains(document.activeElement)) return;
+      if (h) {
+        h.tabIndex = -1;
+        h.focus({ preventScroll: true });
+      } else if (tries++ < 40) timer = setTimeout(tick, 50);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [tab]);
+
   // Chosen once per visit: swapping it while the tab is open would reset what is typed there.
   const Current = useMemo(() => loaded[tab] ?? LAZY[tab], [tab]);
   return (
     <>
+      <a
+        className="skip"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault(); // the address holds share links, so leave it alone
+          document.getElementById('main')?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       <div className="shell" id="app">
         <TopBar />
         <div className="layout">
           <LeftSide />
-          <main className="main" id="main">
+          <main className="main" id="main" tabIndex={-1}>
             <Suspense fallback={<div className="glass card small dim">Loading…</div>}>
               <Current />
             </Suspense>

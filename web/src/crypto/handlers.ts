@@ -30,6 +30,9 @@ import { shareHandlers } from './share';
 export interface Rekeyed {
   keyring: string;
   recoveryCode: string;
+  /** For PacCrypt's own server only: proofs of the master password and the recovery code. */
+  authKey: string;
+  recoveryAuth: string;
 }
 
 export const handlers = {
@@ -62,7 +65,7 @@ export const handlers = {
 
   // ---- encrypted profile (PLAN §5). The profile lives in WASM; JS gets envelopes and redacted views.
   profileCreate: (_: Ctx, u: string, since: string, pass: string, mib: number, dev: string, now: number) =>
-    wasm.profile_create(u, since, pass, mib, dev, now) as { keyring: string; recoveryCode: string },
+    wasm.profile_create(u, since, pass, mib, dev, now) as Rekeyed,
   profileUnlock: (_: Ctx, keyring: string, u: string, since: string, pass: string, dev: string) =>
     wasm.profile_unlock(keyring, u, since, pass, dev),
   profileUnlockRecovery: (
@@ -93,6 +96,12 @@ export const handlers = {
       secret.fill(0);
     }
   },
+  accountSignIn: (_: Ctx, pass: string, kdf: string) => wasm.account_sign_in(pass, kdf),
+  accountUnlock: (_: Ctx, keyring: string, u: string, since: string, dev: string) =>
+    wasm.account_unlock(keyring, u, since, dev),
+  accountCurrentAuth: (_: Ctx) => wasm.account_current_auth() ?? null,
+  accountProve: (_: Ctx, pass: string, kdf: string) => wasm.account_prove(pass, kdf),
+  accountRecoveryAuth: (_: Ctx, code: string) => wasm.account_recovery_auth(code),
   profileLock: (_: Ctx) => wasm.profile_lock(),
   profileStatus: (_: Ctx) => wasm.profile_status() as ProfileStatus,
   profileKeyring: (_: Ctx) => wasm.profile_keyring(),
@@ -124,7 +133,14 @@ export const handlers = {
     wasm.profile_backup_export(pass, mib, now),
   profileBackupImport: (_: Ctx, data: Uint8Array, pass: string) =>
     wasm.profile_backup_import(data, pass) as { changed: string[]; from: string; created: number },
-  profileCarryOut: (_: Ctx) => wasm.profile_carry_out(),
+  profileCarryFrom: (
+    _: Ctx,
+    keyring: string,
+    u: string,
+    since: string,
+    pass: string,
+    slots: Record<string, string>,
+  ) => wasm.profile_carry_from(keyring, u, since, pass, slots),
   profileTakeCarry: (_: Ctx) => wasm.profile_take_carry() as string[],
 
   // ---- vault (secrets stay in WASM; codes are computed there)

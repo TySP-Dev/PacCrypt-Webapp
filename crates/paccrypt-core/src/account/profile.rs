@@ -97,6 +97,11 @@ impl Profile {
         self.keys.mk.is_some()
     }
 
+    /// The PacCrypt server sign-in key, when the passphrase was used to unlock.
+    pub fn auth_key(&self) -> Option<&crate::kdf::Key32> {
+        self.keys.auth.as_ref()
+    }
+
     fn check_slot(slot: &str) -> Result<()> {
         if is_data_slot(slot) {
             Ok(())
