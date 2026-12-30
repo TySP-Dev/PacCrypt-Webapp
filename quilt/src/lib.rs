@@ -1,14 +1,17 @@
 //! PacCrypt as a Quilt site. The cryptography is `paccrypt-core`, the same as in the web app.
 
 mod code;
+mod files;
+mod names;
 mod passwords;
 mod random;
 mod text;
 mod time;
 
 use code::QuickCode;
+use files::Files;
 use paccrypt_core::Error;
-use quilt_site::{Done, Problem, get, page, system};
+use quilt_site::{Done, Element, Problem, downloads, files as chosen, get, page, system};
 use text::Text;
 use time::Time;
 
@@ -18,6 +21,7 @@ struct PacCrypt {
     time: Time,
     text: Text,
     code: QuickCode,
+    files: Files,
     /// Whether something waits for the next second.
     is_ticking: bool,
 }
@@ -54,12 +58,8 @@ impl PacCrypt {
     }
 
     #[on(click, "#text-fill")]
-    fn fill(&mut self) -> Done {
-        get("#text-password")?.set_value(get("#password")?.text())?;
-        say(
-            "#text-status",
-            "This is the password from the generator. Copy it too: without it, the text stays locked.",
-        )
+    fn fill_for_text(&mut self) -> Done {
+        fill("#text-password", "#text-status")
     }
 
     #[on(click, "#text-run")]
@@ -79,6 +79,39 @@ impl PacCrypt {
     #[on(click, "#code-clear")]
     fn clear_code(&mut self) -> Done {
         self.code.clear()
+    }
+
+    #[on(input, "#files-mode")]
+    fn change_files_mode(&mut self) -> Done {
+        self.files.change_mode()
+    }
+
+    #[on(click, "#files-fill")]
+    fn fill_for_files(&mut self) -> Done {
+        fill("#files-password", "#files-status")
+    }
+
+    #[on(click, "#files-run")]
+    #[on(submit, "#files-password")]
+    fn run_files(&mut self) -> Done {
+        self.files.start()
+    }
+
+    #[on(click, ".save-file")]
+    fn save_file(&mut self, button: Element) -> Done {
+        self.files.save(button)
+    }
+
+    #[on(loaded)]
+    fn loaded(&mut self, number: u32, file: Result<Vec<u8>, chosen::Error>) -> Done {
+        self.files.loaded(number, &file)?;
+        Ok(())
+    }
+
+    #[on(downloaded)]
+    fn downloaded(&mut self, number: u32, result: Result<(), downloads::Error>) -> Done {
+        self.files.saved(number, &result)?;
+        Ok(())
     }
 
     #[on(time)]
@@ -127,6 +160,15 @@ fn say(id: &str, message: &str) -> Done {
 fn fail(id: &str, message: &str) -> Done {
     say(id, message)?;
     get(id)?.set_class("bad", true)
+}
+
+/// Puts the generator's password in a control.
+fn fill(control: &str, status: &str) -> Done {
+    get(control)?.set_value(get("#password")?.text())?;
+    say(
+        status,
+        "This is the password from the generator. Copy it too: without it, nobody can open this again.",
+    )
 }
 
 /// Empties a control that holds a secret, and returns what was in it.

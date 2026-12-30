@@ -89,6 +89,10 @@ card
     border-color  rgb(255 62 165 / 0.35)
     h2
       color  magenta
+  &.green
+    border-color  rgb(57 255 136 / 0.35)
+    h2
+      color  green
 
 row
   wrap-items  yes
@@ -277,6 +281,14 @@ textarea
   margin  0 0 14
   color   dim
 
+.pill.quiet
+  color         dim
+  border-color  line
+
+.pill.bad
+  color         red
+  border-color  rgb(255 77 94 / 0.5)
+
 .pill.good
   color         green
   border-color  rgb(57 255 136 / 0.45)
@@ -308,3 +320,32 @@ textarea
   background  rgb(5 8 26 / 0.55)
   wrap        yes
   break       anywhere
+
+file
+  width       100%
+  margin      0 0 10
+  padding     14
+  round       14
+  border      2 dashed line
+  background  rgb(5 8 26 / 0.55)
+  color       muted
+  on hover
+    border-color  cyan
+    color         ink
+
+#files-list
+  gap     8
+  margin  14 0 0
+  &:empty
+    layout  none
+
+.job
+  padding      10 14
+  round        10
+  border       2 #141c4d
+  background   rgb(5 8 26 / 0.55)
+
+.grow
+  grow       1
+  basis      0
+  min-width  0

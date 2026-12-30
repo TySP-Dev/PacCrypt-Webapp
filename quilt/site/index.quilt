@@ -95,6 +95,29 @@
             <row><button do="copy #text-output">Copy</></>
           </>
         </>
+        <card #files-card .green>
+          <row .head>
+            <h2>Files</>
+            <radios #files-mode .chips "What to do with files">
+              <label .chip .gold><radio "encrypt" checked label="Encrypt files"> Encrypt</>
+              <label .chip .gold><radio "decrypt" label="Decrypt files"> Decrypt</>
+            </>
+          </>
+          <radios #files-algorithm .chips "File algorithm">
+            <label .chip><radio "xchacha" checked label="XChaCha20 for files"> XChaCha20</>
+            <label .chip><radio "aes_gcm" label="AES-GCM for files"> AES-GCM</>
+            <label .chip><radio "aes_cbc" label="AES-CBC for files"> AES-CBC</>
+          </>
+          <file #files-chosen "Choose files" multiple>
+          <row>
+            <input #files-password .wide "Password" type="password" label="File password">
+            <button #files-fill .quiet>Fill</>
+          </>
+          <row .after><button #files-run .yellow>Encrypt files</></>
+          <p #files-status .status announce hidden></>
+          <column #files-list></>
+          <p .hint>Files can be up to 16 MB here. They stay on this device, and your browser asks before it saves one.</>
+        </>
       </>
     </>
   </>

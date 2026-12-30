@@ -12,8 +12,8 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use paccrypt_core::{Algorithm, engine, totp::Account};
-use quilt_engine::{KeyPress, News, Viewport};
+use paccrypt_core::{Algorithm, engine, stream::StreamDecryptor, totp::Account, util::unb64};
+use quilt_engine::{Ask, Choosing, KeyPress, News, OpenFile, Viewport, Wish};
 use quilt_lite::{Lite, Page, Settings};
 use quilt_names::{Address, SiteKey, SitePath};
 use quilt_net::{Content, MediaType, Network, Refusal, Server, Site, SiteSecret};
@@ -61,6 +61,8 @@ struct Bench {
     _runtime: Runtime,
     _lite: Lite,
     page: Page,
+    /// Where the visitor is choosing files.
+    choosing: Option<Choosing>,
 }
 
 impl Bench {
@@ -87,6 +89,7 @@ impl Bench {
             _runtime: runtime,
             _lite: lite,
             page,
+            choosing: None,
         };
         bench.wait(|bench| bench.words().contains(" bits") && !bench.words().contains("~ 0 bits"));
         bench
@@ -96,6 +99,7 @@ impl Bench {
         let start = Instant::now();
         loop {
             self.page.update().unwrap();
+            self.hear_news();
             if until(self) {
                 break;
             }
@@ -104,9 +108,16 @@ impl Bench {
             assert!(is_fine && start.elapsed() < PATIENCE, "{}", self.words());
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    fn hear_news(&mut self) {
         // Styles and code that aren't right don't go unnoticed.
         for news in self.page.take_news() {
-            assert!(!matches!(news, News::Problem(_)), "{news:?}");
+            match news {
+                News::Problem(problem) => panic!("{problem}"),
+                News::Choose(choosing) => self.choosing = Some(choosing),
+                _ => {}
+            }
         }
     }
 
@@ -134,11 +145,18 @@ impl Bench {
 
     /// Goes to a control with the keyboard, by its name.
     fn go_to(&mut self, name: &str) {
+        self.go_to_a("", name);
+    }
+
+    /// The same for one kind of control.
+    fn go_to_a(&mut self, role: &str, name: &str) {
         for _ in 0..200 {
             self.key("Tab");
             let tree = self.page.view().describe();
             let mut nodes = tree.nodes.iter();
-            if nodes.any(|(id, node)| *id == tree.focus && node.label() == Some(name)) {
+            let (_, node) = nodes.find(|(id, _)| *id == tree.focus).unwrap();
+            let is_role = role.is_empty() || format!("{:?}", node.role()) == role;
+            if is_role && node.label() == Some(name) {
                 return;
             }
         }
@@ -205,7 +223,7 @@ impl Bench {
     }
 
     fn press(&mut self, name: &str) {
-        self.go_to(name);
+        self.go_to_a("Button", name);
         self.key("Enter");
     }
 
@@ -215,12 +233,16 @@ impl Bench {
 
     /// Says yes to the next thing that the page asks the visitor.
     fn allow(&mut self) {
+        assert!(self.allow_for_app().is_none());
+    }
+
+    /// The same for something that the browser has to do itself.
+    fn allow_for_app(&mut self) -> Option<Ask> {
         let start = Instant::now();
         loop {
             self.page.update().unwrap();
             if let Some(ask) = self.page.take_asks().pop() {
-                assert!(self.page.allow(ask).is_none());
-                return;
+                return self.page.allow(ask);
             }
             assert!(start.elapsed() < PATIENCE, "nothing was asked: {}", self.words());
             std::thread::sleep(Duration::from_millis(5));
@@ -229,7 +251,7 @@ impl Bench {
 
     /// Chooses another radio button, from the one that is chosen now.
     fn choose(&mut self, from: &str, key: &str) {
-        self.go_to(from);
+        self.go_to_a("RadioButton", from);
         self.key(key);
     }
 
@@ -340,4 +362,77 @@ fn shows_codes() {
     bench.picture("port-code");
     bench.press("Clear");
     bench.wait(|bench| !bench.words().contains("Mail, fox"));
+}
+
+impl Bench {
+    /// Chooses files with a control.
+    fn choose_files(&mut self, control: &str, files: &[&Path]) {
+        self.go_to(control);
+        self.key("Enter");
+        self.wait(|bench| bench.choosing.is_some());
+        let files = files.iter().map(|path| OpenFile::open(path).unwrap());
+        let choosing = self.choosing.take().unwrap();
+        self.page.chose(&choosing, files.collect()).unwrap();
+    }
+
+    /// Lets the page save a file, and returns its name and what is in it.
+    fn save(&mut self, button: &str) -> (String, Vec<u8>) {
+        self.press(button);
+        let ask = self.allow_for_app().unwrap();
+        let Wish::Download(file) = &ask.wish else {
+            panic!("{ask:?}");
+        };
+        let file = (file.name.clone(), file.data.clone());
+        self.page.downloaded(&ask, Ok(()));
+        file
+    }
+}
+
+#[test]
+fn encrypts_and_opens_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("a: photo?.png");
+    let data: Vec<u8> = (0..3_000_000_u32).map(|at| (at / 7) as u8).collect();
+    fs::write(&path, &data).unwrap();
+    let mut bench = Bench::new();
+    bench.press("Encrypt files");
+    bench.wait_for("Choose one or more files first.");
+    bench.choose_files("Choose files", &[&path]);
+    bench.fill("File password", "open me");
+    bench.key("Enter");
+    bench.wait_for("Done. Save what you want to keep.");
+    bench.picture("port-files");
+    let (name, closed) = bench.save("Save");
+    bench.wait_for("|saved|");
+    assert_eq!(name, "a_ photo_.png.paccrypt");
+    // The web app reads it with the same code.
+    let (mut stream, info) = StreamDecryptor::new("open me", &closed).unwrap();
+    let first = &closed[info.header_len..][..stream.ciphertext_chunk_len()];
+    assert_eq!(*stream.push(first, false).unwrap(), data[..1024 * 1024]);
+
+    // What the web app made, and what this did.
+    let known = known();
+    let old = &known["file"][2];
+    let from_web = folder.path().join("old.txt.aes_cbc.encrypted");
+    fs::write(&from_web, unb64(old["ciphertext_b64"].as_str().unwrap()).unwrap()).unwrap();
+    let from_here = folder.path().join(&name);
+    fs::write(&from_here, &closed).unwrap();
+    bench.choose("Encrypt files", "ArrowRight");
+    bench.wait(|bench| bench.words().matches("Decrypt files").count() == 3);
+    bench.choose_files("Choose files", &[&from_web]);
+    bench.fill("File password", old["password"].as_str().unwrap());
+    bench.key("Enter");
+    bench.wait_for("|old.txt|");
+    let (name, opened) = bench.save("Save");
+    assert_eq!(name, "old.txt");
+    assert_eq!(opened, unb64(old["plaintext_b64"].as_str().unwrap()).unwrap());
+
+    bench.choose_files("Choose files", &[&from_here]);
+    bench.fill("File password", "wrong");
+    bench.key("Enter");
+    bench.wait_for("Wrong password or key, or the data was changed.");
+    bench.fill("File password", "open me");
+    bench.key("Enter");
+    bench.wait_for("|a_ photo_.png|");
+    assert_eq!(bench.save("Save").1, data);
 }
