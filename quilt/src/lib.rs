@@ -5,6 +5,7 @@ mod files;
 mod names;
 mod passwords;
 mod random;
+mod share;
 mod text;
 mod time;
 mod vault;
@@ -13,6 +14,7 @@ use code::QuickCode;
 use files::Files;
 use paccrypt_core::Error;
 use quilt_site::{Done, Element, Problem, clipboard, downloads, files as chosen, get, page, storage, system};
+use share::{Pickup, Sender};
 use text::Text;
 use time::Time;
 use vault::Vault;
@@ -25,6 +27,8 @@ struct PacCrypt {
     code: QuickCode,
     files: Files,
     vault: Vault,
+    sender: Sender,
+    pickup: Pickup,
     /// Whether something waits for the next second.
     is_ticking: bool,
 }
@@ -33,8 +37,9 @@ struct PacCrypt {
 impl PacCrypt {
     fn start() -> Result<Self, Problem> {
         passwords::show_new()?;
-        let page = Self::default();
+        let mut page = Self::default();
         page.text.choose()?;
+        page.pickup.look_at_address()?;
         Ok(page)
     }
 
@@ -110,12 +115,22 @@ impl PacCrypt {
         if self.files.loaded(number, &file)? {
             return Ok(());
         }
+        if self.pickup.loaded(number, &mut file)?
+            || self
+                .sender
+                .loaded(number, &mut file, &mut self.vault, &mut self.time)?
+        {
+            return Ok(());
+        }
         self.vault.loaded(number, &mut file, &mut self.time)
     }
 
     #[on(downloaded)]
     fn downloaded(&mut self, number: u32, result: Result<(), downloads::Error>) -> Done {
-        if self.files.saved(number, &result)? {
+        if self.files.saved(number, &result)?
+            || self.sender.saved(number, &result)?
+            || self.pickup.saved(number, &result)?
+        {
             return Ok(());
         }
         self.vault.exported(number, &result)
@@ -124,6 +139,7 @@ impl PacCrypt {
     #[on(time)]
     fn told_time(&mut self, _: u32, seconds: Option<u64>) -> Done {
         self.time.tell(seconds);
+        self.pickup.told_time(&mut self.time)?;
         if seconds.is_none() {
             if self.code.is_on() {
                 self.code.clear()?;
@@ -135,7 +151,9 @@ impl PacCrypt {
             return Ok(());
         }
         self.code.show(&mut self.time)?;
-        self.vault.show_codes(&mut self.time)
+        self.pickup.show_code(&mut self.time)?;
+        // Shares show whether they have ended.
+        self.vault.show_entries(&mut self.time)
     }
 
     #[on(timer)]
@@ -143,6 +161,7 @@ impl PacCrypt {
         self.is_ticking = false;
         self.code.show(&mut self.time)?;
         self.vault.second_passed(&mut self.time)?;
+        self.pickup.show_code(&mut self.time)?;
         self.after_lock()?;
         self.tick();
         Ok(())
@@ -214,6 +233,7 @@ impl PacCrypt {
 
     #[on(copied)]
     fn copied(&mut self, number: u32, result: Result<(), clipboard::Error>) -> Done {
+        self.pickup.copied(number, &result)?;
         self.vault.copied(number, result)
     }
 
@@ -245,7 +265,8 @@ impl PacCrypt {
     #[on(click, ".do")]
     fn use_entry(&mut self, button: Element) -> Done {
         self.vault.use_now();
-        self.vault.act(button, &mut self.text, &mut self.time)
+        self.vault
+            .act(button, &mut self.text, &mut self.sender, &mut self.time)
     }
 
     #[on(click, "#logins-fill")]
@@ -299,17 +320,129 @@ impl PacCrypt {
         self.vault.change_passphrase(&mut self.time)
     }
 
+    // Shares.
+
+    #[on(input, "#share-kind")]
+    fn change_share_kind(&mut self) -> Done {
+        self.vault.use_now();
+        self.sender.change_kind()
+    }
+
+    #[on(click, "#share-detach")]
+    fn detach_entry(&mut self) -> Done {
+        self.vault.use_now();
+        self.sender.detach()
+    }
+
+    #[on(click, "#share-generate")]
+    fn fill_for_share(&mut self) -> Done {
+        self.vault.use_now();
+        self.sender.fill_passwords()
+    }
+
+    #[on(click, "#share-make")]
+    #[on(submit, "#share-encryption")]
+    fn make_share(&mut self) -> Done {
+        self.vault.use_now();
+        self.sender.make(&mut self.vault, &mut self.time)
+    }
+
+    #[on(click, "#share-save")]
+    fn save_share(&mut self) -> Done {
+        self.vault.use_now();
+        self.sender.save()
+    }
+
+    #[on(click, "#share-qr")]
+    fn show_share_qr(&mut self) -> Done {
+        self.vault.use_now();
+        self.sender.show_qr()
+    }
+
+    #[on(click, "#share-again")]
+    fn make_another_share(&mut self) -> Done {
+        self.vault.use_now();
+        self.sender.again()
+    }
+
+    #[on(click, ".share-do")]
+    fn use_share(&mut self, button: Element) -> Done {
+        self.vault.use_now();
+        self.vault.use_share(button, &mut self.time)
+    }
+
+    #[on(click, "#pickup-link-use")]
+    #[on(submit, "#pickup-link")]
+    fn use_link(&mut self) -> Done {
+        self.pickup.use_link()
+    }
+
+    #[on(input, "#pickup-file")]
+    fn use_share_file(&mut self) -> Done {
+        self.pickup.use_file()
+    }
+
+    #[on(click, "#pickup-open")]
+    #[on(submit, "#pickup-password")]
+    fn open_share(&mut self) -> Done {
+        self.time.may_ask();
+        self.pickup.open(&mut self.time)
+    }
+
+    #[on(click, "#pickup-codes-use")]
+    #[on(submit, "#pickup-release")]
+    #[on(submit, "#pickup-totp")]
+    fn use_share_codes(&mut self) -> Done {
+        self.pickup.use_codes(&mut self.time)
+    }
+
+    #[on(click, "#pickup-decrypt-use")]
+    #[on(submit, "#pickup-encryption")]
+    fn decrypt_share(&mut self) -> Done {
+        self.pickup.decrypt(&self.vault, &mut self.time)?;
+        self.tick();
+        Ok(())
+    }
+
+    #[on(click, "#pickup-show-password")]
+    fn show_shared_password(&mut self) -> Done {
+        self.pickup.show_password()
+    }
+
+    #[on(click, "#pickup-copy-password")]
+    fn copy_shared_password(&mut self) -> Done {
+        self.pickup.copy_password()
+    }
+
+    #[on(click, "#pickup-keep")]
+    fn keep_shared_entry(&mut self) -> Done {
+        self.vault.use_now();
+        self.pickup.keep(&mut self.vault, &mut self.time)
+    }
+
+    #[on(click, ".save-shared")]
+    fn save_shared_file(&mut self, button: Element) -> Done {
+        self.pickup.save(button)
+    }
+
+    #[on(click, "#pickup-again")]
+    fn open_another_share(&mut self) -> Done {
+        self.pickup.again()
+    }
+
     /// Forgets what other parts of the page had from the vault, if that is locked now.
     fn after_lock(&mut self) -> Done {
         if self.vault.is_open() {
             return Ok(());
         }
-        self.text.vault_locked()
+        self.text.vault_locked()?;
+        self.sender.vault_locked()
     }
 
     /// Asks to be called again in a second, if anything on the page counts them.
     fn tick(&mut self) {
-        if (self.code.is_on() || self.vault.is_open()) && !self.is_ticking {
+        let is_counting = self.code.is_on() || self.vault.is_open() || self.pickup.has_codes();
+        if is_counting && !self.is_ticking {
             self.is_ticking = true;
             system::set_timer(1.0);
         }

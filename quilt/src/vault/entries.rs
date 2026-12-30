@@ -12,7 +12,9 @@ use zeroize::Zeroizing;
 use super::{Secret, Vault, part, qr as drawing};
 use crate::{
     code::spaced,
-    fail, plain, say, take,
+    fail, plain, say,
+    share::Sender,
+    take,
     text::{Key, Text},
     time::Time,
 };
@@ -52,7 +54,7 @@ const KINDS: [Kind; 5] = [
         fields: &[("issuer", "#codes-issuer", 64), ("label", "#codes-label", 64)],
         secrets: &["#codes-secret"],
         status: "#codes-status",
-        actions: "<button .do .copy-code>Copy</><button .do .code-qr .quiet>QR code</>",
+        actions: "<button .do .copy-code>Copy</><button .do .code-qr .quiet>QR code</><button .do .share .quiet>Share</>",
         empty: "No 2FA codes yet.",
     },
     Kind {
@@ -70,7 +72,7 @@ const KINDS: [Kind; 5] = [
         ],
         secrets: &["#logins-password"],
         status: "#logins-status",
-        actions: "<button .do .copy-password>Copy password</><button .do .copy-username .quiet>Copy username</><button .do .show .quiet>Show</>",
+        actions: "<button .do .copy-password>Copy password</><button .do .copy-username .quiet>Copy username</><button .do .show .quiet>Show</><button .do .share .quiet>Share</>",
         empty: "No logins yet.",
     },
     Kind {
@@ -83,7 +85,7 @@ const KINDS: [Kind; 5] = [
         fields: &[("name", "#wifi-name", 64), ("note", "#wifi-note", 10_000)],
         secrets: &["#wifi-password"],
         status: "#wifi-status",
-        actions: "<button .do .wifi-qr>QR code</><button .do .copy-password .quiet>Copy password</><button .do .show .quiet>Show</>",
+        actions: "<button .do .wifi-qr>QR code</><button .do .copy-password .quiet>Copy password</><button .do .show .quiet>Show</><button .do .share .quiet>Share</>",
         empty: "No Wi-Fi networks yet.",
     },
     Kind {
@@ -153,7 +155,7 @@ fn text(item: &Map<String, Value>, field: &str) -> String {
 }
 
 /// What a 2FA code is made from.
-fn account(item: &Map<String, Value>) -> Result<Account, Error> {
+pub fn account(item: &Map<String, Value>) -> Result<Account, Error> {
     let secret = Zeroizing::new(text(item, "otpSecret"));
     if secret.is_empty() {
         return Err(Error::invalid("this has no 2FA secret"));
@@ -295,6 +297,13 @@ impl Vault {
                 // The buttons of every entry look the same, so assistive tools hear which it is.
                 part(element, ".change")?.set("label", format!("Edit {name}"))?;
                 part(element, ".delete")?.set("label", format!("Delete {name}"))?;
+                if ["totp", "login", "wifi"].contains(&kind.name) {
+                    let share = part(element, ".share")?;
+                    share.set("label", format!("Share {name}"))?;
+                    if item.contains_key("pickupPassword") {
+                        share.hide()?;
+                    }
+                }
                 let id = text(item, "id");
                 let account = match &self.profile {
                     Some(profile) if kind.name == "totp" => {
@@ -318,7 +327,8 @@ impl Vault {
             };
             list.append("<p .hint></>")?.set_text(hint)?;
         }
-        self.show_codes(time)
+        self.show_codes(time)?;
+        self.show_shares(time)
     }
 
     /// Shows the codes of this moment.
@@ -510,7 +520,7 @@ impl Vault {
 
     // What can be done with an entry.
 
-    pub fn act(&mut self, button: Element, text: &mut Text, time: &mut Time) -> Done {
+    pub fn act(&mut self, button: Element, text: &mut Text, sender: &mut Sender, time: &mut Time) -> Done {
         let Some(at) = button.around(".entry") else {
             return Ok(());
         };
@@ -541,6 +551,9 @@ impl Vault {
         }
         if button.is(".change") {
             return self.open_form(kind, Some(id));
+        }
+        if button.is(".share") {
+            return sender.attach(id, &name, kind.name == "totp");
         }
         if button.is(".show") {
             return self.show_secret(at, button, kind, &id);

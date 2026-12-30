@@ -17,7 +17,12 @@ use super::{
     ROOM, Secret, Vault,
     entries::{item_of, secret},
 };
-use crate::{fail, files::MAX_MEMORY_KIB, plain, say, time::Time};
+use crate::{
+    fail,
+    files::MAX_MEMORY_KIB,
+    plain, say,
+    time::{Time, day},
+};
 
 /// Most names of what was found that the page lists.
 const MOST_NAMED: usize = 50;
@@ -47,20 +52,6 @@ fn wipe(value: &mut Value) {
 
 fn count(number: usize, one: &str) -> String {
     format!("{number} {one}{}", if number == 1 { "" } else { "s" })
-}
-
-/// A day such as 2026-12-30, from seconds since 1970.
-fn day(seconds: u64) -> String {
-    let days = seconds / 86_400 + 719_468;
-    let era = days / 146_097;
-    let of_era = days % 146_097;
-    let year = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
-    let of_year = of_era - (365 * year + year / 4 - year / 100);
-    let month = (5 * of_year + 2) / 153;
-    let day = of_year - (153 * month + 2) / 5 + 1;
-    let month = if month < 10 { month + 3 } else { month - 9 };
-    let year = era * 400 + year + u64::from(month <= 2);
-    format!("{year}-{month:02}-{day:02}")
 }
 
 impl Vault {
@@ -365,22 +356,5 @@ impl Vault {
             get(id)?.set_value("")?;
         }
         say("#backup-status", "")
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn days_are_right() {
-        for (seconds, wanted) in [
-            (0, "1970-01-01"),
-            (951_782_400, "2000-02-29"),
-            (1_798_588_800, "2026-12-30"),
-            (1_798_761_600, "2027-01-01"),
-        ] {
-            assert_eq!(day(seconds), wanted);
-        }
     }
 }

@@ -6,6 +6,7 @@
 mod entries;
 mod moving;
 mod qr;
+mod shares;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -27,6 +28,8 @@ use zeroize::Zeroizing;
 use crate::{fail, plain, say, take, time::Time};
 use entries::Entries;
 use moving::Moving;
+pub use qr::show as show_qr;
+use shares::Shares;
 
 /// The names that things are stored under, next to one for each slot.
 const KEYRING: &str = "keyring";
@@ -81,6 +84,7 @@ pub struct Vault {
     used: f64,
     entries: Entries,
     moving: Moving,
+    shares: Shares,
 }
 
 fn show_part(shown: &str) -> Done {
@@ -90,6 +94,18 @@ fn show_part(shown: &str) -> Done {
             part_.show()?
         } else {
             part_.hide()?
+        }
+    }
+    Ok(())
+}
+
+/// Says whether the vault is saved, in both tabs that change it.
+fn tell(message: &str, is_bad: bool) -> Done {
+    for id in ["#vault-status", "#shares-status"] {
+        if is_bad {
+            fail(id, message)?
+        } else {
+            say(id, message)?
         }
     }
     Ok(())
@@ -391,7 +407,7 @@ impl Vault {
             self.has_failed = false;
             self.read(Step::Save);
         }
-        say("#vault-status", "Saving...")
+        tell("Saving...", false)
     }
 
     fn save_over(&mut self, stored: BTreeMap<String, String>, time: &mut Time) -> Done {
@@ -497,7 +513,7 @@ impl Vault {
         }
         match self.locks_when_saved.take() {
             Some(reason) => self.lock_now(&reason),
-            None => say("#vault-status", "Saved, encrypted, on this device."),
+            None => tell("Saved, encrypted, on this device.", false),
         }
     }
 
@@ -506,7 +522,7 @@ impl Vault {
         if let Some(reason) = self.locks_when_saved.take() {
             return self.lock_now(&format!("{reason} The last change wasn't saved. {why}"));
         }
-        fail("#vault-status", &format!("Not saved. {why}"))
+        tell(&format!("Not saved. {why}"), true)
     }
 
     // Locking.
@@ -542,9 +558,15 @@ impl Vault {
             get(id)?.set_value("")?;
         }
         get("#code-to-keep")?.set_text("")?;
-        for id in ["#passphrase-status", "#vault-status", "#locks-soon"] {
+        for id in [
+            "#passphrase-status",
+            "#vault-status",
+            "#shares-status",
+            "#locks-soon",
+        ] {
             say(id, "")?;
         }
+        self.show_shares(&mut Time::default())?;
         show_part("#vault-locked")
     }
 
@@ -566,7 +588,9 @@ impl Vault {
         if get("#locks-soon")?.text() != warning {
             say("#locks-soon", warning)?;
         }
-        self.show_codes(time)
+        self.show_codes(time)?;
+        self.show_share_codes(time)?;
+        self.tidy_shares(time)
     }
 }
 

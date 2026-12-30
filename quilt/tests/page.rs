@@ -16,7 +16,7 @@ use accesskit::Node;
 use paccrypt_core::{
     Algorithm,
     account::{Binding, backup, envelope, keyring::Keyring, profile::Profile},
-    engine,
+    engine, pacshare,
     stream::StreamDecryptor,
     totp::Account,
     util::unb64,
@@ -135,6 +135,11 @@ impl Bench {
     }
 
     fn new() -> Self {
+        Self::at(None)
+    }
+
+    /// A page opened with something after the `#` of its address.
+    fn at(place: Option<String>) -> Self {
         LazyLock::force(&FILES);
         let runtime = Runtime::new().unwrap();
         let secret = SiteSecret::generate().unwrap();
@@ -153,7 +158,8 @@ impl Bench {
         };
         let lite = Lite::new(settings).unwrap();
         let path = SitePath::from_decoded("/index.quilt").unwrap();
-        let address = Address::new(site, path);
+        let mut address = Address::new(site, path);
+        address.place = place.clone();
         let page = lite.open(address, VIEWPORT, Arc::new(|| {})).unwrap();
         let mut bench = Self {
             _runtime: runtime,
@@ -164,10 +170,16 @@ impl Bench {
             download: None,
             clipboard: String::new(),
         };
-        bench.wait(|bench| bench.words().contains(" bits") && !bench.words().contains("~ 0 bits"));
+        if place.is_none() {
+            bench.wait(|bench| {
+                let words = bench.words();
+                words.contains(" bits") && !words.contains("~ 0 bits")
+            });
+        }
         bench
     }
 
+    #[track_caller]
     fn wait(&mut self, until: impl Fn(&Self) -> bool) {
         let start = Instant::now();
         loop {
@@ -218,11 +230,13 @@ impl Bench {
     }
 
     /// Goes to a control with the keyboard, by its name.
+    #[track_caller]
     fn go_to(&mut self, name: &str) {
         self.go_to_a("", name);
     }
 
     /// The same for one kind of control.
+    #[track_caller]
     fn go_to_a(&mut self, role: &str, name: &str) {
         let is_it = |node: &Node| {
             let is_role = role.is_empty() || format!("{:?}", node.role()) == role;
@@ -285,6 +299,7 @@ fn known() -> serde_json::Value {
 
 impl Bench {
     /// Goes to a control and types.
+    #[track_caller]
     fn fill(&mut self, name: &str, text: &str) {
         self.go_to(name);
         self.page.insert_text(text).unwrap();
@@ -304,11 +319,13 @@ impl Bench {
         self.page.key(&press).unwrap();
     }
 
+    #[track_caller]
     fn press(&mut self, name: &str) {
         self.go_to_a("Button", name);
         self.key("Enter");
     }
 
+    #[track_caller]
     fn wait_for(&mut self, words: &str) {
         self.wait(|bench| bench.words().contains(words));
     }
@@ -522,6 +539,19 @@ fn encrypts_and_opens_files() {
 const PASSPHRASE: &str = "seven Quiet otters paint!";
 
 impl Bench {
+    /// Saves the file that the page offers.
+    fn take_download(&mut self) -> (String, Vec<u8>) {
+        self.wait(|bench| bench.download.is_some());
+        let ask = self.download.take().unwrap();
+        let ask = self.page.allow(ask).unwrap();
+        let Wish::Download(file) = &ask.wish else {
+            panic!("{ask:?}");
+        };
+        let file = (file.name.clone(), file.data.clone());
+        self.page.downloaded(&ask, Ok(()));
+        file
+    }
+
     fn open_vault_tab(&mut self) {
         self.go_to_a("Tab", "Tools");
         self.key("ArrowRight");
@@ -976,4 +1006,270 @@ fn locks_by_itself() {
     }
     bench.wait_for("Locked after 1 min without use.");
     assert!(!bench.words().contains("itch.io"));
+}
+
+impl Bench {
+    fn go_to_share(&mut self) {
+        self.go_to_a("Tab", "Vault");
+        self.key("ArrowRight");
+        self.wait_for("Make a share");
+    }
+
+    /// The text of an element that starts in some way.
+    fn word(&self, starts: &str) -> String {
+        let words = self.words();
+        let found = words.split('|').find(|word| word.starts_with(starts));
+        found.unwrap_or_else(|| panic!("no {starts}: {words}")).to_owned()
+    }
+
+    fn fill_share_passwords(&mut self) {
+        self.fill("Pickup password", "pickup-pw");
+        self.fill("Encryption password", "encryption-pw");
+    }
+
+    /// Makes the share that the form describes, and returns its release code.
+    fn make_share(&mut self) -> String {
+        self.press("Make the share");
+        self.wait_for(" is ready");
+        self.wait_for("Saved, encrypted, on this device.");
+        let id = self.word("Share PS-").split(' ').nth(1).unwrap().to_owned();
+        self.press(&format!("Show release code for {id}"));
+        let is_code = |word: &str| word.len() == 11 && word.as_bytes()[5] == b'-';
+        self.wait(|bench| bench.words().split('|').any(is_code));
+        let words = self.words();
+        words.split('|').find(|word| is_code(word)).unwrap().to_owned()
+    }
+
+    fn use_pickup_password(&mut self) {
+        self.go_to("Pickup password from the sender");
+        self.select_all();
+        self.page.insert_text("pickup-pw").unwrap();
+        self.key("Enter");
+    }
+
+    fn use_encryption_password(&mut self) {
+        self.go_to("Encryption password from the sender");
+        self.select_all();
+        self.page.insert_text("encryption-pw").unwrap();
+        self.key("Enter");
+    }
+}
+
+#[test]
+fn shares_a_message() {
+    let disk = Disk::default();
+    let mut bench = Bench::with_disk(&disk);
+    bench.go_to_a("Tab", "Tools");
+    bench.key("ArrowRight");
+    bench.go_to_share();
+    bench.fill_share_passwords();
+    bench.press("Make the share");
+    bench.wait_for("Open your vault first.");
+    bench.go_to_a("Tab", "Share");
+    bench.key("ArrowLeft");
+    bench.press("Open the vault");
+    bench.wait_for("Make a vault");
+    bench.make_vault_from_form();
+    bench.wait_for("Saved, encrypted, on this device.");
+    bench.go_to_share();
+    bench.choose("Files", "ArrowRight");
+    bench.fill("Message to share", "Meet at *noon*");
+    bench.fill("Your name for the share", "for Ada");
+    bench.go_to("Asks for an authenticator code too. Only their browser checks it, so a changed browser could skip it.");
+    bench.key(" ");
+    bench.picture("port-share");
+    let code = bench.make_share();
+    bench.picture("port-share-made");
+    let link = bench.word("quilt://");
+    let text = link.split_once('#').unwrap().1.to_owned();
+    assert!(!link.contains(&code) && !link.contains(&code.replace('-', "")));
+
+    // The web app opens it with the same code.
+    let data = pacshare::from_link_fragment(&text).unwrap();
+    let opened = pacshare::open_meta(&data, "pickup-pw").unwrap();
+    assert!(opened.meta.totp && opened.meta.release && opened.meta.expires > 0);
+    assert!(opened.decrypt(&data, "encryption-pw", None).is_err());
+    let message = opened.decrypt(&data, "encryption-pw", Some(&code)).unwrap();
+    assert_eq!(message.as_slice(), b"Meet at *noon*");
+    let secret = opened.meta.totp_secret.clone().unwrap();
+
+    // Someone who opens the link in Quilt.
+    let mut other = Bench::at(Some(text));
+    other.disk = Some(Disk::default());
+    // The keyboard is there already.
+    other.wait(|bench| {
+        let tree = bench.page.view().describe();
+        let focused = tree.nodes.iter().find(|(id, _)| *id == tree.focus);
+        focused.unwrap().1.label() == Some("Pickup password from the sender")
+    });
+    other.picture("port-pickup-link");
+    other.page.insert_text("wrong").unwrap();
+    other.key("Enter");
+    other.wait_for("That pickup password didn't work.");
+    other.use_pickup_password();
+    other.wait_for("|A message|");
+    other.press("Continue with codes");
+    other.wait_for("A release code has 10 characters");
+    other.fill("Release code from the sender", &code.to_lowercase());
+    other.fill("Authenticator code from the sender", "000000");
+    other.press("Continue with codes");
+    other.wait_for("That authenticator code is wrong or too old.");
+    let account = Account::parse(&secret, "", "").unwrap();
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    other.fill("Authenticator code from the sender", &account.code(now).unwrap());
+    other.key("Enter");
+    other.use_encryption_password();
+    other.wait_for("|Meet at *noon*|");
+    other.picture("port-pickup");
+    other.press("Start over");
+    other.wait(|bench| !bench.words().contains("noon"));
+
+    // Its passwords are in the vault until it is revoked.
+    assert!(
+        open_as_web(&disk, PASSPHRASE)
+            .export_docs()
+            .to_string()
+            .contains("encryption-pw")
+    );
+    let id = bench.word("Share PS-").split(' ').nth(1).unwrap().to_owned();
+    bench.press(&format!("Revoke for {id}"));
+    bench.press(&format!("Revoke for {id}"));
+    bench.wait_for("|revoked|");
+    let was = disk.lock().unwrap().clone();
+    bench.wait(|_| true);
+    if bench.words().contains("Saving...") {
+        bench.settle(&disk, &was);
+    }
+    let kept = open_as_web(&disk, PASSPHRASE).export_docs().to_string();
+    assert!(!kept.contains("encryption-pw") && !kept.contains(&code));
+}
+
+#[test]
+fn shares_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = |name: &str| folder.path().join(name);
+    let data: Vec<u8> = (0..700_000_u32).map(|at| (at / 3) as u8).collect();
+    fs::write(path("one.bin"), &data).unwrap();
+    fs::write(path("two.txt"), "the second").unwrap();
+    let mut bench = Bench::with_disk(&Disk::default());
+    bench.make_vault();
+    bench.go_to_share();
+    bench.press("Make up both");
+    bench.wait_for("Both passwords are made up.");
+    bench.press("Make the share");
+    bench.wait_for("Choose a file to share.");
+    bench.choose_files("Choose files to share", &[&path("one.bin"), &path("two.txt")]);
+    bench.fill_share_passwords();
+    let code = bench.make_share();
+    bench.wait_for("It is too long for a link");
+    bench.press("Save .pacshare file");
+    let share = bench.take_download();
+    assert!(share.0.starts_with("PS-") && share.0.ends_with(".pacshare"));
+    bench.wait_for("Send the file any way you like.");
+    fs::write(path("share.pacshare"), &share.1).unwrap();
+
+    let mut other = Bench::with_disk(&Disk::default());
+    other.open_vault_tab();
+    other.go_to_share();
+    other.choose_files("Or choose a .pacshare file", &[&path("share.pacshare")]);
+    other.use_pickup_password();
+    other.wait_for("Several files: 2 files");
+    other.fill("Release code from the sender", &code);
+    other.key("Enter");
+    other.fill("Encryption password from the sender", "wrong one");
+    other.key("Enter");
+    other.wait_for("Check the encryption password, and the release code.");
+    other.use_encryption_password();
+    other.wait_for("Opened. Nothing of it is stored here.");
+    other.press("Save two.txt");
+    assert_eq!(
+        other.take_download(),
+        ("two.txt".to_owned(), b"the second".to_vec())
+    );
+    other.press("Save one.bin");
+    assert_eq!(other.take_download(), ("one.bin".to_owned(), data));
+}
+
+#[test]
+fn shares_entries_of_the_vault() {
+    let mut bench = Bench::with_disk(&Disk::default());
+    bench.make_vault();
+    bench.add_login("itch.io", "fox", "hunter2-hunter2");
+    bench.press("Share itch.io");
+    bench.wait_for("From your vault: |itch.io");
+    bench.fill_share_passwords();
+    let code = bench.make_share();
+    let login = bench.word("quilt://");
+
+    // Into the vault of someone else.
+    let disk = Disk::default();
+    let mut other = Bench::with_disk(&disk);
+    other.make_vault();
+    other.go_to_share();
+    other.fill("PacShare link", &login);
+    other.key("Enter");
+    other.use_pickup_password();
+    other.wait_for("|Login|");
+    assert!(!other.words().contains("itch.io"));
+    other.fill("Release code from the sender", &code);
+    other.key("Enter");
+    other.use_encryption_password();
+    other.wait_for("Username: fox");
+    assert!(!other.words().contains("hunter2"));
+    other.press("Copy shared password");
+    other.wait_for("|Copied.|");
+    assert_eq!(other.clipboard, "hunter2-hunter2");
+    let was = disk.lock().unwrap().clone();
+    other.press("Save to my vault");
+    other.wait_for("It is in your vault now.");
+    other.wait(|_| *disk.lock().unwrap() != was);
+    let profile = open_as_web(&disk, PASSPHRASE);
+    assert_eq!(item(&profile, "vault", "itch.io")["password"], "hunter2-hunter2");
+
+    // A 2FA code goes along for some minutes only, without its secret.
+    bench.go_to_a("Tab", "Share");
+    bench.key("ArrowLeft");
+    bench.press("Add a 2FA code");
+    bench.fill("Service", "Mail");
+    bench.fill("2FA secret or link", "JBSWY3DPEHPK3PXP");
+    bench.key("Enter");
+    bench.press("Share Mail");
+    bench.wait_for("From your vault: |Mail");
+    bench.fill_share_passwords();
+    let code = bench.make_share();
+    let text = bench.word("quilt://").split_once('#').unwrap().1.to_owned();
+    let data = pacshare::from_link_fragment(&text).unwrap();
+    let opened = pacshare::open_meta(&data, "pickup-pw").unwrap();
+    let inside = opened.decrypt(&data, "encryption-pw", Some(&code)).unwrap();
+    assert!(!String::from_utf8_lossy(&inside).contains("JBSWY3"));
+    other.press("Start over");
+    other.fill("PacShare link", &text);
+    other.key("Enter");
+    other.use_pickup_password();
+    other.fill("Release code from the sender", &code);
+    other.key("Enter");
+    other.use_encryption_password();
+    other.wait_for("new code in ");
+    let account = Account::parse("JBSWY3DPEHPK3PXP", "", "").unwrap();
+    other.wait(|bench| {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+        let code = account.code(now).unwrap();
+        bench.words().contains(&format!("{} {}", &code[..3], &code[3..]))
+    });
+
+    // Too long for an address of a page, so it is text to paste.
+    bench.press("Make another");
+    bench.choose("Files", "ArrowRight");
+    let long: String = (0..400_u64).map(|at| format!("{} ", at * at * 7919)).collect();
+    bench.fill("Message to share", &long);
+    bench.fill_share_passwords();
+    bench.make_share();
+    assert!(!bench.words().contains("quilt://"));
+    let text = bench.word("ps1.");
+    assert!(text.len() > 1024);
+    other.press("Start over");
+    other.fill("PacShare link", &format!("https://paccrypt.example/#{text}"));
+    other.key("Enter");
+    other.use_pickup_password();
+    other.wait_for("|A message|");
 }

@@ -12,7 +12,7 @@ use quilt_site::{Done, Element, Problem, downloads, files, get};
 use crate::{fail, names, plain, say, take};
 
 /// Largest file that Quilt lets a page read at once and save, in bytes.
-const MAX_FILE: usize = 16 * 1024 * 1024;
+pub const MAX_FILE: usize = 16 * 1024 * 1024;
 /// More than encrypting ever adds to a file.
 const MAX_ADDED: usize = 4096;
 /// Finished files that are kept until they are saved, in bytes.

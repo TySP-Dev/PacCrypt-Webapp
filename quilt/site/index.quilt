@@ -293,14 +293,138 @@
             </>
             <p #passphrase-status .status announce hidden></>
           </>
-          <dialog #qr "QR code">
-            <h2 #qr-title></>
-            <canvas #qr-code alt="A QR code to scan">
-            <p #qr-note .dim></>
-            <row><button do="hide #qr">Close</></>
-          </>
         </>
       </>
+      <tab #share "Share">
+        <img .title "/share.svg" alt="Share">
+        <card .pink>
+          <h2>Make a share</>
+          <column #share-form>
+            <p .dim>Encrypted for one person. They need the link or file, two passwords, and a release code that you give them last. Send those in different ways.</>
+            <div #share-kinds>
+              <radios #share-kind .chips "What to share">
+                <label .chip .gold><radio "files" checked> Files</>
+                <label .chip .gold><radio "text"> Text</>
+              </>
+            </>
+            <row #share-entry hidden>
+              <p .grow>From your vault: <strong #share-entry-name></></>
+              <button #share-detach .quiet>Remove</>
+            </>
+            <label #share-minutes-row .line hidden>Codes for
+              <select #share-minutes>
+                <option "5">5 minutes</>
+                <option "30" selected>30 minutes</>
+                <option "60">1 hour</>
+                <option "480">8 hours</>
+              </>
+            </>
+            <div #share-files><file #share-chosen "Choose files to share" multiple></>
+            <div #share-text-row hidden><textarea #share-text "Your message" label="Message to share"></>
+            <input #share-label .full "Your name for it, which stays in your vault" label="Your name for the share">
+            <input #share-note .full "Note that the pickup password shows (optional)" label="Note for them">
+            <row>
+              <input #share-pickup .wide "Pickup password, opens the label" type="password" label="Pickup password">
+              <input #share-encryption .wide "Encryption password, opens the rest" type="password" label="Encryption password">
+              <button #share-generate .quiet>Make up both</>
+            </>
+            <label><checkbox #share-release checked> Needs a release code. It is only in your vault, so you can still change your mind.</>
+            <label><checkbox #share-totp> Asks for an authenticator code too. Only their browser checks it, so a changed browser could skip it.</>
+            <label><checkbox #share-keep checked> Keep both passwords in my vault until the share ends.</>
+            <label #share-expiry-row .line>Ends after
+              <select #share-expiry>
+                <option "1">1 day</>
+                <option "7" selected>7 days</>
+                <option "30">30 days</>
+                <option "0">never</>
+              </>
+            </>
+            <row><button #share-make .yellow>Make the share</></>
+            <p #share-status .status announce hidden></>
+          </>
+          <column #share-made hidden>
+            <p><strong #share-made-title></></>
+            <p #share-how .dim></>
+            <pre #share-link .output></pre>
+            <row #share-link-buttons>
+              <button .yellow do="copy #share-link">Copy link</>
+              <button #share-qr .quiet>Show as QR code</>
+            </>
+            <row><button #share-save>Save .pacshare file</></>
+            <p>Pickup password: <strong #share-made-pickup></></>
+            <p>Encryption password: <strong #share-made-encryption></></>
+            <row>
+              <button .quiet do="copy #share-made-pickup">Copy pickup password</>
+              <button .quiet do="copy #share-made-encryption">Copy encryption password</>
+            </>
+            <p .dim>The release code is under My shares. Hand it out last, when they ask for it.</>
+            <p #share-made-status .status announce hidden></>
+            <row><button #share-again .quiet>Make another</></>
+          </>
+        </>
+        <card>
+          <h2>My shares</>
+          <p #shares-status .status announce hidden></>
+          <column #shares-list .list><p .hint>Open your vault to see the shares that you made.</></>
+        </>
+        <card .green>
+          <h2>Open a share</>
+          <column #pickup-label hidden>
+            <p><strong #pickup-about></></>
+            <p #pickup-details .dim></>
+            <p #pickup-note .note hidden></>
+          </>
+          <column #pickup-source>
+            <row>
+              <input #pickup-link .wide "Paste the link or text" label="PacShare link">
+              <button #pickup-link-use>Continue</>
+            </>
+            <file #pickup-file "Or choose a .pacshare file" accept="pacshare">
+          </>
+          <row #pickup-password-step hidden>
+            <input #pickup-password .wide "Pickup password" type="password" label="Pickup password from the sender">
+            <button #pickup-open>Open</>
+          </>
+          <column #pickup-codes hidden>
+            <div #pickup-release-row><input #pickup-release "Release code: XXXXX-XXXXX" label="Release code from the sender"></>
+            <div #pickup-totp-row><input #pickup-totp "Authenticator code from the sender" label="Authenticator code from the sender"></>
+            <row><button #pickup-codes-use>Continue with codes</></>
+          </>
+          <row #pickup-decrypt hidden>
+            <input #pickup-encryption .wide "Encryption password" type="password" label="Encryption password from the sender">
+            <button #pickup-decrypt-use>Decrypt share</>
+          </>
+          <column #pickup-done hidden>
+            <column #pickup-message hidden>
+              <pre #pickup-text .output></pre>
+              <row><button do="copy #pickup-text">Copy message</></>
+            </>
+            <column #pickup-files></>
+            <column #pickup-item hidden>
+              <pre #pickup-item-text .output></pre>
+              <pre #pickup-item-password .output hidden></pre>
+              <div #pickup-item-code hidden>
+                <p #pickup-code .secret .big>--- ---</>
+                <p #pickup-code-left .dim></>
+              </>
+              <row>
+                <button #pickup-copy-password>Copy shared password</>
+                <button #pickup-show-password .quiet>Show password</>
+                <button #pickup-keep .yellow>Save to my vault</>
+              </>
+              <p #pickup-item-status .status announce hidden></>
+            </>
+          </>
+          <p #pickup-status .status announce hidden></>
+          <row><button #pickup-again .quiet hidden>Start over</></>
+        </>
+      </>
+    </>
+    <dialog #qr "QR code">
+      <h2 #qr-title></>
+      <canvas #qr-code alt="A QR code to scan">
+      <p #qr-note .dim></>
+      <row><button do="hide #qr">Close</></>
     </>
   </>
 </>

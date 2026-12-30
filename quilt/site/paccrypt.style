@@ -269,6 +269,9 @@ textarea
   width   100%
   height  110
 
+.full
+  width  100%
+
 .wide
   grow       1
   basis      260

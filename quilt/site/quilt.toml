@@ -1,3 +1,3 @@
 version = 2
 title = "PacCrypt"
-keep = ["/", "/paccrypt.style", "/paccrypt.wasm", "/paccrypt.svg", "/skull.svg", "/tools.svg", "/vault.svg"]
+keep = ["/", "/paccrypt.style", "/paccrypt.wasm", "/paccrypt.svg", "/skull.svg", "/tools.svg", "/vault.svg", "/share.svg"]
