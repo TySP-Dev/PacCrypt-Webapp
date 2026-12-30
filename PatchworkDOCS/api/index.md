@@ -5,6 +5,8 @@ server-side anti-cheat), achievements, the player's public profile, per-game set
 features and multiplayer (local seats and online rooms). It's one small script, with no
 build step and no dependencies.
 
+Not hosted here? See [Your own site or app](/docs/external).
+
 ## 1. Load the SDK
 
 Every game subdomain serves the SDK from its own origin, so it works under the strict network

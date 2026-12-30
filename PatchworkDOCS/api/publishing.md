@@ -4,6 +4,9 @@ How to package a web build, what the scanner checks, how to test it, and what ha
 upload. Studio games are uploaded in Dev Login; community games from [Submit a game](/submit) and
 then **My games**.
 
+Running it on your own website or as a native app instead? See
+[Your own site or app](/docs/external).
+
 ## The build
 
 Upload one `.zip`:

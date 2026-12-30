@@ -42,6 +42,7 @@ call waits for the answer instead, up to 5 minutes.
 | Boards | 20 per game; top lists up to 100 rows; around-me up to ±25 |
 | Achievements | 200 per game |
 | Stats | 32 per game |
+| External apps | 300 calls per minute per connected player; 10 new connections per minute per address; poll every 2 seconds; 10 connections per player per app; 5 websites per app |
 | Settings | 50 per game; values together ≤ 16 KB; `patchwork.json` ≤ 64 KB |
 
 ## Security model
@@ -56,11 +57,14 @@ call waits for the answer instead, up to 5 minutes.
 ### What the frame allows
 
 Your game runs in a sandboxed frame: scripts, its own origin (storage, `fetch` to itself),
-pointer lock, fullscreen, gamepads and autoplay. Nothing else:
+pointer lock, fullscreen, gamepads and autoplay. Apart from that:
 
 - **No form submission.** A `<form>`'s `submit` event never fires, even with `preventDefault()`.
   Handle a button's `click` and Enter in the field (`keydown`) instead. The example game's chat
   boxes do this.
 - **No popups, new tabs or top-level navigation.** Use `pw.player.openProfile()` and the other SDK
   calls that open launcher pages.
+- **Downloads: studio games and apps only.** `<a download>` works for a `blob:` URL you make or a file
+  in your build. Start it from a click, or the browser may block or question it. Community
+  (strict-tier) games can't download files from the player page.
 - **No `alert()`, `confirm()` or `prompt()`.** Draw your own dialogs.

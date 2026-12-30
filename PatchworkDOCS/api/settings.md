@@ -1,6 +1,7 @@
 # Game settings
 
-A hosted build can declare **settings** in a `patchwork.json` file at its root (next to
+A hosted build (or the SDK bundle of [an app hosted elsewhere](/docs/external)) can declare
+**settings** in a `patchwork.json` file at its root (next to
 `index.html`). The launcher reads it when the build is scanned and gives the game a settings menu:
 in Dev Login for studio games, and for community games on the creator's submission page. The game
 reads the values with `pw.settings`.

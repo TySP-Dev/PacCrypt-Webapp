@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Patchwork Labs game API
-  version: 2.7.1
+  version: 2.8.0
   description: |
     The HTTP API behind the Patchwork SDK (`/__pw/sdk/v1/patchwork.js`). It is called
     **same-origin by the player page** with the signed-in player's session cookie; games reach it
@@ -26,6 +26,10 @@ security:
   - seat: []
   - {}
 tags:
+  - name: apps
+    description: |
+      Apps outside the launcher (SDK 2.8), see /docs/external. Authenticated by `Authorization: Bearer`
+      only: cookies are ignored and no `Origin` is needed (a foreign one is refused).
   - name: player
   - name: settings
   - name: saves
@@ -45,6 +49,123 @@ tags:
       `x-pw-game: <slug>`: friends and DM/group routes then also require the game to declare the
       feature and the player's consent (403 otherwise). Blocks and privacy settings always apply.
 paths:
+  /api/v1/apps/{slug}/connect:
+    post:
+      tags: [apps]
+      summary: Start connecting a player (a device code to poll with, a short code to show)
+      security: [{}]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform]
+              properties:
+                platform:
+                  { type: string, enum: [native, web], description: '`web` is the SDK frame only' }
+                origin: { type: string }
+      responses:
+        '200': { description: '`{ deviceCode, userCode, url, interval, expiresIn }`' }
+        '404': { description: Not an app that may be used this way }
+        '429': { description: Too many connections }
+  /api/v1/apps/{slug}/connect/token:
+    post:
+      tags: [apps]
+      summary: Poll for the player's answer
+      security: [{}]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              { type: object, required: [deviceCode], properties: { deviceCode: { type: string } } }
+      responses:
+        '200': { description: '`{ pending: true }`, then `{ token }` once' }
+        '403': { description: The player said no }
+        '404': { description: Expired or already used }
+  /api/v1/apps/{slug}/call:
+    post:
+      tags: [apps]
+      summary: One SDK operation
+      security: [{ app: [] }, {}]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [op]
+              properties:
+                op: { type: string, example: saves.load }
+                args: { type: object }
+                seat:
+                  { type: string, description: "A linked seat's token: the call is that player's" }
+                team:
+                  {
+                    type: array,
+                    items: { type: string },
+                    description: "Other seats' tokens (`runs.start`)"
+                  }
+                invite:
+                  { type: string, description: 'With `hello`: the invite the app was opened with' }
+      responses:
+        '200':
+          { description: 'One of `{ result }`, `{ error }`, `{ ask: { id, url } }`, `{ open }`' }
+        '401': { description: The connection has ended }
+  /api/v1/apps/{slug}/asks/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/slug' }
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [apps]
+      summary: Poll a question for the player
+      security: [{ app: [] }]
+      responses:
+        '200':
+          { description: "`{ pending: true }`, then the operation's answer as `call` gives it" }
+    delete:
+      tags: [apps]
+      summary: Stop waiting for the answer
+      security: [{ app: [] }]
+      responses:
+        '200': { description: '`{ ok }`' }
+  /api/v1/apps/{slug}/events:
+    get:
+      tags: [apps]
+      summary: Live events (server-sent events)
+      security: [{ app: [] }]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200': { description: 'A `text/event-stream`; the events are listed in /docs/external' }
+  /api/v1/apps/{slug}/session:
+    delete:
+      tags: [apps]
+      summary: Disconnect the app, or sign one seat out with `{ seat }`
+      security: [{ app: [] }]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200': { description: '`{ ok }`' }
+  /api/v1/apps/{slug}/ticket:
+    post:
+      tags: [apps]
+      summary: A single-use ticket for the multiplayer socket (the SDK frame only)
+      security: [{ app: [] }]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200': { description: '`{ ticket }`, valid for 30 seconds' }
+  /api/v1/apps/{slug}/test:
+    get:
+      tags: [apps]
+      summary: Test mode data for a localhost page (the SDK frame only)
+      security: [{ app: [] }]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200': { description: "The draft's settings, boards and achievements" }
   /api/v1/me/history:
     post:
       tags: [player]
@@ -773,6 +894,10 @@ paths:
           }
 components:
   securitySchemes:
+    app:
+      type: http
+      scheme: bearer
+      description: A connected app's token (SDK 2.8), for one player and one app
     session:
       type: apiKey
       in: cookie

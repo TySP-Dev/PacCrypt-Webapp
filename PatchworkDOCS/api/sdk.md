@@ -1,6 +1,6 @@
 # SDK reference
 
-This reference is for SDK **2.7.1** (`pw.version`); the "Since" notes say when a call arrived.
+This reference is for SDK **2.8.0** (`pw.version`); the "Since" notes say when a call arrived.
 The SDK at `/__pw/sdk/v1/patchwork.js` is always the latest 2.x, so new calls appear without
 changing your build.
 
@@ -12,9 +12,15 @@ confirmed their email. See [Limits and errors](/docs/limits) for every error cod
 
 ### `pw.ready()`
 
-Resolves once with `{ framed, direct, signedIn, player, settings }`. Other calls wait for it, so
+Resolves once with `{ framed, direct, external, signedIn, player, settings }`. Other calls wait for it, so
 calling it yourself is optional. `pw.version` is the SDK version. `framed` is true whenever the
-launcher answered; `direct` (since SDK 2.6.0) when that happened at the game's own address.
+launcher answered; `direct` (since SDK 2.6.0) when that happened at the game's own address;
+`external` (since 2.8.0) when it happened on [your own website](/docs/external).
+
+### Outside Patchwork Labs (SDK 2.8.0)
+
+An approved app can use every call on its own website, or over HTTP from a native app: see
+[Your own site or app](/docs/external).
 
 ### Direct play (SDK 2.6.0)
 
@@ -256,7 +262,7 @@ show it as text, never as HTML.
 | `pw.channel.get(before?)` / `join()` / `leave()` / `send(text)` | Your game's public channel (when turned on); `get` pages back with a message id as `before`; slow mode applies |
 | `pw.channel.onMessage(callback)` | New channel messages (after `join()`) |
 | `pw.invites.send(username, payload?)` | Invites a player to your game; `payload` is any JSON up to 1 KB |
-| `pw.invites.onInvite(callback)` | `{ from, payload, room }` when the game was opened from an invite (once, at start); `room` is the sender's multiplayer room code, or `null` |
+| `pw.invites.onInvite(callback)` | `{ from, payload, room }` when the game was opened from an invite (once, at start; an app on your own site also gets those accepted while it runs); `room` is the sender's multiplayer room code, or `null` |
 | `pw.report({ player?, message?, reason, note? })` | Reports a player (username) or a message (id): `pw.report({ player: 'bob', reason: 'spam_or_ads' })` |
 | `pw.block(username)` | Blocks a player for the signed-in player, everywhere |
 
