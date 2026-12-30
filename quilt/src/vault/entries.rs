@@ -354,6 +354,12 @@ impl Vault {
     // Forms.
 
     /// Opens the form of a card for something new.
+    /// Whether a new key can go into the form. Not once that was left or the vault was locked.
+    pub fn takes_key(&self) -> bool {
+        let mut open = self.entries.editing.iter();
+        self.is_open() && open.any(|(form, id)| *form == "#keys-form" && id.is_none())
+    }
+
     pub fn add(&mut self, button: Element) -> Done {
         self.open_form(Kind::around(button)?, None)
     }
@@ -386,10 +392,9 @@ impl Vault {
             // A saved code or key can be renamed, and its secret stays.
             "totp" | "rsa" => {
                 let secret = get(kind.secrets[0])?;
-                if id.is_some() {
-                    secret.hide()?
-                } else {
-                    secret.show()?
+                let make = get("#make-vault-key")?;
+                for part in [secret, make] {
+                    if id.is_some() { part.hide()? } else { part.show()? }
                 }
             }
             _ => {}

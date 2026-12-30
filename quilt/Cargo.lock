@@ -8,6 +8,8 @@ version = "0.25.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e883d1d28c5fd5568c79ed2d2bd48d9f2fd3945c8974ed0f53690ceddb051be"
 dependencies = [
+ "enumn",
+ "serde",
  "uuid",
 ]
 
@@ -1261,6 +1263,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "enumn"
+version = "0.1.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f9ed6b3789237c8a0c1c505af1c7eb2c560df6186f01b098c3a1064ea532f38"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2435,6 +2448,7 @@ dependencies = [
  "arrayvec",
  "euclid",
  "polycool",
+ "serde",
  "smallvec",
 ]
 
@@ -3696,6 +3710,7 @@ dependencies = [
 name = "quilt-doc"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "thiserror 2.0.27",
 ]
 
@@ -3716,6 +3731,7 @@ dependencies = [
  "quilt-script",
  "quilt-style",
  "quilt-svg",
+ "serde",
  "thiserror 2.0.27",
  "tokio",
  "wuff",
@@ -3740,6 +3756,7 @@ dependencies = [
  "quilt-doc",
  "quilt-paint",
  "quilt-style",
+ "serde",
  "taffy",
  "thiserror 2.0.27",
 ]
@@ -3771,6 +3788,7 @@ version = "0.1.0"
 dependencies = [
  "iroh-base",
  "thiserror 2.0.27",
+ "url",
 ]
 
 [[package]]
@@ -3791,6 +3809,7 @@ version = "0.1.0"
 dependencies = [
  "kurbo",
  "linebender_resource_handle",
+ "serde",
 ]
 
 [[package]]
@@ -3811,6 +3830,7 @@ dependencies = [
  "quilt-audio",
  "quilt-doc",
  "quilt-paint",
+ "serde",
  "thiserror 2.0.27",
  "wasmtime",
 ]
@@ -3842,6 +3862,7 @@ dependencies = [
  "quilt-doc",
  "quilt-paint",
  "selectors",
+ "serde",
  "thiserror 2.0.27",
 ]
 
@@ -5392,6 +5413,9 @@ name = "uuid"
 version = "1.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "22fba122fa19a06b197404c06a270ca3f71336b6be37e3caacbb1f8060bd844b"
+dependencies = [
+ "serde_core",
+]
 
 [[package]]
 name = "valuable"

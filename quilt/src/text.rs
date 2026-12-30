@@ -97,7 +97,21 @@ impl Text {
         }
     }
 
+    /// Uses a new key, and shows the half that is for others.
+    pub fn made(&mut self, key: RsaPrivateKey) -> Done {
+        let public = rsa_hybrid::public_to_pem(&key.to_public_key());
+        let public = match public {
+            Ok(public) => public,
+            Err(error) => return fail("#text-status", &plain(&error)),
+        };
+        self.is_from_vault = false;
+        self.hold(Key::Pair(Box::new(key)))?;
+        get("#made-public")?.set_text(public.as_str())?;
+        get("#made")?.show()
+    }
+
     fn hold(&mut self, key: Key) -> Done {
+        get("#made")?.hide()?;
         let kind = match key {
             Key::Pair(_) => "Key pair",
             Key::Public(_) => "Public key",
@@ -209,6 +223,6 @@ impl Text {
     fn key(&self) -> Result<&Key, Error> {
         self.key
             .as_ref()
-            .ok_or_else(|| Error::BadKey("import an RSA key first".into()))
+            .ok_or_else(|| Error::BadKey("import or make an RSA key first".into()))
     }
 }

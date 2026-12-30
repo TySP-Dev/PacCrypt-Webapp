@@ -3,6 +3,7 @@
 mod arcade;
 mod code;
 mod files;
+mod keys;
 mod names;
 mod passwords;
 mod random;
@@ -14,6 +15,7 @@ mod vault;
 use arcade::Arcade;
 use code::QuickCode;
 use files::Files;
+use keys::Maker;
 use paccrypt_core::Error;
 use quilt_site::{
     Done, Element, Problem, clipboard, downloads, events, files as chosen, get, page, storage, system,
@@ -28,6 +30,7 @@ use vault::Vault;
 struct PacCrypt {
     time: Time,
     text: Text,
+    keys: Maker,
     code: QuickCode,
     files: Files,
     vault: Vault,
@@ -68,6 +71,25 @@ impl PacCrypt {
     #[on(click, "#import-key")]
     fn import_key(&mut self) -> Done {
         self.text.import()
+    }
+
+    #[on(click, "#make-key")]
+    fn make_key(&mut self) -> Done {
+        self.keys.ask(false)
+    }
+
+    #[on(click, "#make-vault-key")]
+    fn make_key_for_vault(&mut self) -> Done {
+        self.vault.use_now();
+        self.keys.ask(true)
+    }
+
+    #[on(may_work)]
+    fn may_make_key(&mut self, number: u32, yes: bool) -> Done {
+        let has_room = self.vault.takes_key();
+        self.keys.answered(number, yes, &mut self.text, has_room)?;
+        self.vault.use_now();
+        Ok(())
     }
 
     #[on(click, "#text-fill")]

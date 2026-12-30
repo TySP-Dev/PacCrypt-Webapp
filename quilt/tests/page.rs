@@ -337,11 +337,16 @@ impl Bench {
 
     /// The same for something that the browser has to do itself.
     fn allow_for_app(&mut self) -> Option<Ask> {
+        let ask = self.next_ask();
+        self.page.allow(ask)
+    }
+
+    fn next_ask(&mut self) -> Ask {
         let start = Instant::now();
         loop {
             self.page.update().unwrap();
             if let Some(ask) = self.page.take_asks().pop() {
-                return self.page.allow(ask);
+                return ask;
             }
             assert!(start.elapsed() < PATIENCE, "nothing was asked: {}", self.words());
             std::thread::sleep(Duration::from_millis(5));
@@ -438,6 +443,46 @@ fn uses_rsa_keys() {
     bench.press("Decrypt");
     bench.wait_for("Decrypted (AES-GCM).");
     assert!(bench.words().contains("|for one reader|"));
+}
+
+#[test]
+fn makes_rsa_keys() {
+    let mut bench = Bench::new();
+    bench.choose("AES-GCM", "ArrowLeft");
+    bench.wait_for("Paste a key in PEM format");
+    bench.press("Make a key pair");
+    bench.wait_for("Making a key.");
+    let ask = bench.next_ask();
+    assert_eq!(ask.wish, Wish::Work);
+    bench.page.refuse(&ask);
+    bench.wait_for("No key was made");
+
+    bench.fill("Your message", "for my own eyes");
+    bench.press("Make a key pair");
+    bench.wait_for("Making a key.");
+    bench.allow();
+    let start = Instant::now();
+    while !bench.words().contains("Key pair, 4096 bits") {
+        bench.page.update().unwrap();
+        assert!(start.elapsed() < Duration::from_secs(150), "{}", bench.words());
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    println!("made in {:?}", start.elapsed());
+    assert!(bench.words().contains("BEGIN PUBLIC KEY"));
+    bench.press("Encrypt");
+    bench.wait_for("Encrypted.");
+    // The box above holds the private key, which has long lines too.
+    let words = bench.words();
+    let words = words.split_once("Encrypted.").unwrap().1;
+    let sent = words.split('|').find(|word| word.len() > 500).unwrap();
+    bench.choose("Encrypt", "ArrowRight");
+    bench.wait_for("Decrypt text");
+    bench.go_to("The encrypted text");
+    bench.select_all();
+    bench.page.insert_text(sent).unwrap();
+    bench.press("Decrypt");
+    bench.wait_for("Decrypted (AES-GCM).");
+    assert!(bench.words().contains("|for my own eyes|"));
 }
 
 #[test]
@@ -752,6 +797,25 @@ fn shows_qr_codes_and_uses_keys() {
     bench.wait(|_| true);
     bench.picture("port-qr");
     bench.press("Close");
+    bench.press("Import a key");
+    bench.press("Make a new key pair");
+    bench.wait_for("Making a key.");
+    while !bench.words().contains("Made. Give it a name") {
+        bench.page.update().unwrap();
+        bench.answer();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    bench.fill("Key name", "My own");
+    let was = disk.lock().unwrap().clone();
+    bench.press("Save key");
+    bench.settle(&disk, &was);
+    let made = item(&open_as_web(&disk, PASSPHRASE), "vault", "My own");
+    assert_eq!((&made["bits"], &made["hasPrivate"]), (&4096.into(), &true.into()));
+    let was = disk.lock().unwrap().clone();
+    bench.press("Delete My own");
+    bench.press("Really delete My own?");
+    bench.wait(|bench| !bench.words().contains("My own"));
+    bench.settle(&disk, &was);
     bench.press("Import a key");
     bench.fill("Key in PEM format", known["rsa"]["private_pem"].as_str().unwrap());
     bench.press("Save key");

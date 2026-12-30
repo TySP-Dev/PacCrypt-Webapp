@@ -8,7 +8,7 @@ A test port of PacCrypt to [Quilt](https://git.tysstech.com/TySS-Dev/Quilt), on 
 |---|---|
 | Password generator, text and file encryption, quick 2FA codes, and the vault: logins, 2FA codes, Wi-Fi with QR codes, notes, RSA keys, import and backup. PacShare: sharing files, text and things from the vault, and opening what others share. The arcade game, Bit Heist | Shares that a PacCrypt server holds, sync, encrypted chat, leaderboards and achievements |
 
-RSA keys can be imported but not made here. Making one of 4096 bits takes longer than the 5 seconds that Quilt gives a page for one step.
+Making an RSA key takes a few seconds, sometimes many more, and longer than Quilt gives a page for one step. So the browser asks first, and the page doesn't answer until the key is done. With Quilt Lite in an app that only interprets code, it can take longer than the 2 minutes that are allowed. Import a key there.
 
 The vault is the web app's guest profile, with the same encryption, and backups work both ways. Some things are different:
 

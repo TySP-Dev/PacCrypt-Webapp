@@ -72,10 +72,16 @@
           </>
           <label .stack><span #text-hint>Your message</> <textarea #text></>
           <div #rsa hidden>
-            <p #key-line .hint>Paste a key in PEM format. This version can't make one.</>
+            <p #key-line .hint>Paste a key in PEM format, or make one.</>
             <row>
               <textarea #pem .wide "-----BEGIN PUBLIC KEY----- or PRIVATE KEY-----" label="PEM key">
               <button #import-key .quiet>Import</>
+              <button #make-key .quiet label="Make a key pair">Make</>
+            </>
+            <div #made hidden>
+              <p .hint>This is the public key. Give it to people who should write to you. The private one is in the box above: keep it secret, for example in the vault.</>
+              <pre #made-public .output></pre>
+              <row><button do="copy #made-public" label="Copy the public key">Copy</></>
             </>
             <label #rsa-inner .line>Cipher inside
               <select #inner>
@@ -236,7 +242,7 @@
             <column #keys-form .form hidden>
               <input #keys-name "Name" label="Key name">
               <textarea #keys-pem "-----BEGIN PUBLIC KEY----- or PRIVATE KEY-----" label="Key in PEM format">
-              <row><button .keep .yellow label="Save key">Save</><button .leave .quiet>Cancel</></>
+              <row><button .keep .yellow label="Save key">Save</><button #make-vault-key .quiet label="Make a new key pair">Make new</><button .leave .quiet>Cancel</></>
             </>
             <p #keys-status .status announce hidden></>
             <column #keys-list .list></>

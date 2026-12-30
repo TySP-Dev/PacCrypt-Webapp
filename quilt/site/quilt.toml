@@ -1,3 +1,4 @@
-version = 2
+version = 4
+uses = ["long-work"]
 title = "PacCrypt"
 keep = ["/", "/paccrypt.style", "/paccrypt.wasm", "/paccrypt.svg", "/skull.svg", "/tools.svg", "/vault.svg", "/share.svg", "/arcade.svg"]
