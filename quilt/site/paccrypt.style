@@ -1,0 +1,226 @@
+// The look of the web app, Arcade Pocket: neon lines on dark blue.
+colors
+  dark     #05060f
+  line     #1d2a6b
+  yellow   #ffd400
+  cyan     #22f3ff
+  magenta  #ff3ea5
+  orange   #ff9a3c
+  red      #ff4d5e
+  green    #39ff88
+  ink      #e8ecff
+  muted    #aab3e0
+  dim      #7f8bc4
+
+page
+  font        monospace
+  size        14
+  line        1.45
+  color       ink
+  background  down right #0a2630 #05060f 35% #0a0a26 65% #240a24
+  min-height  100vh
+  padding     20 16 60
+
+header, main
+  max-width  720
+  margin     0 auto
+
+header
+  layout      row
+  wrap-items  yes
+  align       center
+  gap         14
+
+.skull
+  height  44
+  width   auto
+
+.name
+  height  30
+  width   auto
+  filter  drop-shadow(0 0 5 #ffd40099)
+
+.title
+  height  34
+  width   auto
+  margin  8 0 10
+  filter  drop-shadow(0 0 5 #ffd40099)
+
+.badge
+  size        11
+  weight      bold
+  padding     3 10
+  round       99
+  color       dark
+  background  right yellow magenta
+
+.warning
+  margin      18 0
+  padding     10 14
+  round       10
+  border      2 rgb(255 154 60 / 0.5)
+  background  rgb(255 154 60 / 0.08)
+  color       orange
+
+.dim, .hint
+  color   dim
+  margin  0 0 14
+
+.error
+  color   red
+  margin  12 0 0
+
+h2
+  size     12.5
+  weight   bold
+  spacing  0.2em
+  case     upper
+  color    cyan
+  margin   0
+
+card
+  background    down rgb(13 18 56 / 0.8) rgb(6 8 28 / 0.86)
+  border        2 rgb(34 243 255 / 0.26)
+  round         20
+  padding       20
+  margin        0 0 16
+  shadow        0 14 40 rgb(0 0 0 / 0.45), 0 0 26 rgb(34 243 255 / 0.07)
+  &.pink
+    border-color  rgb(255 62 165 / 0.35)
+    h2
+      color  magenta
+
+row
+  wrap-items  yes
+  gap         10
+
+.head
+  justify  between
+  margin   0 0 14
+
+.pill
+  size          11
+  weight        bold
+  padding       4 10
+  round         99
+  border        1 rgb(255 62 165 / 0.5)
+  color         magenta
+
+.places > tab
+  size          12
+  weight        bold
+  spacing       0.1em
+  case          upper
+  padding       8 16
+  margin        0 8 14 0
+  round         99
+  border        2 line
+  background    #070a22
+  color         dim
+  on hover
+    color  ink
+  on open
+    border-color  yellow
+    color         yellow
+    shadow        0 0 10 rgb(255 212 0 / 0.3)
+
+button
+  size          12
+  weight        bold
+  spacing       0.12em
+  case          upper
+  padding       11 16
+  round         12
+  border        2 cyan
+  background    rgb(7 16 48 / 0.75)
+  color         cyan
+  animate       background 0.15s, color 0.15s, shadow 0.15s
+  on hover
+    background  cyan
+    color       dark
+    shadow      0 0 18 cyan
+  &.yellow
+    border-color  yellow
+    color         yellow
+    on hover
+      background  yellow
+      color       dark
+      shadow      0 0 18 yellow
+  &.quiet
+    border-color  line
+    color         muted
+    on hover
+      background  line
+      color       ink
+      shadow      none
+  on disabled
+    opacity  0.45
+
+.secret
+  margin      0
+  padding     16
+  round       14
+  border      2 #141c4d
+  background  rgb(5 8 26 / 0.55)
+  size        17
+  weight      bold
+  text        center
+  color       yellow
+  glow        8 rgb(255 212 0 / 0.5)
+  break       anywhere
+
+.strength
+  gap     4
+  margin  12 0
+  div
+    flex        1
+    height      6
+    round       3
+    background  #1a2156
+  &.one div:nth-child(-n+1), &.two div:nth-child(-n+2), &.three div:nth-child(-n+3), &.four div
+    background  green
+    shadow      0 0 8 rgb(57 255 136 / 0.6)
+
+.line
+  layout   row
+  justify  between
+  color    dim
+  strong
+    color  ink
+
+slider
+  width       100%
+  height      6
+  round       3
+  background  #1a2156
+  fill
+    background  yellow
+    round       3
+  thumb
+    background  yellow
+    shadow      0 0 8 rgb(255 212 0 / 0.6)
+
+.chips
+  margin  14 0
+
+.chip
+  size        12
+  weight      bold
+  padding     6 12
+  round       99
+  border      2 line
+  background  #070a22
+  color       dim
+  cursor      pointer
+  gap         0
+  checkbox
+    width    1
+    height   1
+    margin   0 -1 0 0
+    opacity  0
+  &:has(:checked)
+    border-color  magenta
+    color         magenta
+    shadow        0 0 10 rgb(255 62 165 / 0.3)
+  &:has(:focus-visible)
+    outline  2 cyan

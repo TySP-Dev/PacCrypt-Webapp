@@ -22,7 +22,7 @@ x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
 ed25519-dalek = { version = "2", features = ["zeroize", "rand_core"] }
 rand = "0.8"
 rand_core = { version = "0.6", features = ["getrandom"] }
-getrandom = { version = "0.2", features = ["js"] }
+getrandom = "0.2"
 base64 = "0.22"
 data-encoding = "2"
 zeroize = { version = "1", features = ["derive"] }
@@ -32,6 +32,10 @@ serde_json = "1"
 miniz_oxide = "0.8"
 qrcode = { version = "0.14", default-features = false }
 thiserror = "2"
+
+[features]
+# Random numbers from a browser's JavaScript. Without it, a WebAssembly build has to bring its own.
+js = ["getrandom/js"]
 
 [dev-dependencies]
 hex = "0.4"

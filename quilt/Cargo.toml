@@ -1,0 +1,42 @@
+[package]
+name = "paccrypt-quilt"
+description = "PacCrypt as a Quilt site, a test port"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Apart from PacCrypt's own workspace, which must build without Quilt.
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+getrandom = { version = "0.2", features = ["custom"] }
+paccrypt-core = { path = "../crates/paccrypt-core" }
+quilt-site = { path = "../../../crates/quilt-site" }
+
+[dev-dependencies]
+quilt-build = { path = "../../../apps/quilt-build" }
+quilt-engine = { path = "../../../crates/quilt-engine" }
+quilt-lite = { path = "../../../crates/quilt-lite" }
+quilt-names = { path = "../../../crates/quilt-names" }
+quilt-net = { path = "../../../crates/quilt-net" }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+
+# Turning passwords into keys is what a visitor waits for.
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"

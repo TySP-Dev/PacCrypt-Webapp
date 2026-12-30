@@ -1,0 +1,38 @@
+<page "PacCrypt" use="/paccrypt.style" code="/paccrypt.wasm">
+  <header>
+    <img .skull "/skull.svg" alt="">
+    <img .name "/paccrypt.svg" alt="PacCrypt">
+    <span .badge>Test version</>
+  </>
+  <main>
+    <p .warning>This is a test of PacCrypt on Quilt, and nobody has checked its security yet. Don't keep real secrets in it.</>
+    <tabs .places>
+      <tab #tools "Tools">
+        <img .title "/tools.svg" alt="Tools">
+        <p .dim>Everything runs on this device. Nothing is uploaded.</>
+        <card #passwords .pink>
+          <row .head>
+            <h2>Password generator</>
+            <span #bits .pill>~ 0 bits</>
+          </>
+          <p #password .secret>........</>
+          <row #strength .strength><div></><div></><div></><div></></>
+          <label .line>Length <strong #length-shown>20</></>
+          <slider #length label="Length" min="8" max="64" value="20">
+          <row .chips>
+            <label .chip><checkbox #lower .set checked> a-z</>
+            <label .chip><checkbox #upper .set checked> A-Z</>
+            <label .chip><checkbox #digits .set checked> 0-9</>
+            <label .chip><checkbox #symbols .set checked> !@#</>
+            <label .chip><checkbox #clear .set> No look-alikes</>
+          </>
+          <p #password-error .error announce hidden></>
+          <row>
+            <button #new-password .quiet>New</>
+            <button #copy-password .yellow do="copy #password">Copy</>
+          </>
+        </>
+      </>
+    </>
+  </>
+</>
