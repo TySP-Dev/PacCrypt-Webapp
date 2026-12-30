@@ -9,17 +9,18 @@ use std::{
     net::SocketAddr,
     path::Path,
     sync::{Arc, LazyLock},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use quilt_engine::{KeyPress, Viewport};
+use paccrypt_core::{Algorithm, engine, totp::Account};
+use quilt_engine::{KeyPress, News, Viewport};
 use quilt_lite::{Lite, Page, Settings};
 use quilt_names::{Address, SiteKey, SitePath};
 use quilt_net::{Content, MediaType, Network, Refusal, Server, Site, SiteSecret};
 use tokio::runtime::Runtime;
 
 /// Longer than anything here should take, even on a busy computer.
-const PATIENCE: Duration = Duration::from_secs(120);
+const PATIENCE: Duration = Duration::from_secs(30);
 const VIEWPORT: Viewport = Viewport {
     width: 900,
     height: 1000,
@@ -99,17 +100,14 @@ impl Bench {
                 break;
             }
             self.page.begin_frame().unwrap();
-            assert!(start.elapsed() < PATIENCE, "{}", self.words());
+            let is_fine = !self.words().contains("This page can't be shown");
+            assert!(is_fine && start.elapsed() < PATIENCE, "{}", self.words());
             std::thread::sleep(Duration::from_millis(5));
         }
-        assert_eq!(
-            self.page
-                .take_news()
-                .iter()
-                .filter(|news| format!("{news:?}").contains("Problem"))
-                .count(),
-            0
-        );
+        // Styles and code that aren't right don't go unnoticed.
+        for news in self.page.take_news() {
+            assert!(!matches!(news, News::Problem(_)), "{news:?}");
+        }
     }
 
     /// Everything on the page, as assistive tools read it.
@@ -176,4 +174,170 @@ fn makes_passwords() {
     bench.wait(|bench| bench.words().contains("Choose at least one character set."));
     bench.key(" ");
     bench.wait(|bench| bench.words().contains("~ 94 bits"));
+}
+
+/// What the web app encrypted once, and must always open.
+fn known() -> serde_json::Value {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let file = file.join("../crates/paccrypt-core/tests/vectors/known.json");
+    serde_json::from_slice(&fs::read(file).unwrap()).unwrap()
+}
+
+impl Bench {
+    /// Goes to a control and types.
+    fn fill(&mut self, name: &str, text: &str) {
+        self.go_to(name);
+        self.page.insert_text(text).unwrap();
+    }
+
+    fn select_all(&mut self) {
+        let press = KeyPress {
+            down: true,
+            repeat: false,
+            key: "a",
+            code: "KeyA",
+            text: None,
+            shift: false,
+            control: true,
+            alt: false,
+        };
+        self.page.key(&press).unwrap();
+    }
+
+    fn press(&mut self, name: &str) {
+        self.go_to(name);
+        self.key("Enter");
+    }
+
+    fn wait_for(&mut self, words: &str) {
+        self.wait(|bench| bench.words().contains(words));
+    }
+
+    /// Says yes to the next thing that the page asks the visitor.
+    fn allow(&mut self) {
+        let start = Instant::now();
+        loop {
+            self.page.update().unwrap();
+            if let Some(ask) = self.page.take_asks().pop() {
+                assert!(self.page.allow(ask).is_none());
+                return;
+            }
+            assert!(start.elapsed() < PATIENCE, "nothing was asked: {}", self.words());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Chooses another radio button, from the one that is chosen now.
+    fn choose(&mut self, from: &str, key: &str) {
+        self.go_to(from);
+        self.key(key);
+    }
+
+    /// The only text on the page that can be something encrypted.
+    fn encrypted(&self) -> String {
+        let words = self.words();
+        let is_long = |word: &&str| word.len() > 50 && !word.contains(' ');
+        words.split('|').find(is_long).unwrap().to_owned()
+    }
+}
+
+#[test]
+fn opens_what_the_web_app_encrypted() {
+    let known = known();
+    let mut bench = Bench::new();
+    bench.choose("Encrypt", "ArrowRight");
+    bench.wait_for("Decrypt text");
+    bench.choose("AES-GCM", "ArrowLeft");
+    for item in known["text"].as_array().unwrap() {
+        let field = |name: &str| item[name].as_str().unwrap();
+        bench.go_to("The encrypted text");
+        bench.select_all();
+        bench.page.insert_text(field("ciphertext")).unwrap();
+        bench.fill("Password", field("password"));
+        bench.key("Enter");
+        let label = Algorithm::parse(field("alg")).unwrap().label();
+        bench.wait_for(&format!("Decrypted ({label})."));
+        // Quilt shows either kind of line end as a new line.
+        let plain = &field("plaintext").replace("\r\n", "\n");
+        assert!(bench.words().contains(plain), "{plain}: {}", bench.words());
+        // The next one has to change the message again.
+        bench.fill("Password", "wrong");
+        bench.key("Enter");
+        bench.wait_for("Wrong password or key, or the data was changed.");
+        assert!(plain.is_empty() || !bench.words().contains(&format!("|{plain}|")));
+    }
+}
+
+#[test]
+fn encrypts_text_that_the_web_app_opens() {
+    let mut bench = Bench::new();
+    let message = "Meet at *noon*\n<b>not</b> later";
+    bench.fill("Your message", message);
+    for label in ["AES-GCM", "XChaCha20-Poly1305", "AES-CBC"] {
+        bench.fill("Password", "pass word");
+        bench.press("Encrypt");
+        bench.wait_for("Encrypted. Share the text, and send");
+        let (found, text) = engine::decrypt_text_auto(&bench.encrypted(), "pass word", &[200_000]).unwrap();
+        assert_eq!((found.label(), text.as_str()), (label, message));
+        bench.picture("port-text");
+        // An empty password is refused, and hides the last result.
+        bench.go_to("Password");
+        bench.key("Enter");
+        bench.wait_for("Enter a password.");
+        bench.choose(label.trim_end_matches("-Poly1305"), "ArrowRight");
+    }
+}
+
+#[test]
+fn uses_rsa_keys() {
+    let known = known();
+    let rsa = &known["rsa"];
+    let field = |name: &str| rsa[name].as_str().unwrap();
+    let mut bench = Bench::new();
+    bench.choose("AES-GCM", "ArrowLeft");
+    bench.wait_for("Paste a key in PEM format");
+    bench.fill("Your message", "for one reader");
+    bench.fill("PEM key", field("public_pem"));
+    bench.press("Import");
+    bench.wait_for("Public key, 4096 bits");
+    bench.press("Encrypt");
+    bench.wait_for("Encrypted.");
+    let sent = bench.encrypted();
+
+    bench.choose("Encrypt", "ArrowRight");
+    bench.wait_for("Decrypt text");
+    bench.press("Decrypt");
+    bench.wait_for("This needs the private key.");
+    bench.fill("PEM key", field("private_pem"));
+    bench.press("Import");
+    bench.wait_for("Key pair, 4096 bits");
+    bench.go_to("The encrypted text");
+    bench.select_all();
+    bench.page.insert_text(&sent).unwrap();
+    bench.press("Decrypt");
+    bench.wait_for("Decrypted (AES-GCM).");
+    assert!(bench.words().contains("|for one reader|"));
+}
+
+#[test]
+fn shows_codes() {
+    let mut bench = Bench::new();
+    bench.fill("Authenticator secret or otpauth:// link", "not one");
+    bench.key("Enter");
+    bench.wait_for("The secret isn't valid base32");
+    let link = "otpauth://totp/Mail:fox?secret=JBSWY3DPEHPK3PXP&issuer=Mail";
+    bench.fill("Authenticator secret or otpauth:// link", link);
+    bench.key("Enter");
+    bench.wait_for("needs the time");
+    bench.allow();
+    bench.wait_for("new code in");
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    let account = Account::parse(link, "", "").unwrap();
+    let codes = [now - 1, now].map(|now| account.code(now).unwrap());
+    let is_there = |code: &String| bench.words().contains(&format!("{} {}", &code[..3], &code[3..]));
+    assert!(codes.iter().any(is_there), "{}", bench.words());
+    assert!(bench.words().contains("Mail, fox"));
+    bench.picture("port-code");
+    bench.press("Clear");
+    bench.wait(|bench| !bench.words().contains("Mail, fox"));
 }

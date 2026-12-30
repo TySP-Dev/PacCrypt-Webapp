@@ -32,6 +32,69 @@
             <button #copy-password .yellow do="copy #password">Copy</>
           </>
         </>
+        <card #codes>
+          <row .head>
+            <h2>Quick 2FA code</>
+            <span .pill .good>never saved</>
+          </>
+          <div #code-ask>
+            <row>
+              <input #code-secret .wide "Secret or link" type="password" label="Authenticator secret or otpauth:// link">
+              <button #code-start>Get code</>
+            </>
+            <p .hint>Paste a secret or an otpauth:// link to see its code. The secret is forgotten when you clear it or leave this page. Your browser asks whether this page may know the time, because codes change with it.</>
+          </>
+          <div #code-open hidden>
+            <p #code .secret .big>--- ---</>
+            <row .line><span #code-name></> <span #code-left></></>
+            <row>
+              <button do="copy #code">Copy</>
+              <button #code-clear .quiet>Clear</>
+            </>
+          </>
+          <p #code-error .status announce hidden></>
+        </>
+        <card #texts>
+          <row .head>
+            <h2 #text-title>Encrypt text</>
+            <radios #mode .chips "What to do">
+              <label .chip .gold><radio "encrypt" checked> Encrypt</>
+              <label .chip .gold><radio "decrypt"> Decrypt</>
+            </>
+          </>
+          <radios #algorithm .chips "Algorithm">
+            <label #auto .chip hidden><radio "auto"> Auto</>
+            <label .chip><radio "aes_gcm" checked> AES-GCM</>
+            <label .chip><radio "xchacha"> XChaCha20</>
+            <label .chip><radio "aes_cbc"> AES-CBC</>
+            <label .chip><radio "rsa_hybrid"> RSA hybrid</>
+          </>
+          <label .stack><span #text-hint>Your message</> <textarea #text></>
+          <div #rsa hidden>
+            <p #key-line .hint>Paste a key in PEM format. This version can't make one.</>
+            <row>
+              <textarea #pem .wide "-----BEGIN PUBLIC KEY----- or PRIVATE KEY-----" label="PEM key">
+              <button #import-key .quiet>Import</>
+            </>
+            <label #rsa-inner .line>Cipher inside
+              <select #inner>
+                <option "aes_gcm">AES-GCM</>
+                <option "xchacha">XChaCha20</>
+                <option "aes_cbc">AES-CBC</>
+              </>
+            </>
+          </>
+          <row #text-password-row>
+            <input #text-password .wide "Password" type="password" label="Password">
+            <button #text-fill .quiet>Fill</>
+          </>
+          <row .after><button #text-run .yellow>Encrypt</></>
+          <p #text-status .status announce hidden></>
+          <div #text-done hidden>
+            <pre #text-output .output></pre>
+            <row><button do="copy #text-output">Copy</></>
+          </>
+        </>
       </>
     </>
   </>

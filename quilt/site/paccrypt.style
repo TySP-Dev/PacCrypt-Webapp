@@ -92,6 +92,7 @@ card
 
 row
   wrap-items  yes
+  align       center
   gap         10
 
 .head
@@ -201,7 +202,12 @@ slider
     shadow      0 0 8 rgb(255 212 0 / 0.6)
 
 .chips
+  layout  row wrap
+  gap     10
   margin  14 0
+
+.head .chips
+  margin  0
 
 .chip
   size        12
@@ -213,7 +219,8 @@ slider
   color       dim
   cursor      pointer
   gap         0
-  checkbox
+  checkbox, radio, radio:checked
+    border   0
     width    1
     height   1
     margin   0 -1 0 0
@@ -224,3 +231,80 @@ slider
     shadow        0 0 10 rgb(255 62 165 / 0.3)
   &:has(:focus-visible)
     outline  2 cyan
+  &.gold:has(:checked)
+    border-color  yellow
+    color         yellow
+    shadow        0 0 10 rgb(255 212 0 / 0.3)
+
+input, textarea, select
+  padding     12 14
+  round       10
+  border      2 line
+  background  rgb(4 6 22 / 0.8)
+  color       ink
+  size        14
+  on focus
+    border-color  cyan
+    shadow        0 0 12 rgb(34 243 255 / 0.3)
+  placeholder
+    color  #5d69a6
+
+select::picker
+  background    #0a0d22
+  border-color  line
+  color         ink
+
+option
+  on hover
+    background  line
+  on checked
+    background  yellow
+    color       dark
+
+textarea
+  width   100%
+  height  110
+
+.wide
+  grow       1
+  basis      260
+  min-width  0
+
+.stack
+  layout  column
+  align   start
+  gap     6
+  margin  0 0 14
+  color   dim
+
+.pill.good
+  color         green
+  border-color  rgb(57 255 136 / 0.45)
+
+.big
+  size     32
+  spacing  0.1em
+
+.line
+  margin  10 0
+
+.after
+  margin  14 0 0
+
+.hint
+  margin  10 0 0
+
+.status
+  margin  14 0 0
+  color   green
+  &.bad
+    color  red
+
+.output
+  margin      14 0
+  padding     14
+  round       14
+  border      2 #141c4d
+  background  rgb(5 8 26 / 0.55)
+  wrap        yes
+  break       anywhere

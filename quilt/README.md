@@ -6,7 +6,9 @@ A test port of PacCrypt to [Quilt](https://git.tysstech.com/TySS-Dev/Quilt), on 
 
 | Works | Left out, because it needs a server or an account |
 |---|---|
-| Password generator | Sync, encrypted chat, leaderboards and achievements |
+| Password generator, text encryption, quick 2FA codes | Sync, encrypted chat, leaderboards and achievements |
+
+RSA keys can be imported but not made here. Making one of 4096 bits takes longer than the 5 seconds that Quilt gives a page for one step.
 
 ## Running it
 
